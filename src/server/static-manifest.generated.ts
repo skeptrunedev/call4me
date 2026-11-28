@@ -98,7 +98,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/privacy": {
     "html": "/__pages/0ece7f7c306b4cf6.html",
     "markdown": "/__pages/0ece7f7c306b4cf6.md",
-    "tokens": 3369
+    "tokens": 3396
   },
   "/terms": {
     "html": "/__pages/2dda5c6b8eee51aa.html",
