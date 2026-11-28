@@ -29,10 +29,12 @@ export interface Account {
   unmetered: number;
   /** 1 when call4me answers calls to the account's numbers (migrations/0050, answerInbound); 0 turns them all away. */
   answer_calls: number;
+  /** When the account turned on an email for each call call4me answers (services/incoming-emails.ts); null while it's off. */
+  incoming_call_emails_since: number | null;
 }
 
 /** The columns every Account is read with. */
-export const ACCOUNT_COLUMNS = `id, email, display_name, key_prefix, created_at, ga_client_id, ga_signup_at, meta_fbp, meta_fbc, first_touch, reddit_first_visit_id, reddit_last_visit_id, sales_calls, found_via, zdr, unmetered, answer_calls`;
+export const ACCOUNT_COLUMNS = `id, email, display_name, key_prefix, created_at, ga_client_id, ga_signup_at, meta_fbp, meta_fbc, first_touch, reddit_first_visit_id, reddit_last_visit_id, sales_calls, found_via, zdr, unmetered, answer_calls, incoming_call_emails_since`;
 
 /**
  * What the account can spend: its balance, or without limit when it is unmetered. Call lengths and
@@ -78,6 +80,11 @@ export function accounts(db: D1Database) {
     /** Answer calls to the account's numbers, or turn every one away with a busy signal. */
     async setAnswerCalls(accountId: string, on: boolean): Promise<void> {
       await db.prepare(`UPDATE accounts SET answer_calls = ? WHERE id = ?`).bind(on ? 1 : 0, accountId).run();
+    },
+
+    /** Email each call call4me answers from now on, or stop. Turning it on again keeps when it first was. */
+    async setIncomingCallEmails(accountId: string, on: boolean, at = now()): Promise<void> {
+      await db.prepare(`UPDATE accounts SET incoming_call_emails_since = CASE WHEN ? THEN COALESCE(incoming_call_emails_since, ?) ELSE NULL END WHERE id = ?`).bind(on ? 1 : 0, at, accountId).run();
     },
 
     async saveFoundVia(accountId: string, text: string): Promise<void> {

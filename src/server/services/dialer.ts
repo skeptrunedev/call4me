@@ -13,7 +13,7 @@ import { answeringAccountId, NumberError, numbers, ringablePhone } from './numbe
 import { EEA } from '../lib/coverage';
 import { profileOf, profiles } from './profiles';
 import { accentOf, answeringInstructionsOf, assistantNameOf, namePronunciationOf, voiceOf, type Profile, type Surface } from './intake';
-import { calls, CallError, LIMITS, likelyTask, localTimeIn, openTasks, SECRET_MASK, todayUtc, type Brief, type CallRow, type Outcome, type PlaceCallInput } from './calls';
+import { calls, CallError, LIMITS, likelyTask, localTimeIn, openTasks, SECRET_MASK, todayUtc, zdrOf, type Brief, type CallRow, type Outcome, type PlaceCallInput } from './calls';
 import { analytics } from './analytics';
 import { errorText } from '../lib/errors';
 
@@ -156,7 +156,7 @@ export async function placeCall(
   execution: { unattended?: boolean; idempotency?: Idempotency } = {},
 ): Promise<CallRow> {
   // Held at the destination's price; billed by the caller ID the call goes out from (callPrice).
-  let price = zdrPrice(pricePerMinuteTo(env, input.to, input.from), account.zdr);
+  let price = zdrPrice(pricePerMinuteTo(env, input.to, input.from), zdrOf(account, input));
   const db = calls(env.DB);
   const { call, secrets, to, ownerPhone } = await db.create(account, input, price, surface, execution.idempotency);
   let controlId: string | null = null;
@@ -315,25 +315,24 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
       // A callback only knows the calls placed from the number it rang, and answers as they were made:
       // an account calling for several companies gives each its own number.
       env.DB.prepare(
-        `SELECT business, goal, outcome, created_at, to_number = ?3 AS theirs FROM calls WHERE account_id = ?1 AND direction = 'outbound' AND from_number = ?2 AND answered_at IS NOT NULL AND purged_at IS NULL ORDER BY theirs DESC, created_at DESC LIMIT 5`,
+        `SELECT business, goal, outcome, created_at, to_number = ?3 AS theirs, zdr FROM calls WHERE account_id = ?1 AND direction = 'outbound' AND from_number = ?2 AND answered_at IS NOT NULL AND purged_at IS NULL ORDER BY theirs DESC, created_at DESC LIMIT 5`,
       ).bind(accountId, opts.to, opts.from),
-      env.DB.prepare(`SELECT business FROM calls WHERE account_id = ? AND to_number = ? AND purged_at IS NULL ORDER BY created_at DESC LIMIT 1`).bind(accountId, opts.from),
+      env.DB.prepare(`SELECT business, zdr FROM calls WHERE account_id = ? AND to_number = ? AND purged_at IS NULL ORDER BY created_at DESC LIMIT 1`).bind(accountId, opts.from),
       env.DB.prepare(`SELECT 1 FROM verified_numbers WHERE account_id = ? AND phone_number = ? AND status = 'verified'`).bind(accountId, opts.from),
       env.DB.prepare(`SELECT brief FROM calls WHERE account_id = ? AND direction = 'outbound' AND from_number = ? AND purged_at IS NULL ORDER BY (to_number = ?) DESC, created_at DESC LIMIT 1`).bind(accountId, opts.to, opts.from),
     ]);
     const [account] = rowsOf<Account>(accountRead);
-    const price = zdrPrice(pricePerMinute(env), account?.zdr ?? 0);
+    // The least answering costs: a callback about a task placed with zero data retention costs more (below).
+    const leastPrice = zdrPrice(pricePerMinute(env), account?.zdr ?? 0);
     const balance = rowsOf<{ b: number }>(balanceRead)[0]?.b ?? 0;
     const funds = account ? fundsOf(account, balance) : 0;
     // An account that turned off incoming calls has every one turned away, its owner's own phone
     // included, before anything is held or written.
-    if (!account || account.answer_calls !== 1 || funds < price) {
+    if (!account || account.answer_calls !== 1 || funds < leastPrice) {
       await telnyx(env).reject(opts.controlId);
       return;
     }
     const owner = account.display_name || 'the person you reached';
-    const recent = rowsOf<{ business: string; goal: string; outcome: string | null; created_at: number; theirs: number }>(recentRead);
-    const [earlier] = rowsOf<{ business: string }>(earlierRead);
     const profile = profileOf(rowsOf<{ fields: string }>(profileRead)[0]);
     // The owner ringing their own call4me number from their own phone is not a business calling
     // back: David Aviles called his to ask about his Kaiser call and was answered as Kaiser, its one
@@ -343,6 +342,18 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
     // A business calling back after a voicemail gets the original task finished, not a message taken.
     const tasks = ownerCalling ? [] : openTasks(rowsOf<CallRow>(unfinishedRead).filter((r) => r.from_number === opts.to), opts.from).slice(0, 3);
     const likely = likelyTask(tasks, opts.from);
+    // Zero data retention when the account has it on, or when a task this call may finish was placed
+    // with it (services/zdr.ts): what was kept private on the first call stays private on its callback.
+    const zdr = account.zdr === 1 || tasks.some((t) => t.zdr === 1) ? 1 : 0;
+    const price = zdrPrice(pricePerMinute(env), zdr);
+    if (funds < price) {
+      await telnyx(env).reject(opts.controlId);
+      return;
+    }
+    // A call kept private lends nothing to one that isn't: not its summary, not its business's name.
+    const keeps = (r: { zdr: number }) => zdr === 1 || r.zdr !== 1;
+    const recent = rowsOf<{ business: string; goal: string; outcome: string | null; created_at: number; theirs: number; zdr: number }>(recentRead).filter(keeps);
+    const [earlier] = rowsOf<{ business: string; zdr: number }>(earlierRead).filter(keeps);
     const openTask = (r: CallRow): OpenTask => {
       const b = JSON.parse(r.brief) as Brief;
       return {
@@ -387,7 +398,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
           opts.controlId,
           holdCents,
           likely?.id ?? null,
-          account.zdr,
+          zdr,
           now(),
           `hold:${id}`,
         ),
@@ -412,7 +423,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
     const ownPhone = profile.phone?.trim() && !identity.calling_as ? checkDialable(profile.phone) : null;
     const callbackNumber = likelyBrief?.callback_number ?? (ownPhone?.ok ? ownPhone.e164 : opts.to);
     // Answered calls are recorded unless zero data retention is on, and the line says so when asked.
-    const recorded = account.zdr !== 1;
+    const recorded = zdr !== 1;
     const setup: SessionSetup = {
       callId: id,
       instructions: inboundInstructions({
@@ -448,7 +459,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
       controlId: opts.controlId,
       answering: true,
       streamUrl: await streamUrl(env, id),
-      zdr: account.zdr === 1,
+      zdr: zdr === 1,
     };
     // The dial is under way before the setup reaches the session.
     await preconnect;

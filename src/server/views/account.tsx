@@ -255,7 +255,7 @@ export const AccountPage: FC<{
       </select>{' '}
       <button type="submit">buy from balance</button>
     </form>
-    <AnsweringBox on={p.account.answer_calls !== 0} />
+    <AnsweringBox on={p.account.answer_calls !== 0} emails={p.account.incoming_call_emails_since !== null} />
     <h2>your own number</h2>
     <p class="small">
       calls can show your own phone number instead of a call4me number. we text it a code (or call and read it out) to check it's
@@ -471,7 +471,7 @@ export const SpendingBox: FC<{ usage: UsageView }> = ({ usage: u }) => {
 };
 
 /** Whether call4me answers calls to the account's numbers (answerInbound): the switch, and what each way means. */
-const AnsweringBox: FC<{ on: boolean }> = ({ on }) => (
+const AnsweringBox: FC<{ on: boolean; emails: boolean }> = ({ on, emails }) => (
   <>
     <h2 id="answering">incoming calls</h2>
     <p class="small">
@@ -482,6 +482,14 @@ const AnsweringBox: FC<{ on: boolean }> = ({ on }) => (
     <form method="post" action="/account/answering" class="inline">
       <input type="hidden" name="on" value={on ? '0' : '1'} />
       <button type="submit" class={on ? 'linkbutton' : undefined}>{on ? 'turn off incoming calls' : 'turn on incoming calls'}</button>
+    </form>
+    <p class="small">
+      {emails ? <b>emails on.</b> : <b>emails off.</b>} call4me can email you each call it answers as soon as it's written up: who called, what they wanted and how it
+      went, with a link to the call. a call with zero data retention is still deleted an hour after it ends, but the email stays in your inbox.
+    </p>
+    <form method="post" action="/account/incoming-emails" class="inline">
+      <input type="hidden" name="on" value={emails ? '0' : '1'} />
+      <button type="submit" class={emails ? 'linkbutton' : undefined}>{emails ? 'stop emailing me incoming calls' : 'email me each incoming call'}</button>
     </form>
   </>
 );
@@ -514,7 +522,8 @@ const ZdrBox: FC<{ on: boolean; zdrPricePerMinuteCents: number }> = ({ on, zdrPr
       brief, business name, transcript, outcome, the questions it asked you and the phone carrier's recording, so have your agent collect the result before then. calls you get
       back on your number aren't recorded, and no call is sent to our monitoring tool. we keep the numbers, times and cost for billing. OpenAI's API, which runs the voice, may
       keep request data for up to 30 days for abuse monitoring under <a href="https://developers.openai.com/api/docs/guides/your-data">its own policy</a>. it applies to calls
-      placed after you turn it on.
+      placed after you turn it on. your agent can also turn it on or off for a single call (zero_data_retention when it places the call), and a callback about a
+      call made with it gets it too.
     </p>
     <form method="post" action="/account/zdr" class="inline">
       <input type="hidden" name="on" value={on ? '0' : '1'} />

@@ -170,3 +170,73 @@ test("a callback hears only the calls it has shown are its own: the ones placed 
   await stranger.answer('+14155550199');
   assert.doesNotMatch(String(stranger.setup()!.instructions), /, to the number calling you now/);
 });
+
+test('a callback that may finish a task placed with zero data retention gets it too: 1.5x, not recorded, never monitored', async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const answerBodies = (h: Awaited<ReturnType<typeof harness>>) => {
+    const recorded = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/answer')) bodies.push(JSON.parse(String(init!.body)));
+      return recorded(input, init);
+    }) as typeof fetch;
+    return h;
+  };
+  const kept = answerBodies(await harness());
+  await kept.answer();
+  const normal = (await kept.db.prepare(`SELECT zdr, hold_cents FROM calls WHERE direction = 'inbound'`).first<{ zdr: number; hold_cents: number }>())!;
+  assert.deepEqual({ ...normal }, { zdr: 0, hold_cents: 750 });
+  assert.equal(kept.setup()!.zdr, false);
+  assert.equal(bodies[0]!.record, 'record-from-answer');
+
+  const h = answerBodies(await harness());
+  await h.run(`UPDATE calls SET zdr = 1 WHERE id = 'call_task'`);
+  await h.answer();
+  const row = (await h.db.prepare(`SELECT zdr, hold_cents, callback_for FROM calls WHERE direction = 'inbound'`).first<{ zdr: number; hold_cents: number; callback_for: string }>())!;
+  // $10 covers 26 minutes at 38 cents.
+  assert.deepEqual({ ...row }, { zdr: 1, hold_cents: 26 * 38, callback_for: 'call_task' });
+  assert.equal(h.setup()!.zdr, true);
+  assert.equal(h.setup()!.pricePerMinuteCents, 38);
+  assert.equal('record' in bodies[1]!, false);
+});
+
+test("a callback the balance covers only at the standard price is turned away when its task had zero data retention", async () => {
+  const h = await harness(30);
+  await h.run(`UPDATE calls SET zdr = 1 WHERE id = 'call_task'`);
+  await h.answer();
+  assert.equal(await h.inbound(), null);
+  assert.deepEqual(h.events.filter((e) => e.startsWith('telnyx')), ['telnyx reject (holds 0, rows 0)']);
+});
+
+test("a callback without zero data retention hears nothing of a call made with it: not its summary, not its business's name", async () => {
+  // No open task, so the line names the caller from the last call placed to their number.
+  const finished = JSON.stringify({ result: 'done', summary: 'booked for Friday' });
+  const h = await harness();
+  await h.run(`UPDATE calls SET outcome = ? WHERE id = 'call_task'`, finished);
+  await h.run(
+    `INSERT INTO calls (id, account_id, direction, to_number, from_number, business, goal, brief, status, hold_cents, outcome, answered_at, created_at, zdr) VALUES ('call_private', 'acct_alice', 'outbound', ?, ?, 'Northside Clinic', 'ask about the biopsy results', '{}', 'completed', 0, ?, ?, ?, 1)`,
+    '+14155550199',
+    NUMBER,
+    JSON.stringify({ result: 'done', summary: 'The biopsy results are ready to pick up.' }),
+    Date.now() - 30_000,
+    Date.now() - 30_000,
+  );
+  await h.answer('+14155550199');
+  const row = (await h.inbound())!;
+  assert.equal(row.business, 'incoming call');
+  assert.doesNotMatch(String(h.setup()!.instructions), /Northside|biopsy/);
+
+  // The same call without zero data retention is one the line knows about, as before.
+  const open = await harness();
+  await open.run(`UPDATE calls SET outcome = ? WHERE id = 'call_task'`, finished);
+  await open.run(
+    `INSERT INTO calls (id, account_id, direction, to_number, from_number, business, goal, brief, status, hold_cents, outcome, answered_at, created_at) VALUES ('call_private', 'acct_alice', 'outbound', ?, ?, 'Northside Clinic', 'ask about the biopsy results', '{}', 'completed', 0, ?, ?, ?)`,
+    '+14155550199',
+    NUMBER,
+    JSON.stringify({ result: 'done', summary: 'The biopsy results are ready to pick up.' }),
+    Date.now() - 30_000,
+    Date.now() - 30_000,
+  );
+  await open.answer('+14155550199');
+  assert.equal((await open.inbound())!.business, 'Northside Clinic');
+  assert.match(String(open.setup()!.instructions), /Northside Clinic/);
+});

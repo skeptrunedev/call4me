@@ -6,7 +6,9 @@ import { carrierRecordings } from './recordings';
 
 /**
  * Zero data retention: an account turns it on (/account), and every call it places or answers
- * from then on is stamped zdr, billed at 1.5x (lib/rates.ts zdrPrice), never monitored, and has
+ * from then on is stamped zdr. A single call can ask for it too (zero_data_retention, calls.ts
+ * zdrOf), and a callback that may finish a task placed with it gets it (dialer.ts answerInbound).
+ * Each is billed at 1.5x (lib/rates.ts zdrPrice), never monitored, and has
  * its content kept only long enough for the agent to collect the result: ZDR_KEEP_MS after the
  * call ends, everything that says what it was about is deleted. That is the brief, goal and
  * business name, the transcript, the recap, the questions asked mid-call, the ledger's notes, the
@@ -98,14 +100,15 @@ export async function purgeZdrCalls(env: Env, at = now()): Promise<number> {
 /**
  * Schedules that never became calls (missed, canceled) hold the same content: their business,
  * goal and the details the caller was given. The account's setting decides, since a schedule made
- * before it was turned on may be missed after it, and nothing was ever said on the phone.
+ * before it was turned on may be missed after it, and nothing was ever said on the phone; so does
+ * a schedule made with zero data retention for that call (zero_data_retention in its input).
  */
 async function purgeZdrSchedules(env: Env, at: number): Promise<void> {
   await env.DB.prepare(
     `UPDATE scheduled_calls SET business = ?, goal = '', input = '{}'
       WHERE call_id IS NULL AND status IN ('failed', 'canceled') AND call_at < ?
         AND (business <> ? OR goal <> '' OR input <> '{}')
-        AND account_id IN (SELECT id FROM accounts WHERE zdr = 1)`,
+        AND (account_id IN (SELECT id FROM accounts WHERE zdr = 1) OR json_extract(input, '$.zero_data_retention') = 1)`,
   )
     .bind(DELETED, at - ZDR_KEEP_MS, DELETED)
     .run();

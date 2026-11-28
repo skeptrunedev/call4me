@@ -518,7 +518,7 @@
                           ]
                         },
                         "zero_data_retention": {
-                          "description": "the account has zero data retention on: this call's brief, transcript, outcome and recording are deleted an hour after it ends",
+                          "description": "this call has zero data retention (the account's setting, or set for this call): its brief, transcript, outcome and recording are deleted an hour after it ends",
                           "type": "boolean"
                         },
                         "content_deleted": {
@@ -789,7 +789,7 @@
                       "type": "boolean"
                     },
                     "zero_data_retention": {
-                      "description": "true when zero data retention is on: prices above are already 1.5x, and each call's content is deleted an hour after it ends",
+                      "description": "true when zero data retention is on for the account: prices above are already 1.5x, and each call's content is deleted an hour after it ends. A single call can still set its own (zero_data_retention on call4me_place_call)",
                       "type": "boolean"
                     },
                     "answers_incoming_calls": {
@@ -1497,7 +1497,7 @@
                             ]
                           },
                           "zero_data_retention": {
-                            "description": "the account has zero data retention on: this call's brief, transcript, outcome and recording are deleted an hour after it ends",
+                            "description": "this call has zero data retention (the account's setting, or set for this call): its brief, transcript, outcome and recording are deleted an hour after it ends",
                             "type": "boolean"
                           },
                           "content_deleted": {
@@ -1822,6 +1822,10 @@
                     "type": "string",
                     "maxLength": 40
                   },
+                  "zero_data_retention": {
+                    "description": "zero data retention for this call only (default: the account's setting, from its account page). true: billed at 1.5x, never sent to monitoring, and an hour after it ends call4me deletes its brief, transcript, outcome and recording, so collect the result before then; a callback about this task is treated the same. false: kept as usual, even when the account has zero data retention on.",
+                    "type": "boolean"
+                  },
                   "from": {
                     "description": "the phone number to call from, in E.164 like +14155550123 (not a place): one of the account's numbers from call4me_list_numbers (default: a call4me number in the callee's country). May be one of the user's own verified numbers (call4me_verify_number): the business sees it and calls back the user directly. A carrier may still refuse an own number as caller ID on some international calls",
                     "type": "string",
@@ -1990,7 +1994,7 @@
                       ]
                     },
                     "zero_data_retention": {
-                      "description": "the account has zero data retention on: this call's brief, transcript, outcome and recording are deleted an hour after it ends",
+                      "description": "this call has zero data retention (the account's setting, or set for this call): its brief, transcript, outcome and recording are deleted an hour after it ends",
                       "type": "boolean"
                     },
                     "content_deleted": {
@@ -2182,7 +2186,7 @@
                       ]
                     },
                     "zero_data_retention": {
-                      "description": "the account has zero data retention on: this call's brief, transcript, outcome and recording are deleted an hour after it ends",
+                      "description": "this call has zero data retention (the account's setting, or set for this call): its brief, transcript, outcome and recording are deleted an hour after it ends",
                       "type": "boolean"
                     },
                     "content_deleted": {
@@ -2501,7 +2505,7 @@
                       ]
                     },
                     "zero_data_retention": {
-                      "description": "the account has zero data retention on: this call's brief, transcript, outcome and recording are deleted an hour after it ends",
+                      "description": "this call has zero data retention (the account's setting, or set for this call): its brief, transcript, outcome and recording are deleted an hour after it ends",
                       "type": "boolean"
                     },
                     "content_deleted": {
@@ -3151,6 +3155,10 @@
                     "description": "the number the caller gives for call-backs and on voicemail, when the user wants callbacks to ring a phone of theirs (e.g. \"(415) 555-0123\"). Default: the number the call comes from, so a call4me number answers the callback and finishes the task. A callback to callback_number goes straight to that phone instead, and call4me never hears it. Phone numbers in details or facts are only for finding or verifying an account, never given as the callback.",
                     "type": "string",
                     "maxLength": 40
+                  },
+                  "zero_data_retention": {
+                    "description": "zero data retention for this call only (default: the account's setting, from its account page). true: billed at 1.5x, never sent to monitoring, and an hour after it ends call4me deletes its brief, transcript, outcome and recording, so collect the result before then; a callback about this task is treated the same. false: kept as usual, even when the account has zero data retention on.",
+                    "type": "boolean"
                   },
                   "from": {
                     "description": "the phone number to call from, in E.164 like +14155550123 (not a place): one of the account's numbers from call4me_list_numbers (default: a call4me number in the callee's country). May be one of the user's own verified numbers (call4me_verify_number): the business sees it and calls back the user directly. A carrier may still refuse an own number as caller ID on some international calls",

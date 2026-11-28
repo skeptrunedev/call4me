@@ -32,6 +32,8 @@ export interface PlaceCallInput {
   listen_in?: boolean;
   /** Which of the account's numbers to call from; by default one in the callee's country. */
   from?: string;
+  /** Zero data retention for this call only (services/zdr.ts); the account's setting when left out. */
+  zero_data_retention?: boolean;
   /** The first name the caller introduces itself with. */
   caller_name?: string;
   /** An accent or dialect the caller speaks with ("Austrian German"). */
@@ -194,7 +196,7 @@ export function calls(db: D1Database) {
             `INSERT INTO calls (id, account_id, to_number, business, goal, brief, category, status, hold_cents, idempotency_key, idempotency_hash, zdr, created_at)
              SELECT ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM ledger WHERE ref = ?)`,
           )
-          .bind(id, account.id, to.e164, input.business.trim(), input.goal.trim(), JSON.stringify(brief), category.slug, holdCents, idempotency?.key ?? null, idempotency?.fingerprint ?? null, account.zdr, now(), `hold:${id}`),
+          .bind(id, account.id, to.e164, input.business.trim(), input.goal.trim(), JSON.stringify(brief), category.slug, holdCents, idempotency?.key ?? null, idempotency?.fingerprint ?? null, zdrOf(account, input), now(), `hold:${id}`),
       ]);
       if (!hold.meta.changes) throw new CallError('another call is holding those credits; wait for it to finish, add credits, or pass a smaller max_minutes', 402);
       const secrets = intake.known.filter((k) => k.sensitive).map((k) => ({ label: k.label, value: k.value }));
@@ -202,6 +204,14 @@ export function calls(db: D1Database) {
     },
 
   };
+}
+
+/**
+ * Whether a call is placed with zero data retention (services/zdr.ts): as asked for this call, else
+ * as the account is set. 1 or 0, as calls.zdr stores it.
+ */
+export function zdrOf(account: Pick<Account, 'zdr'>, input: Pick<PlaceCallInput, 'zero_data_retention'>): number {
+  return (input.zero_data_retention ?? account.zdr === 1) ? 1 : 0;
 }
 
 /** True when a call names someone other than the profile's owner (case and spacing aside). */

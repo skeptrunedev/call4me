@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Account } from '../src/server/services/accounts';
 import { callView } from '../src/server/services/call-ops';
-import type { CallRow } from '../src/server/services/calls';
+import { LIMITS, type CallRow } from '../src/server/services/calls';
 import { callPrice, placeCall } from '../src/server/services/dialer';
 import { zdrPrice } from '../src/server/lib/rates';
+import { placeCallInput, x402CallInput } from '../src/server/lib/call-schema';
 import { telnyx } from '../src/server/lib/telnyx';
 import { DELETED, DELETED_ON_REQUEST, purgeZdrCalls, RETRY_FIRST_MS, retryDelayMs, ZDR_KEEP_MS } from '../src/server/services/zdr';
 import { d1 } from './sqlite-d1';
@@ -286,4 +287,62 @@ test('the call view tells the agent the content will be deleted, and that it is 
   const normal = callView({ ...base, zdr: 0, purged_at: null } as unknown as CallRow, []);
   assert.equal(normal.zero_data_retention, false);
   assert.equal(normal.content_deleted, false);
+});
+
+test('a single call can ask for zero data retention, or opt out of the account\'s, and is stamped, priced and set up as it asked', async () => {
+  const setups: Record<string, unknown>[] = [];
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (init?.method === 'POST' && url.pathname === '/v2/calls') return json(200, { data: { call_control_id: `v3:${Math.random()}` } });
+    return json(200, { data: {} });
+  }) as typeof fetch;
+  const envFor = (db: D1Database) =>
+    ({
+      DB: db, PRICE_PER_MINUTE_CENTS: '25', TELNYX_API_KEY: 'test', TELNYX_CONNECTION_ID: 'conn', STREAM_SECRET: 'secret', VOICE_HOST: 'voice.example',
+      VOICE_SESSION: { idFromName: (n: string) => n, get: () => ({ fetch: async (_url: string, init?: RequestInit) => (setups.push(JSON.parse(String(init?.body))), new Response('ok')) }) },
+    }) as unknown as Env;
+  const input = { to: '+1 415 555 0123', business: 'Rosa', category: 'general', goal: 'Ask their hours', details: { questions: 'What are your hours?' } };
+  for (const [accountZdr, asked, zdr] of [[0, true, 1], [1, false, 0], [0, undefined, 0], [1, undefined, 1]] as const) {
+    const db = d1();
+    const account = { id: 'acct_alice', email: 'alice@example.com', display_name: 'Alice', key_prefix: null, created_at: 0, zdr: accountZdr } as unknown as Account;
+    await db.prepare(`UPDATE accounts SET zdr = ? WHERE id = 'acct_alice'`).bind(accountZdr).run();
+    await db.prepare(`INSERT INTO ledger (id, account_id, amount_cents, kind, ref, note, created_at) VALUES ('l1', 'acct_alice', 1000, 'topup', 'test:topup', 'card', 0)`).run();
+    await db.prepare(`INSERT INTO numbers (id, account_id, phone_number, country, number_type, included, monthly_cents, paid_through, status, created_at) VALUES ('n1', 'acct_alice', '+14155550111', 'US', 'local', 1, 0, NULL, 'active', 0)`).run();
+    setups.length = 0;
+    const call = await placeCall(envFor(db), 'https://call4.me', account, asked === undefined ? input : { ...input, zero_data_retention: asked });
+    const label = `account ${accountZdr}, asked ${asked}`;
+    assert.equal(call.zdr, zdr, label);
+    assert.equal(callPrice(envFor(db), call), zdr ? 38 : 25, label);
+    // Held at the call's own price: the default length, or what $10 covers at it.
+    const price = zdr ? 38 : 25;
+    assert.equal(call.hold_cents, Math.min(LIMITS.defaultMinutes, Math.floor(1000 / price)) * price, label);
+    assert.equal(setups[0]!.pricePerMinuteCents, zdr ? 38 : 25, label);
+    assert.equal(setups[0]!.zdr, zdr === 1, label);
+  }
+});
+
+test('a schedule made with zero data retention for that call keeps no content once it never became a call', async () => {
+  const { db } = await setup();
+  const { env } = carrier();
+  env.DB = db;
+  const at = Date.now();
+  const old = at - 2 * ZDR_KEEP_MS;
+  const scheduled = (id: string, input: object) =>
+    db.prepare(`INSERT INTO scheduled_calls (id, account_id, call_at, to_number, business, goal, input, surface, status, created_at) VALUES (?, 'acct_bob', ?, '+14155550123', 'Rosa', 'Ask their hours', ?, 'mcp', 'failed', ?)`)
+      .bind(id, old, JSON.stringify(input), old)
+      .run();
+  await scheduled('sched_private', { questions: 'hours?', zero_data_retention: true });
+  await scheduled('sched_kept', { questions: 'hours?', zero_data_retention: false });
+  await purgeZdrCalls(env, at);
+  const rows = await db.prepare(`SELECT id, business, input FROM scheduled_calls WHERE account_id = 'acct_bob' ORDER BY id`).all<{ id: string; business: string; input: string }>();
+  assert.deepEqual(rows.results.map((r) => [r.id, r.business, r.input]), [
+    ['sched_kept', 'Rosa', JSON.stringify({ questions: 'hours?', zero_data_retention: false })],
+    ['sched_private', DELETED, '{}'],
+  ]);
+});
+
+test('a call paid up front with x402 is never offered zero data retention, which would cost more than was paid', () => {
+  const parsed = x402CallInput.parse({ to: '+14155550123', business: 'Rosa', goal: 'Ask their hours', category: 'general', zero_data_retention: true });
+  assert.equal('zero_data_retention' in parsed, false);
+  assert.equal(placeCallInput('agents').parse({ to: '+14155550123', business: 'Rosa', goal: 'Ask their hours', category: 'general', zero_data_retention: true }).zero_data_retention, true);
 });

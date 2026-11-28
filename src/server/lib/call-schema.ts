@@ -38,6 +38,7 @@ export function placeCallInput(surface: Surface) {
     caller_name: z.string().max(30).optional().describe('a first name the caller introduces itself with, e.g. "Jordan", for this call only (default: the profile\'s assistant_name, else none: just "<user>\'s assistant"). Put the caller\'s name and company here, never in the goal: the caller\'s identity comes only from these fields.'),
     calling_as: z.string().min(1).max(80).optional().describe('a company the caller calls from, e.g. "Acme": it introduces itself as "Jordan from Acme" (or "calling from Acme" without caller_name) instead of "<user>\'s assistant", and callbacks to the number it called from answer as that company. Calling for several companies: pass the company on every call and give each one its own number (from), so callbacks reach the right identity.'),
     callback_number: z.string().max(40).optional().describe('the number the caller gives for call-backs and on voicemail, when the user wants callbacks to ring a phone of theirs (e.g. "(415) 555-0123"). Default: the number the call comes from, so a call4me number answers the callback and finishes the task. A callback to callback_number goes straight to that phone instead, and call4me never hears it. Phone numbers in details or facts are only for finding or verifying an account, never given as the callback.'),
+    zero_data_retention: z.boolean().optional().describe('zero data retention for this call only (default: the account\'s setting, from its account page). true: billed at 1.5x, never sent to monitoring, and an hour after it ends call4me deletes its brief, transcript, outcome and recording, so collect the result before then; a callback about this task is treated the same. false: kept as usual, even when the account has zero data retention on.'),
     from: z.string().max(40).optional().describe(`the phone number to call from, in E.164 like +14155550123 (not a place): one of the account's numbers from call4me_list_numbers (default: a call4me number in the callee's country)${agents ? '. May be one of the user\'s own verified numbers (call4me_verify_number): the business sees it and calls back the user directly. A carrier may still refuse an own number as caller ID on some international calls' : ''}`),
   });
 }
@@ -48,7 +49,8 @@ export function placeCallInput(surface: Surface) {
  */
 export const x402CallsPath = '/api/x402/calls';
 export const X402_CALL_MINUTES = { default: 10, max: 60 };
-export const x402CallInput = placeCallInput('agents').extend({
+// Paid for up front at the standard price, so zero data retention (1.5x) is not offered there.
+export const x402CallInput = placeCallInput('agents').omit({ zero_data_retention: true }).extend({
   max_minutes: z
     .number()
     .int()
@@ -114,7 +116,7 @@ export const callOutput = z.looseObject({
   cost_cents: z.number().int().describe('billed so far, in US cents; final once finished'),
   ended: z.string().nullable().describe('who ended the call and why'),
   error: z.string().nullable(),
-  zero_data_retention: z.boolean().optional().describe('the account has zero data retention on: this call\'s brief, transcript, outcome and recording are deleted an hour after it ends'),
+  zero_data_retention: z.boolean().optional().describe('this call has zero data retention (the account\'s setting, or set for this call): its brief, transcript, outcome and recording are deleted an hour after it ends'),
   content_deleted: z.boolean().optional().describe('the call ended more than an hour ago with zero data retention on: its brief, business name, goal, transcript, outcome and recording are gone; the numbers, times, length and cost remain'),
   created_at: z.string(),
   transcript: z.array(z.string()).optional(),
@@ -136,7 +138,7 @@ export const balanceOutput = z.looseObject({
   price_per_minute_by_country: z.record(z.string(), z.string()),
   minutes_left: z.number().int().nullable().describe('null when the account has no credit limit (unlimited)'),
   unlimited: z.boolean().optional().describe('true when calls on this account are never held back for credits'),
-  zero_data_retention: z.boolean().optional().describe('true when zero data retention is on: prices above are already 1.5x, and each call\'s content is deleted an hour after it ends'),
+  zero_data_retention: z.boolean().optional().describe('true when zero data retention is on for the account: prices above are already 1.5x, and each call\'s content is deleted an hour after it ends. A single call can still set its own (zero_data_retention on call4me_place_call)'),
   answers_incoming_calls: z.boolean().optional().describe('false when the user turned off incoming calls on their account page: calls to the account\'s numbers get a busy signal, so businesses can\'t call back on them'),
   phone_number: z.string().nullable(),
   numbers: z.array(z.looseObject({ number: z.string(), e164: z.string() })),
