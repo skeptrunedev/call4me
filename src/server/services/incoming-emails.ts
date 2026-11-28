@@ -65,11 +65,10 @@ export function incomingCallEmail(row: CallRow, origin: string): { subject: stri
   const zdr = row.zdr === 1;
   const link = `${origin}/account/calls/${row.id}`;
   const settings = `${origin}/account#answering`;
-  const who = known ? `${row.business} (${number})` : number;
-  const about = row.callback_for ? `, calling back about your call to them: ${row.goal}` : '';
+  const about = row.callback_for ? `, calling back about your call to them: ${row.goal.trim().replace(/[.!?]+$/, '')}` : '';
   const details = Object.entries(outcome?.details ?? {}).map(([field, value]) => `${label(field)}: ${String(value)}`);
   const paragraphs = [
-    `${who} called your call4me number ${formatPhone(row.from_number ?? '')}${about}. call4me answered.`,
+    `${known ? row.business : 'Someone'} called your call4me number ${formatPhone(row.from_number ?? '')} from ${number}${about}. call4me answered.`,
     outcome?.summary ?? `call4me couldn't write up this call. Open it to read the transcript${zdr ? ' within the hour' : ''}.`,
     ...(details.length ? [details.join('\n')] : []),
     `Open the call: ${link}`,

@@ -57,3 +57,26 @@ test('the incoming calls switch refuses a post from another site', async () => {
   assert.equal(res.status, 403);
   assert.equal(await answering(), 1);
 });
+
+test('the account page turns on an email for each incoming call, and off again; another site cannot', async () => {
+  const { db, request } = setup();
+  const since = async () => (await db.prepare(`SELECT incoming_call_emails_since AS s FROM accounts WHERE id = 'acct_alice'`).first<{ s: number | null }>())!.s;
+  let html = await (await request('/account')).text();
+  assert.match(html, /<b>emails off\.<\/b> call4me can email you each call it answers/);
+  assert.match(html, /<form method="post" action="\/account\/incoming-emails" class="inline"><input type="hidden" name="on" value="1"\/><button type="submit">email me each incoming call<\/button>/);
+
+  assert.equal((await request('/account/incoming-emails', 'POST', 'on=1', 'https://evil.example')).status, 403);
+  assert.equal(await since(), null);
+
+  const before = Date.now();
+  const on = await request('/account/incoming-emails', 'POST', 'on=1');
+  assert.equal(on.status, 303);
+  assert.equal(on.headers.get('location'), '/account#answering');
+  assert.ok((await since())! >= before);
+  html = await (await request('/account')).text();
+  assert.match(html, /<b>emails on\.<\/b>/);
+  assert.match(html, /<button type="submit" class="linkbutton">stop emailing me incoming calls<\/button>/);
+
+  await request('/account/incoming-emails', 'POST', 'on=0');
+  assert.equal(await since(), null);
+});

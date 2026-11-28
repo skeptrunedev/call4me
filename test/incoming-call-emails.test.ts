@@ -49,7 +49,7 @@ beforeEach(async () => {
 });
 
 test('a callback is emailed once, across concurrent cron runs, with who called, what came of it and a link to the call', async () => {
-  await incoming('call_back');
+  await incoming('call_back', { goal: 'Move the cleaning to next week.' });
   const counts = await Promise.all([emailIncomingCalls(env, messenger, at), emailIncomingCalls(env, messenger, at)]);
   assert.deepEqual(counts.sort(), [0, 1]);
   assert.equal(await emailIncomingCalls(env, messenger, at + MIN), 0);
@@ -59,7 +59,7 @@ test('a callback is emailed once, across concurrent cron runs, with who called, 
   assert.equal(
     sent[0].text,
     [
-      'Dr. Chen ((800) 555-0100) called your call4me number (616) 555-0111, calling back about your call to them: Move the cleaning to next week. call4me answered.',
+      'Dr. Chen called your call4me number (616) 555-0111 from (800) 555-0100, calling back about your call to them: Move the cleaning to next week. call4me answered.',
       'Moved the appointment to Friday at 10am.',
       'date: Friday\ntime: 10am\nconfirmation number: B12',
       'Open the call: https://call4.me/account/calls/call_back',
@@ -75,7 +75,7 @@ test("a message from someone we never called says who it was by their number, an
   await incoming('call_msg', { business: 'incoming call', goal: 'take the call and a message', callbackFor: null, zdr: 1, outcome: { result: 'done', summary: 'Sam from the leasing office asked you to call back about the lease renewal.', details: {} } });
   assert.equal(await emailIncomingCalls(env, messenger, at), 1);
   assert.equal(sent[0].subject, 'Call from (800) 555-0100');
-  assert.match(sent[0].text, /^\(800\) 555-0100 called your call4me number \(616\) 555-0111\. call4me answered\.\n\nSam from the leasing office/);
+  assert.match(sent[0].text, /^Someone called your call4me number \(616\) 555-0111 from \(800\) 555-0100\. call4me answered\.\n\nSam from the leasing office/);
   assert.match(sent[0].text, /This call has zero data retention, so call4me deletes it an hour after it ended\. This email is the copy that stays\./);
 });
 
