@@ -145,10 +145,18 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
       [callsPath]: {
         get: {
           operationId: 'listCalls',
-          description: 'Recent calls, newest first (without transcripts), and scheduled calls that have not dialed yet. Free.',
+          description: 'Recent calls, newest first (without transcripts), and scheduled calls that have not dialed yet. For older calls, page back with before=next_before until next_before is null. Free.',
           security: bearer,
-          parameters: [query('limit', '1 to 50, default 10', z.number().int().min(1).max(50))],
-          responses: { '200': json('The calls', z.looseObject({ calls: z.array(callOutput), scheduled: z.array(scheduledOutput) })), '401': error },
+          parameters: [
+            query('limit', '1 to 50, default 10', z.number().int().min(1).max(50)),
+            query('before', 'a call id ("call_..."): list the calls placed before it, as next_before of the previous page', z.string()),
+          ],
+          responses: {
+            '200': json('The calls', z.looseObject({ calls: z.array(callOutput), scheduled: z.array(scheduledOutput), next_before: z.string().nullable().describe('pass as before for the next page of older calls; null when there are none') })),
+            '400': error,
+            '401': error,
+            '404': error,
+          },
         },
         post: {
           operationId: 'placeCall',

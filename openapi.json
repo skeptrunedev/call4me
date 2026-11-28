@@ -1310,7 +1310,7 @@
     "/api/calls": {
       "get": {
         "operationId": "listCalls",
-        "description": "Recent calls, newest first (without transcripts), and scheduled calls that have not dialed yet. Free.",
+        "description": "Recent calls, newest first (without transcripts), and scheduled calls that have not dialed yet. For older calls, page back with before=next_before until next_before is null. Free.",
         "security": [
           {
             "bearerAuth": []
@@ -1327,6 +1327,16 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 50
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "a call id (\"call_...\"): list the calls placed before it, as next_before of the previous page",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string"
             }
           }
         ],
@@ -1571,18 +1581,62 @@
                         ],
                         "additionalProperties": {}
                       }
+                    },
+                    "next_before": {
+                      "description": "pass as before for the next page of older calls; null when there are none",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "calls",
-                    "scheduled"
+                    "scheduled",
+                    "next_before"
                   ],
                   "additionalProperties": {}
                 }
               }
             }
           },
+          "400": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Request failed",
             "content": {
               "application/json": {

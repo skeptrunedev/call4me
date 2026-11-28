@@ -66,7 +66,8 @@ export const callIdArg = z.string().min(1).max(40).describe('the call id from ca
 export const followedIdArg = z.string().min(1).max(40).describe('the call id from call4me_place_call ("call_ab12..."), or the scheduled id from call4me_schedule_call ("sched_ab12...")');
 export const scheduledIdArg = z.string().min(1).max(40).describe('the id from call4me_schedule_call, e.g. "sched_ab12..."');
 export const waitSecondsInput = z.number().int().min(0).max(50).default(0).describe('wait up to this long for the call to finish or ask a question');
-export const listLimitInput = z.number().int().min(1).max(50).default(10);
+export const listLimitInput = z.number().int().min(1).max(50).default(10).describe('how many calls, 1 to 50; for more, page back with before');
+export const listBeforeInput = z.string().min(1).max(40).optional().describe('a call id: list the calls placed before it. Pass next_before from the previous page to see older calls');
 
 export const connectInput = z.object({
   phone: z.string().max(40).optional().describe('a different number to ring, e.g. "(415) 555-0123"'),

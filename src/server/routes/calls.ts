@@ -14,6 +14,7 @@ import {
   categoryRequirementsPath,
   connectInput,
   followedIdArg,
+  listBeforeInput,
   listLimitInput,
   placeCallInput,
   profileInput,
@@ -138,8 +139,14 @@ callRoutes.get(callsPath, async (c) => {
   if (!account) return unauthorized(c);
   const limit = listLimitInput.safeParse(c.req.query('limit') === undefined ? undefined : Number(c.req.query('limit')));
   if (!limit.success) return invalid(c, limit.error);
-  const { calls, scheduled } = await listCalls(c.env, account.id, limit.data);
-  return c.json({ calls: calls.map((v) => ({ ...v, transcript: undefined })), scheduled });
+  const before = listBeforeInput.safeParse(c.req.query('before'));
+  if (!before.success) return invalid(c, before.error);
+  try {
+    const { calls, scheduled, next_before } = await listCalls(c.env, account.id, limit.data, before.data);
+    return c.json({ calls: calls.map((v) => ({ ...v, transcript: undefined })), scheduled, next_before });
+  } catch (err) {
+    return failure(c, err);
+  }
 });
 
 callRoutes.post(callsPath, async (c) => {

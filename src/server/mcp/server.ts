@@ -11,7 +11,7 @@ import { ABROAD_CALLING, FROM_HOME_PLACES } from '../lib/coverage';
 import { parseAmountCents, topups, TopupError } from '../services/topups';
 import { catalog, type Surface } from '../services/intake';
 import { ProfileError } from '../services/profiles';
-import { answerInput, callAtInput, callIdArg, connectInput, followedIdArg, listLimitInput, placeCallInput, profileInput, scheduledIdArg, waitSecondsInput } from '../lib/call-schema';
+import { answerInput, callAtInput, callIdArg, connectInput, followedIdArg, listBeforeInput, listLimitInput, placeCallInput, profileInput, scheduledIdArg, waitSecondsInput } from '../lib/call-schema';
 import { recordingDescription, recordingInput, recordingOutput } from '../lib/recording-schema';
 import { buyNumberDescription, buyNumberInput, listNumbersDescription, numbersOutput, ownNumberInput, releaseNumberDescription, releaseNumberInput, removeOwnNumberDescription, verifyNumberDescription, verifyNumberInput } from '../lib/number-schema';
 import { NumberError, numbers, type NumberView, type OwnNumberView, type PendingNumberView } from '../services/numbers';
@@ -320,18 +320,19 @@ export function createCall4meServer(deps: McpDeps): McpServer {
     'call4me_list_calls',
     titled({
       title: 'List recent calls',
-      description: 'Recent calls on this account, newest first, including callbacks the account\'s number answered (direction "inbound"): a callback about an unfinished task (callback_for) tried to finish it, anything else took a message. Calls scheduled for later (call4me_schedule_call) that have not dialed yet come first.',
-      inputSchema: z.object({ limit: listLimitInput }),
+      description: 'Recent calls on this account, newest first, including callbacks the account\'s number answered (direction "inbound"): a callback about an unfinished task (callback_for) tried to finish it, anything else took a message. Calls scheduled for later (call4me_schedule_call) that have not dialed yet come first. Up to 50 at a time: for older calls, list again with before set to next_before.',
+      inputSchema: z.object({ limit: listLimitInput, before: listBeforeInput }),
       annotations: RO,
     }),
-    (async (args: { limit: number }) =>
+    (async (args: { limit: number; before?: string }) =>
       guard(async () => {
-        const { calls: views, scheduled } = await listCalls(env, account.id, args.limit);
+        const { calls: views, scheduled, next_before } = await listCalls(env, account.id, args.limit, args.before);
         const lines = [
           ...scheduled.map(scheduledText),
           ...views.map((v) => `${v.id} · ${v.created_at.slice(0, 16).replace('T', ' ')} · ${v.direction} · ${v.status} · ${v.business} ${v.number}${v.callback_for ? ` · callback for ${v.callback_for}` : ''}${v.outcome ? ` · ${v.outcome.summary}` : ''}`),
+          ...(next_before ? [`older calls: list again with before "${next_before}"`] : []),
         ];
-        return ok(lines.join('\n') || 'no calls yet', { calls: views.map((v) => ({ ...v, transcript: undefined })), ...(scheduled.length ? { scheduled } : {}) });
+        return ok(lines.join('\n') || (args.before ? 'no older calls' : 'no calls yet'), { calls: views.map((v) => ({ ...v, transcript: undefined })), ...(scheduled.length ? { scheduled } : {}), next_before });
       })()) as never,
   );
 

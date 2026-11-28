@@ -297,8 +297,12 @@ export function callStore(db: D1Database) {
       return results;
     },
 
-    async list(accountId: string, limit = 20): Promise<CallRow[]> {
-      const { results } = await db.prepare(`SELECT * FROM calls WHERE account_id = ? ORDER BY created_at DESC LIMIT ?`).bind(accountId, limit).all<CallRow>();
+    /** The account's calls, newest first; with olderThan, only the ones placed before that call. */
+    async list(accountId: string, limit = 20, olderThan?: Pick<CallRow, 'id' | 'created_at'>): Promise<CallRow[]> {
+      const { results } = await (olderThan
+        ? db.prepare(`SELECT * FROM calls WHERE account_id = ? AND (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?`).bind(accountId, olderThan.created_at, olderThan.id, limit)
+        : db.prepare(`SELECT * FROM calls WHERE account_id = ? ORDER BY created_at DESC, id DESC LIMIT ?`).bind(accountId, limit)
+      ).all<CallRow>();
       return results;
     },
 

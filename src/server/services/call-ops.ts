@@ -125,10 +125,17 @@ export function followedView({ scheduled, call }: Awaited<ReturnType<typeof foll
   return scheduled ? { ...call, scheduled } : call;
 }
 
-/** Recent calls, newest first, after the scheduled calls that have not dialed yet. */
-export async function listCalls(env: Env, accountId: string, limit: number) {
-  const [rows, upcoming] = await Promise.all([calls(env.DB).list(accountId, limit), scheduledCalls(env.DB).upcoming(accountId)]);
-  return { calls: rows.map((r) => callView(r, [])), scheduled: upcoming.map(scheduledView) };
+/**
+ * Recent calls, newest first, after the scheduled calls that have not dialed yet. With before (a
+ * call id), the calls placed before that one instead, so an agent can page through an account's
+ * whole history: next_before is the id to pass for the page after this one, null on the last.
+ */
+export async function listCalls(env: Env, accountId: string, limit: number, before?: string) {
+  const store = calls(env.DB);
+  const olderThan = before === undefined ? undefined : await store.forAccount(accountId, before);
+  const [rows, upcoming] = await Promise.all([store.list(accountId, limit + 1, olderThan), olderThan ? [] : scheduledCalls(env.DB).upcoming(accountId)]);
+  const page = rows.slice(0, limit);
+  return { calls: page.map((r) => callView(r, [])), scheduled: upcoming.map(scheduledView), next_before: rows.length > limit ? page[page.length - 1].id : null };
 }
 
 export async function balanceView(env: Env, account: Account) {
