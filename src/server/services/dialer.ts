@@ -193,6 +193,7 @@ export async function placeCall(
         accent: brief.accent || accentOf(profile),
         ownerPronunciation: namePronunciationOf(profile),
         callingAs: brief.calling_as ?? null,
+        announceAi: brief.announce_ai === true,
         connectWhen: brief.connect_when ?? null,
         ownerReachable: Boolean(person.phone),
         unattended: execution.unattended,

@@ -40,6 +40,8 @@ export interface PlaceCallInput {
   accent?: string;
   /** The company the caller calls from: "Jordan from Acme" rather than "Alex's assistant". */
   calling_as?: string;
+  /** Say up front that the caller is an AI and the call is recorded. */
+  announce_ai?: boolean;
   /** Where callbacks go instead of the number the call comes from, e.g. the user's mobile. */
   callback_number?: string;
 }
@@ -185,6 +187,7 @@ export function calls(db: D1Database) {
         ...(accent ? { accent } : {}),
         ...(callingAs ? { calling_as: callingAs } : {}),
         ...(callbackNumber ? { callback_number: callbackNumber } : {}),
+        ...(input.announce_ai ? { announce_ai: true } : {}),
       };
       const id = `call_${newId()}`;
       // The hold and the row commit together: the row is written only if the hold was, and a row the

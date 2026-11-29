@@ -113,7 +113,7 @@ ${agents ? `The user can also call from their own phone number: verify it once w
 The caller sounds like a normal person calling for the user. It keeps turns short and does not read the booking back at the end; the recap comes back to you.
 Call businesses and services the user wants to reach, or people who know the call is coming (the user's friends and family, someone who asked to be called). Never call someone who isn't expecting it.${salesCalls ? `
 
-This account is approved for business-to-business sales and outreach calls: the user may have the caller introduce their company and pitch its product or service to businesses. Pass calling_as with the company, and give the caller what it may say (the offer, pricing, the next step to propose) in goal and facts. Only call businesses at their published business numbers, never consumers or personal phones. If a business asks not to be called again, the caller says sorry and blocks its number, and call4me never dials it again.` : ''}`;
+This account is approved for business-to-business sales and outreach calls: the user may have the caller introduce their company and pitch its product or service to businesses. Pass calling_as with the company, and give the caller what it may say (the offer, pricing, the next step to propose) in goal and facts. Only call businesses at their published business numbers, never consumers or personal phones. If a business asks not to be called again, the caller says sorry and blocks its number, and call4me never dials it again. When the user wants the caller to say up front that it's an AI and that the call is recorded, pass announce_ai: true.` : ''}`;
 }
 
 /**

@@ -33,6 +33,8 @@ export interface Brief {
   calling_as?: string | null;
   /** The number the business is given to call back, when the user named one; else the number the call came from. */
   callback_number?: string | null;
+  /** The caller opens by saying it's an AI and the call is recorded (announce_ai). */
+  announce_ai?: boolean;
 }
 
 export interface TranscriptLine {

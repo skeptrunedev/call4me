@@ -334,6 +334,10 @@
                     "type": "string",
                     "maxLength": 40
                   },
+                  "announce_ai": {
+                    "description": "true: when a person picks up, the caller first says it is an AI assistant and that the call is recorded and asks if that is okay, then gets to the task; if they would rather not, it thanks them and hangs up. Use it when the user wants that said up front, e.g. outreach to businesses that are not expecting the call. Default: it says so only when asked, and never denies it.",
+                    "type": "boolean"
+                  },
                   "from": {
                     "description": "the phone number to call from, in E.164 like +14155550123 (not a place): one of the account's numbers from call4me_list_numbers (default: a call4me number in the callee's country). May be one of the user's own verified numbers (call4me_verify_number): the business sees it and calls back the user directly. A carrier may still refuse an own number as caller ID on some international calls",
                     "type": "string",
@@ -1822,6 +1826,10 @@
                     "type": "string",
                     "maxLength": 40
                   },
+                  "announce_ai": {
+                    "description": "true: when a person picks up, the caller first says it is an AI assistant and that the call is recorded and asks if that is okay, then gets to the task; if they would rather not, it thanks them and hangs up. Use it when the user wants that said up front, e.g. outreach to businesses that are not expecting the call. Default: it says so only when asked, and never denies it.",
+                    "type": "boolean"
+                  },
                   "zero_data_retention": {
                     "description": "zero data retention for this call only (default: the account's setting, from its account page). true: billed at 1.5x, never sent to monitoring, and an hour after it ends call4me deletes its brief, transcript, outcome and recording, so collect the result before then; a callback about this task is treated the same. false: kept as usual, even when the account has zero data retention on.",
                     "type": "boolean"
@@ -3155,6 +3163,10 @@
                     "description": "the number the caller gives for call-backs and on voicemail, when the user wants callbacks to ring a phone of theirs (e.g. \"(415) 555-0123\"). Default: the number the call comes from, so a call4me number answers the callback and finishes the task. A callback to callback_number goes straight to that phone instead, and call4me never hears it. Phone numbers in details or facts are only for finding or verifying an account, never given as the callback.",
                     "type": "string",
                     "maxLength": 40
+                  },
+                  "announce_ai": {
+                    "description": "true: when a person picks up, the caller first says it is an AI assistant and that the call is recorded and asks if that is okay, then gets to the task; if they would rather not, it thanks them and hangs up. Use it when the user wants that said up front, e.g. outreach to businesses that are not expecting the call. Default: it says so only when asked, and never denies it.",
+                    "type": "boolean"
                   },
                   "zero_data_retention": {
                     "description": "zero data retention for this call only (default: the account's setting, from its account page). true: billed at 1.5x, never sent to monitoring, and an hour after it ends call4me deletes its brief, transcript, outcome and recording, so collect the result before then; a callback about this task is treated the same. false: kept as usual, even when the account has zero data retention on.",
