@@ -47,9 +47,23 @@ export type LedgerKind = 'topup' | 'reload' | 'hold' | 'release' | 'call' | 'ref
 
 export function accounts(db: D1Database) {
   return {
-    /** The account a presented key belongs to, after undoing what clients do to keys in transit (normalizeKey). */
-    async byKey(key: string): Promise<Account | null> {
-      return db.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE key_hash = ?`).bind(await sha256Hex(normalizeKey(key))).first<Account>();
+    /**
+     * The account a presented key belongs to, after undoing what clients do to keys in transit
+     * (normalizeKey). A key with no sealed copy, made outside the Worker (scripts/install-prompt.ts)
+     * or before keys were sealed, is sealed under `secret` here, the one time the Worker sees it:
+     * otherwise promptKey would replace it, and break every agent using it, on the account's next
+     * page load.
+     */
+    async byKey(key: string, secret: string): Promise<Account | null> {
+      const presented = normalizeKey(key);
+      const hash = await sha256Hex(presented);
+      const row = await db.prepare(`SELECT ${ACCOUNT_COLUMNS}, key_sealed IS NULL AS unsealed FROM accounts WHERE key_hash = ?`).bind(hash).first<Account & { unsealed: number }>();
+      if (!row) return null;
+      const { unsealed, ...account } = row;
+      if (unsealed) {
+        await db.prepare(`UPDATE accounts SET key_sealed = ? WHERE id = ? AND key_hash = ? AND key_sealed IS NULL`).bind(await sealKey(secret, presented), account.id, hash).run();
+      }
+      return account;
     },
 
     async byId(id: string): Promise<Account | null> {

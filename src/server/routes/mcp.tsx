@@ -67,7 +67,7 @@ async function authorized(c: AppContext, path: McpPath, surface: Surface): Promi
     }
     return challenge(c, `access token not accepted (${token.length} characters): ${why}`, 'invalid_token', path);
   }
-  const account = await accounts(c.env.DB).byKey(raw);
+  const account = await accounts(c.env.DB).byKey(raw, c.env.BETTER_AUTH_SECRET);
   return account ? serve(c, account, surface) : challenge(c, `call4me key not accepted: ${describeKey(raw)}`, 'invalid_token', path);
 }
 
@@ -84,7 +84,7 @@ mcp.use('/:key', async (c, next) => {
 mcp.get('/:key', (c) => (wantsHtml(c) ? c.redirect('/mcp', 302) : c.text('POST MCP requests here', 405)));
 mcp.all('/:key', async (c) => {
   const raw = c.req.param('key');
-  const account = await accounts(c.env.DB).byKey(raw);
+  const account = await accounts(c.env.DB).byKey(raw, c.env.BETTER_AUTH_SECRET);
   if (!account) return c.json({ jsonrpc: '2.0', error: { code: -32001, message: `call4me key not accepted: ${describeKey(raw)}. Your key is at ${origin(c)}/account, or use ${origin(c)}/mcp and sign in.` }, id: null }, 401);
   return serve(c, account);
 });

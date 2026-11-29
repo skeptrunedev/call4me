@@ -164,7 +164,7 @@ export async function bearerAccount(c: AppContext): Promise<Account | null> {
 async function bearerCredentialAccount(c: AppContext): Promise<Account | null> {
   const token = bearerToken(c);
   if (!token) return null;
-  if (!looksLikeJwt(token)) return accounts(c.env.DB).byKey(token);
+  if (!looksLikeJwt(token)) return accounts(c.env.DB).byKey(token, c.env.BETTER_AUTH_SECRET);
   try {
     return await accountForToken(c, await verifyAccessToken(c, token, siteAudiences(c)));
   } catch (err) {

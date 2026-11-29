@@ -21,6 +21,7 @@
     "bonus": "node scripts/topup-bonus.mjs",
     "fernand": "node scripts/fernand-sync.mjs",
     "number": "tsx scripts/number.ts",
+    "install-prompt": "tsx scripts/install-prompt.ts",
     "throwaway-domains": "tsx scripts/throwaway-domains.ts",
     "discount": "tsx scripts/discount.ts",
     "checkout-link": "tsx scripts/checkout-link.ts",
