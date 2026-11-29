@@ -16,10 +16,23 @@ export function parseMessage(source) {
   return { subject: match[1].trim(), text: match[2].trim() };
 }
 
+/** Monospace, wrapped and boxed, so a prompt to paste reads as one thing to copy. */
+const CODE_STYLE = 'white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 6px; padding: 12px;';
+
+/**
+ * The email's HTML: blank lines separate paragraphs, [text](https://...) is a link, and lines
+ * between two ``` lines are a code block, kept exactly as written (e.g. a prompt to paste into an agent).
+ */
 export function messageHtml(text) {
   const escape = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const lineHtml = (line) => escape(line).replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>');
-  return text.split(/\n\s*\n/).map((paragraph) => `<p>${paragraph.split('\n').map(lineHtml).join('<br>')}</p>`).join('\n');
+  const prose = (part) => part.split(/\n\s*\n/).map((paragraph) => `<p>${paragraph.split('\n').map(lineHtml).join('<br>')}</p>`).join('\n');
+  // Splitting on the fence lines puts each code block at an odd index.
+  return text
+    .split(/^```[^\n]*$/m)
+    .map((part, i) => (i % 2 ? `<pre style="${CODE_STYLE}">${escape(part.replace(/^\n|\n$/g, ''))}</pre>` : part.trim() && prose(part.trim())))
+    .filter(Boolean)
+    .join('\n');
 }
 
 export const statusAfterDraft = (status) => ['new', 'drafted', 'no_contact'].includes(status) ? 'drafted' : status;

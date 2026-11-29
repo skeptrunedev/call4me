@@ -28,8 +28,9 @@
  *   npm run outreach -- mail-send <email> <message file> [--attach <file.pdf> ...] [--dry-run]
  *                                                      send a file starting with Subject: and a blank line;
  *                                                      preserves Markdown HTTP links, no outreach tracker entry
- *   npm run outreach -- email-reply <person id> <email id> <body file> [--dry-run]
- *                                                      reply in the existing Fastmail thread
+ *   npm run outreach -- email-reply <person id> <email id> <body file> [--to <email>] [--dry-run]
+ *                                                      reply in the existing Fastmail thread; --to when someone
+ *                                                      else answered for the tracked address (a group's)
  *   npm run outreach -- mail-reply <email> <email id> <body file> [--dry-run]
  *                                                      reply without adding a person to the outreach tracker
  *   npm run outreach -- email-send-reply-draft <person id> <email id> <draft id> <body file> [--dry-run]
@@ -162,6 +163,10 @@ if (command === 'import') {
 } else if (['email-reply', 'mail-reply', 'email-send-reply-draft', 'mail-send-reply-draft'].includes(command)) {
   const sendingDraft = command.endsWith('send-reply-draft');
   const tracked = command.startsWith('email-');
+  // Someone answering for the tracked address (one of the people behind a group's) gets the reply alone.
+  const toAt = rest.indexOf('--to');
+  const replyTo = toAt === -1 ? null : rest.splice(toAt, 2)[1];
+  if (toAt !== -1 && (!tracked || !replyTo?.includes('@'))) fail('--to <email> is for email-reply and email-send-reply-draft');
   const [id, emailId] = rest;
   const draftId = sendingDraft ? rest[2] : undefined;
   const file = rest[sendingDraft ? 3 : 2];
@@ -171,7 +176,7 @@ if (command === 'import') {
   const client = fastmail();
   let delivery;
   try {
-    const message = { id: emailId, to: p.email, text };
+    const message = { id: emailId, to: replyTo ?? p.email, text };
     if (dryRun) {
       console.log(JSON.stringify({ ...await client.replyMessage(message), ...(draftId ? { draftId } : {}) }, null, 2));
       process.exit(0);
@@ -183,7 +188,7 @@ if (command === 'import') {
   // A follow up preserves the original message and first contact timestamps.
   if (tracked) {
     const now = Date.now();
-    const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: replied to ${emailId}, fastmail id ${delivery.id}, submission id ${delivery.submissionId}; body: ${text}${delivery.warning ? `; ${delivery.warning}` : ''}`].filter(Boolean).join('\n');
+    const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: replied to ${emailId}${replyTo ? ` (to ${replyTo})` : ''}, fastmail id ${delivery.id}, submission id ${delivery.submissionId}; body: ${text}${delivery.warning ? `; ${delivery.warning}` : ''}`].filter(Boolean).join('\n');
     d1(`UPDATE outreach SET notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
   }
   console.log(JSON.stringify(delivery, null, 2));

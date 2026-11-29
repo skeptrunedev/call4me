@@ -59,6 +59,11 @@ test('draft discovery uses the session API and exact sender, without submitting 
   assert.equal(messageHtml('"quoted"'), '<p>&quot;quoted&quot;</p>');
 });
 
+test('lines between ``` fences are one code block, kept as written, between the paragraphs around it', () => {
+  const html = messageHtml('prompt here:\n```\nSet up <call4me>.\n\n1. Add the server.\n```\n\n- nick');
+  assert.match(html, /^<p>prompt here:<\/p>\n<pre style="white-space: pre-wrap;[^"]*">Set up &lt;call4me&gt;\.\n\n1\. Add the server\.<\/pre>\n<p>- nick<\/p>$/);
+});
+
 test('mail search and full body reads preserve mailbox and read state', async () => {
   const email = { id: 'reply', subject: 'Re: hello', bodyValues: { text: { value: 'interested' } } };
   const { client, calls } = mock({
