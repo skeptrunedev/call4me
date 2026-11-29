@@ -55,6 +55,8 @@ const json = args.includes('--json');
 const [command, ...rest] = args.filter((a) => !['--local', '--dry-run', '--json'].includes(a));
 if (command !== 'mail-send' && rest.includes('--attach')) fail('--attach is supported only for mail-send');
 
+/** A call4me key in a sent body (an install prompt carrying one) stays out of the tracker's notes, which are no place for a secret. */
+const withoutKeys = (text) => text.replace(/cb_live_[a-z0-9]+/g, 'cb_live_…');
 const sql = (v) => (v === null || v === undefined || v === '' ? 'NULL' : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
 function d1(statement) {
   const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', where, '--json', '--command', statement], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
@@ -188,7 +190,7 @@ if (command === 'import') {
   // A follow up preserves the original message and first contact timestamps.
   if (tracked) {
     const now = Date.now();
-    const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: replied to ${emailId}${replyTo ? ` (to ${replyTo})` : ''}, fastmail id ${delivery.id}, submission id ${delivery.submissionId}; body: ${text}${delivery.warning ? `; ${delivery.warning}` : ''}`].filter(Boolean).join('\n');
+    const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: replied to ${emailId}${replyTo ? ` (to ${replyTo})` : ''}, fastmail id ${delivery.id}, submission id ${delivery.submissionId}; body: ${withoutKeys(text)}${delivery.warning ? `; ${delivery.warning}` : ''}`].filter(Boolean).join('\n');
     d1(`UPDATE outreach SET notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
   }
   console.log(JSON.stringify(delivery, null, 2));
