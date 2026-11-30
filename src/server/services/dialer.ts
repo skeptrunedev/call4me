@@ -302,9 +302,9 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
   let pickedUp = false;
   // A call turned away rings out on their end with nothing on ours: Muli's mother-in-law called his
   // number back 12 times in 8 minutes after his credits ran out, and none of it showed up anywhere.
-  // Logged with the account and why, never the numbers.
+  // Logged with the account and why, never the numbers, in the account= shape the watcher reads.
   const refuse = async (reason: string, accountId: string | null = null) => {
-    console.log(`inbound refused (${reason})`, accountId ?? 'no account');
+    console.log(`inbound refused account=${accountId ?? 'none'}: ${reason}`);
     await telnyx(env).reject(opts.controlId);
   };
   try {
