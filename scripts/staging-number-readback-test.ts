@@ -167,16 +167,26 @@ export function numbersIn(text: string): { digits: string; said: string; before:
 }
 
 /**
- * One side's lines with the pieces of a sentence put back together: talked over mid-sentence, a
+ * One side's lines with the pieces of a sentence put back together. Talked over mid-sentence, a
  * transcript goes on in a new line that starts lowercase or with punctuation ("two, case", ", case
- * zero"), while a new sentence starts with a capital.
+ * zero"), while a new sentence starts with a capital. A line that stops without a full stop goes
+ * on past a few words from the other side, too: "0" / "number" / "8 1 4 1 7 0 3." was one reading
+ * of 08141703, with the agent's own "case number" landing in the middle (call_oqxpt0z1x7yutspv).
  */
 function joined(t: Line[], speaker: string): Line[] {
   const out: Line[] = [];
+  let between = 0;
   for (const line of t) {
-    const prev = line.role === speaker && /^[^\p{Lu}\d]/u.test(line.text.trim()) ? [...out].reverse().find((l) => l.role === speaker) : undefined;
-    if (prev) prev.text = `${prev.text.trimEnd()} ${line.text.trim()}`;
+    if (line.role !== speaker) {
+      if (line.role !== 'note') between += line.text.split(/\s+/).filter(Boolean).length;
+      out.push({ ...line });
+      continue;
+    }
+    const prev = [...out].reverse().find((l) => l.role === speaker);
+    const unfinished = prev && !/[.?!]\s*$/.test(prev.text) && between <= 3;
+    if (prev && (unfinished || /^[^\p{Lu}\d]/u.test(line.text.trim()))) prev.text = `${prev.text.trimEnd()} ${line.text.trim()}`;
     else out.push({ ...line });
+    between = 0;
   }
   return out;
 }
