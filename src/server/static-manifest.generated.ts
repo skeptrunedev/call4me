@@ -28,12 +28,12 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/ai-call-assistant": {
     "html": "/__pages/9c2cf5350f943d84.html",
     "markdown": "/__pages/9c2cf5350f943d84.md",
-    "tokens": 2966
+    "tokens": 2968
   },
   "/app-that-calls-businesses-for-you": {
     "html": "/__pages/1d754aa507f67b2f.html",
     "markdown": "/__pages/1d754aa507f67b2f.md",
-    "tokens": 3139
+    "tokens": 3457
   },
   "/hold-for-me": {
     "html": "/__pages/ba822c49c148d1be.html",
@@ -53,17 +53,17 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/book-restaurant-reservation": {
     "html": "/__pages/3dba287a8c818da2.html",
     "markdown": "/__pages/3dba287a8c818da2.md",
-    "tokens": 2028
+    "tokens": 2169
   },
   "/call-customer-service": {
     "html": "/__pages/83c8be2160d0ee48.html",
     "markdown": "/__pages/83c8be2160d0ee48.md",
-    "tokens": 2311
+    "tokens": 2427
   },
   "/negotiate-bills": {
     "html": "/__pages/71a04d205e1d6891.html",
     "markdown": "/__pages/71a04d205e1d6891.md",
-    "tokens": 2414
+    "tokens": 2583
   },
   "/dispute-a-charge": {
     "html": "/__pages/92ecfc917ddafeee.html",
@@ -88,7 +88,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/mcp": {
     "html": "/__pages/88fe637beab867e2.html",
     "markdown": "/__pages/88fe637beab867e2.md",
-    "tokens": 2399
+    "tokens": 2957
   },
   "/rules": {
     "html": "/__pages/933053fc294245bb.html",
@@ -113,7 +113,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/pricing": {
     "html": "/__pages/7394a2bb766646ca.html",
     "markdown": "/__pages/7394a2bb766646ca.md",
-    "tokens": 1147
+    "tokens": 1185
   },
   "/support": {
     "html": "/__pages/0b9f34c92865bdd1.html",
@@ -248,7 +248,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/how-much-is-a-cord-of-firewood": {
     "html": "/__pages/72e87cbbeaeb047b.html",
     "markdown": "/__pages/72e87cbbeaeb047b.md",
-    "tokens": 9525
+    "tokens": 9533
   },
   "/blog/snow-removal-wayzata-orono": {
     "html": "/__pages/03933c2a02107268.html",
@@ -258,7 +258,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/snow-removal-truckee": {
     "html": "/__pages/a0b8ef1fbf7b1e9f.html",
     "markdown": "/__pages/a0b8ef1fbf7b1e9f.md",
-    "tokens": 9619
+    "tokens": 9630
   },
   "/blog/snow-removal-wellesley-ma": {
     "html": "/__pages/b7c9c86f7e74569d.html",

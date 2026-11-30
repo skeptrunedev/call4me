@@ -45,6 +45,12 @@ export interface Task {
   holdHeading?: string;
   holds: HoldTime[];
   posts: TaskPost[];
+  /**
+   * The questions this errand is actually asked as, in the asker's own words, answered from the facts
+   * above. Shown as headings a retriever can match and as FAQPage schema. Add one when a measured
+   * prompt asks the question and this page is the answer; never invent a fact to fill it.
+   */
+  faq?: { q: string; a: string }[];
   /** First step of the setup prompt: what the assistant asks the user for this errand. */
   ask: string;
 }
@@ -68,7 +74,7 @@ const joinWhenAnswered = 'ask your assistant to connect you "as soon as a person
 export const TASKS: Task[] = [
   {
     key: 'callBusinesses',
-    updated: '2026-11-25',
+    updated: '2026-11-30',
     title: 'An app that makes phone calls for you',
     answer: (perMinute) => [
       `yes, there are apps that make phone calls for you, and call4me is one. ask ChatGPT, Claude or Codex to call a restaurant, a doctor's office, a repair shop or a customer service line, and call4me dials it, gets through the phone menu and the hold, talks to whoever answers, and brings back what they said with a transcript. if they want you on the line, it rings your phone. ${costs(perMinute)}`,
@@ -108,6 +114,20 @@ export const TASKS: Task[] = [
       { slug: 'ask-a-store-to-hold-an-item', label: 'Asking a store to hold an item', fact: '11 call4me users\' assistants asked 13 stores to set something aside. seven said yes, usually until closing, and asked for nothing more than a name. a Walmart Auto Care Center, a Shoppers Drug Mart and an EB Games said no, all about scarce stock.' },
     ],
     ask: 'Ask me which business to call, what I need from them, and what you may agree to for me.',
+    faq: [
+      {
+        q: 'can an AI call a store to check if something is in stock?',
+        a: 'yes. from October 17 to November 25, 2026, 293 calls from 45 call4me users asked a store whether it had something in stock. the answers worth acting on came from a person who walked to the shelf or looked the item up in the store\'s own system, not from a website badge or an automated line. tell your assistant the item, the size or model, and what you would accept instead.',
+      },
+      {
+        q: 'can an AI call a store and ask them to hold an item for me?',
+        a: 'yes. in the same period, 11 call4me users\' assistants asked 13 stores to set something aside. seven said yes, usually until closing, and asked for nothing more than a name. a Walmart Auto Care Center, a Shoppers Drug Mart and an EB Games said no, all about scarce stock. give the caller your name, the item and how long you want it held.',
+      },
+      {
+        q: 'can an AI call the airline to change my flight for me?',
+        a: 'yes. your assistant gives the caller the flight, the dates and times you will accept, and any fee you will pay, and call4me gets through the airline\'s phone menu and the hold and comes back with the new flight or the fee it was quoted. we called JSX Reservations about a delayed flight and came away with a $100 courtesy travel voucher.',
+      },
+    ],
   },
   {
     key: 'holdForMe',
@@ -204,7 +224,7 @@ export const TASKS: Task[] = [
   {
     key: 'restaurantReservation',
     title: 'An AI that calls a restaurant to book a reservation for you',
-    updated: '2026-10-24',
+    updated: '2026-11-30',
     answer: (perMinute) => [
       `call4me is an AI that calls the restaurant and books the table for you. tell your AI assistant (ChatGPT, Claude or Codex) the restaurant, the date, the party size, the name and the times you would accept, and call4me phones the restaurant, talks to the host and brings back the confirmed booking with a transcript. ${costs(perMinute)}`,
     ],
@@ -223,11 +243,17 @@ export const TASKS: Task[] = [
       { slug: 'ugly-baby-brooklyn-reservations', label: 'A table for 12 at Ugly Baby in Brooklyn', fact: 'for a birthday dinner for 12, the staff member offered 8 PM, and repeated "eight for twelve people" back.' },
     ],
     ask: 'Ask me the restaurant, the date, the party size, the name for the reservation, and the times I would accept.',
+    faq: [
+      {
+        q: 'is there an app that books a restaurant reservation by phone for me with AI?',
+        a: 'yes, and it is the assistant you already use: ask ChatGPT, Claude or Codex to book the table, and call4me phones the restaurant, talks to the host, asks for the times you would accept and comes back with the confirmed booking. Rick\'s table for two at Farmer\'s Grain took 56 billed seconds and cost 25 cents. a call4me customer whose assistant asked for four people on a Thursday at 7:30 PM had that date, time and party size confirmed on the call.',
+      },
+    ],
   },
   {
     key: 'customerService',
     title: 'An AI that calls customer service for you',
-    updated: '2026-10-29',
+    updated: '2026-11-30',
     answer: (perMinute) => [
       `call4me is an AI that calls customer service for you. ask your AI assistant (ChatGPT, Claude or Codex) to call a company about a refund, a bill, a booking or a stuck order, and call4me dials, gets through the phone tree and the hold, talks to the rep and brings back what they said with a transcript, or patches you in when they want the account holder. ${costs(perMinute)}`,
       `we have called the customer service lines of ${summary.companies} companies and published the recordings. across the ${summary.measured} where we timed the wait, the median time to a person was ${summary.median}. an AI or virtual assistant answered first at ${summary.aiFirst} of the ${summary.companies}, and no call we placed reached a person at ${list(summary.neverReached.map((r) => r.company))}.`,
@@ -246,11 +272,17 @@ export const TASKS: Task[] = [
       { slug: 'priceline-customer-service', label: 'Priceline customer service', fact: 'saying we had no trip number, again and again, reached a live representative 25 minutes 9 seconds into the call.' },
     ],
     ask: 'Ask me which company to call, what I need from them, the account details they will ask for, and whether I want to join when a person picks up.',
+    faq: [
+      {
+        q: 'can an AI call my insurance company for me?',
+        a: 'yes. tell your assistant the insurer, the policy or member number and what you are asking about, and call4me dials the customer service line, gets through the phone tree and the hold, and comes back with what the representative said and a transcript. insurers usually only discuss the account with the policy holder, so the caller rings your phone and you join when they ask for you.',
+      },
+    ],
   },
   {
     key: 'negotiateBills',
     title: 'AI bill negotiation that calls to lower your bills',
-    updated: '2026-11-01',
+    updated: '2026-11-30',
     answer: (perMinute) => [
       `call4me is an AI bill negotiator: it calls your internet, TV, phone or hospital billing line for you and asks for a lower bill. ask your AI assistant (ChatGPT, Claude or Codex) which bill to lower, and call4me gets through the phone tree and the hold, asks for the discounts, promotions and payment plans they offer, and rings your phone when they want the account holder on the line. ${costs(perMinute)} there is no subscription and no share of what you save.`,
       'on our recorded calls, the savings came from asking for specific things, not from haggling. Spectrum\'s retention team cut a call4me user\'s internet from $85 to $55 a month for a year. Advocate Health quoted a 50% discount for uninsured patients. and two of the three hospital billing offices we called said they don\'t settle balances.',
@@ -272,6 +304,12 @@ export const TASKS: Task[] = [
       { slug: 'how-to-lower-directv-bill', label: 'How to lower a DIRECTV bill', fact: 'a representative said there is no retention option in the phone menu: ask customer service or billing to speak with retention, and the account holder has to make the call.' },
     ],
     ask: 'Ask me which bill to call about, the account details they will ask for, what I would accept (a promotion under a price, a payment plan, financial assistance), and whether I want to join when they ask for the account holder.',
+    faq: [
+      {
+        q: 'can an AI negotiate my bills for me?',
+        a: 'yes, within limits. call4me calls your internet, phone, TV or hospital billing line and asks for the promotions, payment plans and financial assistance the company offers, with no subscription and no share of what you save. Spectrum\'s retention team cut one call4me user\'s internet bill from $85 to $55 a month for a year, and Advocate Health quoted 50% off for uninsured patients. but two of the three hospital billing offices we called said they do not settle balances, and most companies only change a bill for the account holder, so the caller rings your phone and you join when they ask for you.',
+      },
+    ],
   },
   {
     key: 'disputeCharge',

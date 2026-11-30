@@ -663,8 +663,42 @@ export const CallPage: FC<{ call: CallView; recordings: CallRecordings; agentPro
   </Layout>
 );
 
+/**
+ * The questions the measured prompts ask this page, in the asker's words (docs/seo/geo). Each answer
+ * has to stay true to what the page above it already says and to the price it renders.
+ */
+const MCP_FAQ = (pricePerMinuteCents: number, origin: string) => [
+  {
+    q: 'what is an MCP server for making phone calls?',
+    a: `call4me is a hosted remote MCP server that makes real phone calls. it exposes call4me_place_call, call4me_get_call, call4me_connect_me and the rest as tools at ${origin}/mcp, so an assistant that already speaks MCP can dial a business without any telephony code. calls cost ${dollars(pricePerMinuteCents)} a minute from pickup, half that on hold, unanswered calls are free, and prepaid credits start at ${dollars(MIN_TOPUP_CENTS)}.`,
+  },
+  {
+    q: 'can ChatGPT make a phone call for me?',
+    a: 'not on its own: ChatGPT voice mode is a conversation with ChatGPT, not a call to a business. install the call4me plugin, sign in, and ChatGPT will call businesses for you: it gives call4me the goal and what it may agree to, call4me dials and has the conversation, and ChatGPT gets back the outcome and the transcript.',
+  },
+  {
+    q: 'how can Claude make phone calls?',
+    a: `add call4me as a connector: in Claude Code run "claude mcp add --scope user --transport http call4me ${origin}/mcp", and in Claude Desktop or claude.ai open settings, connectors, add custom connector and use the same URL. sign in when it asks, and Claude calls the tools itself: it asks for anything the call needs, places it, answers the business's questions mid-call, and reads back the transcript.`,
+  },
+  {
+    q: 'how can my AI agent place outbound phone calls?',
+    a: `give the agent one tool. it calls call4me_place_call with the business, the goal, the facts it may share and what it may accept, and call4me owns everything after that: the phone number, the voice, the phone menus, the hold, the call-back to you when a person answers, and the transcript. an agent you wrote yourself can do the same over REST at ${origin}/api/calls with a Bearer key.`,
+  },
+  {
+    q: 'how is this different from building it with Twilio or Telnyx?',
+    a: 'Twilio, Telnyx and Vonage sell you the phone line. to make a call that does an errand you still add speech to text, a model, text to speech, a server that holds the call state, something that hears a phone menu and a hold queue, and a way to hand the call to you. call4me is that whole stack, priced by the minute and nothing else. build your own when you need control over the audio, a custom voice, or calls that are not errands.',
+  },
+];
+
+/** The page, the questions it answers, and the call4me app with its live price (schema.org). */
+const mcpLd = (pricePerMinuteCents: number, origin: string) => [
+  appLd(pricePerMinuteCents),
+  { '@id': `${SITE}${PAGES.mcp.path}`, about: ref(APP_ID) },
+  { '@type': 'FAQPage', mainEntity: MCP_FAQ(pricePerMinuteCents, origin).map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
+];
+
 export const McpPage: FC<{ signedIn: boolean; installPrompt: string; origin: string; apiKey: string | null; pricePerMinuteCents: number; numbers?: NumberView[] }> = ({ signedIn, installPrompt, origin, apiKey, pricePerMinuteCents, numbers }) => (
-  <Layout title="MCP server for phone calls" page="mcp" signedIn={signedIn} meta={{ jsonLd: [appLd(pricePerMinuteCents), { '@id': `${SITE}${PAGES.mcp.path}`, about: ref(APP_ID) }] }}>
+  <Layout title="MCP server for phone calls" page="mcp" signedIn={signedIn} meta={{ jsonLd: mcpLd(pricePerMinuteCents, origin) }}>
     <h1>call4me: the MCP server that makes phone calls</h1>
     <p>
       call4me is a hosted remote MCP server that places real phone calls for your AI agent. add <code class="server-url">{apiKey ? mcpUrl(origin, apiKey) : `${origin}/mcp`}</code> to your agent{apiKey ? ' (the URL carries your key, so no sign-in)' : ' (Streamable HTTP, sign in with Google or X)'}, and <code>call4me_place_call</code> dials the business, a voice caller has the conversation, and <code>call4me_get_call</code> returns the live transcript and the outcome. calls cost {dollars(pricePerMinuteCents)} a minute from pickup, hold time half that, unanswered calls are free, and prepaid credits start at {dollars(MIN_TOPUP_CENTS)}.
@@ -725,6 +759,13 @@ can't sign in?   create a key at ${origin}/account and use ${origin}/mcp/<key>, 
     <p>
       plus <code>call4me_get_profile</code> and <code>call4me_save_profile</code> for details you reuse, <code>call4me_get_usage</code>, and number tools (<code>call4me_list_numbers</code>, <code>call4me_buy_number</code>, <code>call4me_release_number</code>, <code>call4me_verify_number</code>).
     </p>
+    <h2>questions this page answers</h2>
+    {MCP_FAQ(pricePerMinuteCents, origin).map((f) => (
+      <>
+        <h3>{f.q}</h3>
+        <p>{f.a}</p>
+      </>
+    ))}
     <h2>from your own code</h2>
     <p>
       the same calls are a REST API, for an agent you wrote yourself. send your key from <a href="/account">my account</a> as a Bearer token, then follow the call until <code>finished</code> is true. a <code>422</code> "Not calling yet" lists what the call still needs. the full spec is <a href="/openapi.json">/openapi.json</a>.

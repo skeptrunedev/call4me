@@ -4,6 +4,7 @@ seoTitle: "How much is a cord of firewood? 2026 prices"
 subtitle: "We found every firewood seller that delivers to Truckee, California, Wellesley, Massachusetts, and Wayzata and Orono, Minnesota, and converted every price they post to one delivered full cord of 128 cubic feet. A cord ran $265 to $899 delivered on November 27, 2026. Here's each seller's price, the original unit and our math, what kiln-dried costs, the delivery, stacking and half cord add-ons, and what two sellers told our AI caller on Black Friday."
 description: "A cord of firewood cost $265 to $899 delivered in Truckee CA, Wellesley MA and Wayzata MN in Nov 2026. Every published price, converted to 128 cubic feet."
 date: 2026-11-27
+updated: 2026-11-30
 tags: cord of firewood, how much is a cord of firewood, firewood prices, firewood delivery, kiln dried firewood, face cord, half cord, truckee, wellesley, wayzata, home services
 authors: nick
 imageAlt: "How much is a cord of firewood: $265 to $899 delivered across 48 sellers in Truckee CA, Wellesley MA and Wayzata MN, November 2026"
@@ -11,7 +12,7 @@ imageAlt: "How much is a cord of firewood: $265 to $899 delivered across 48 sell
 
 **The short answer:** a full cord of firewood (128 cubic feet, stacked) cost **$265 to $899 delivered** in the three markets we priced on November 27, 2026. Near Truckee, California, local pine and lodgepole ran **$265 to $340** delivered, and oak or almond trucked in from elsewhere in California ran **$550 to $650** (one online marketplace lists $740 before its delivery fee). Around Wellesley, Massachusetts, a full cord ran **$655 to $874** delivered where the seller posts its delivery fee, and kiln-dried, the only kind two sellers had left when we called, cost **$825 to $874**. In Wayzata and Orono, Minnesota, the one seller that posts a full cord price charges **$849 for oak and $899 for birch** delivered, and face cord prices there work out to about **$897 a cord**.
 
-These are three markets, not a national average. We found every firewood seller that delivers to each one ourselves, from many sources, and 48 businesses qualified. Only 21 of them post a price online at all. We converted every price we could to the same unit, a delivered full cord, and re-checked each one on the seller's own page on November 27, 2026. Our AI caller also called a few sellers on Black Friday, and two in the Wellesley area gave us their delivered price on the phone.
+These are three markets, not a national average. We found every firewood seller that delivers to each one ourselves, from many sources, and 48 businesses qualified. Only 21 of them post a price online at all. We converted every price we could to the same unit, a delivered full cord, and re-checked each one on the seller's own page on November 27, 2026. call4me's AI caller also called a few sellers on Black Friday, and two in the Wellesley area gave us their delivered price on the phone.
 
 For the businesses themselves, ranked, see the town posts: [firewood delivery in Truckee](/blog/firewood-delivery-truckee), [firewood delivery in Wellesley](/blog/firewood-delivery-wellesley-ma) and [firewood delivery in Wayzata and Orono](/blog/firewood-delivery-wayzata-orono). This post is only about the price.
 

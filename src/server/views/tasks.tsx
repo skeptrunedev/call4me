@@ -12,6 +12,9 @@ import { CopyBlock, Layout } from './layout';
 /** The page, citing the posts it is built on, and the call4me app with its live price (schema.org). */
 const taskLd = (task: Task, pricePerMinuteCents: number) => [
   { '@id': `${SITE}${PAGES[task.key].path}`, about: ref(APP_ID), citation: task.posts.map((p) => `${SITE}/blog/${p.slug}`) },
+  ...(task.faq?.length
+    ? [{ '@type': 'FAQPage', mainEntity: task.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }]
+    : []),
   appLd(pricePerMinuteCents),
 ];
 
@@ -31,6 +34,18 @@ export const TaskPage: FC<{ task: Task; signedIn: boolean; pricePerMinuteCents: 
       {task.how.map((p) => <p>{p}</p>)}
 
       {task.guide && <div class="post">{raw(renderMarkdown(task.guide))}</div>}
+
+      {task.faq && task.faq.length > 0 && (
+        <>
+          <h2>Questions this page answers</h2>
+          {task.faq.map((f) => (
+            <>
+              <h3>{f.q}</h3>
+              <p>{f.a}</p>
+            </>
+          ))}
+        </>
+      )}
 
       {task.others && (
         <>

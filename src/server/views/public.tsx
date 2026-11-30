@@ -600,8 +600,12 @@ export const PricingPage: FC<{ signedIn: boolean; pricePerMinuteCents: number }>
 
       <h2 id="cheapest">the cheapest AI phone call app for you</h2>
       <p>
-        it depends on how much you call. a 5 minute call on call4me costs {dollars(pricePerMinuteCents * 5)}, and with the monthly reload off, a month with no calls costs nothing, so paying
-        by the minute is cheap if you make a few calls a month. a flat plan wins once you call a lot: Callio's {dollars(CALLIO_MONTHLY_CENTS)} a month equals about {Math.floor(CALLIO_MONTHLY_CENTS / pricePerMinuteCents)} minutes
+        paying by the minute is the cheapest way to make a call from an AI agent if you only call a few times a month: call4me is <b>{dollars(pricePerMinuteCents)} a minute</b> from
+        pickup, with no subscription, no monthly fee and no per-seat fee, so a month with no calls costs nothing when the monthly reload is off. a 5 minute call
+        costs {dollars(pricePerMinuteCents * 5)}, and unanswered, busy and failed calls are free.
+      </p>
+      <p>
+        a flat plan wins once you call a lot: Callio's {dollars(CALLIO_MONTHLY_CENTS)} a month equals about {Math.floor(CALLIO_MONTHLY_CENTS / pricePerMinuteCents)} minutes
         of call4me, and Mitra's included hours work out cheaper per minute if you use them all.
       </p>
       <table class="rows stats">

@@ -75,8 +75,9 @@ const LASTMOD: Partial<Record<PageKey, string>> = {
   superintelligenceCalling: SI_UPDATED,
   companies: HOLD_UPDATED,
   holdTimes: HOLD_UPDATED,
-  aiCallAssistant: '2026-11-05',
-  pricing: '2026-11-05',
+  aiCallAssistant: '2026-11-30',
+  pricing: '2026-11-30',
+  mcp: '2026-11-30',
   ...Object.fromEntries(TASKS.map((t) => [t.key, t.holds.length > 0 && HOLD_UPDATED > t.updated ? HOLD_UPDATED : t.updated])),
 };
 
