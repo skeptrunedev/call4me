@@ -34,6 +34,8 @@ const ACCESS_TOKEN_TTL = 7 * 24 * 3600;
 export const SIGN_IN_LINK_PATH = '/login/email';
 /** How long an emailed sign-in link and its code work. An hour: relay addresses and some inboxes deliver minutes late. */
 const SIGN_IN_EMAIL_TTL = 3600;
+/** How long a Google or X sign-in's state lasts: better-auth keeps it in the database for 10 minutes. */
+export const OAUTH_STATE_TTL_S = 600;
 
 /**
  * The email-otp plugin's HTTP endpoints other than signing in with a code. Codes go out only in
@@ -97,6 +99,11 @@ export function authOptions(deps: AuthDeps) {
       // Cloudflare sets this to the visitor's address and overwrites any copy the client sends. Without
       // it every visitor shared one rate-limit bucket per path: three sign-ins every ten seconds for the whole site.
       ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
+      // A Google or X sign-in's state lives in the database for 10 minutes, but better-auth's cookie
+      // holding it in the browser lasted 5, so anyone longer at the provider (a Workspace login with
+      // its own sign-in and second factor) came back to "State not persisted correctly" and no
+      // account: 5m53s on Nov 29, 2026. The cookie now lasts as long as the state it carries.
+      cookies: { state: { attributes: { maxAge: OAUTH_STATE_TTL_S } } },
       // Migrations are applied by wrangler from migrations/; skip per-instance introspection.
       database: { validateSchema: false, generateId: 'uuid' },
     },
