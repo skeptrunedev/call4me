@@ -45,7 +45,10 @@
  *                                                      after the last, a bounce naming anyone in the list since the wave
  *                                                      began stops it and marks them no_contact; it also stops once the
  *                                                      tracker shows N first emails (default 30) sent today, Pacific.
- *                                                      Someone already emailed needs "again": true (a new pitch)
+ *                                                      Someone already emailed needs "again": true (a new pitch).
+ *                                                      A row with "followup": true (no subject) replies in the thread
+ *                                                      of the last email we sent them, as `followup` does, and is
+ *                                                      skipped if their company replied or their address bounced
  *   npm run outreach -- email-send-reply-draft <person id> <email id> <draft id> <body file> [--dry-run]
  *   npm run outreach -- mail-send-reply-draft <email> <email id> <draft id> <body file> [--dry-run]
  *                                                      send the exact approved draft in its existing thread
@@ -91,6 +94,30 @@ function recordEmailed(p, delivery, detail = '') {
   const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: emailed ${p.email}, ${delivery.provider} id ${delivery.id}${delivery.submissionId ? `, submission id ${delivery.submissionId}` : ''}${detail}${delivery.warning ? `; ${delivery.warning}` : ''}`].filter(Boolean).join('\n');
   const status = ['replied', 'won'].includes(p.status) ? p.status : 'sent';
   d1(`UPDATE outreach SET status = ${sql(status)}, sent_via = 'email', sent_at = ${now}, notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
+}
+/**
+ * Reply in the thread of the last email we sent p, unless a bounce named them or anyone at their company
+ * wrote back since the first send: then mark them no_contact or replied and return the stop instead.
+ * With --dry-run it changes nothing and returns the reply it would send.
+ */
+async function followUp(client, p, text) {
+  const check = await followupCheck(client, { email: p.email, sentAt: p.sent_at });
+  const now = Date.now();
+  const day = new Date(now).toISOString().slice(0, 10);
+  if (check.stop) {
+    const status = check.stop === 'replied' ? 'replied' : 'no_contact';
+    if (!dryRun) {
+      const notes = [p.notes, `${day}: follow-ups stopped, ${check.stop} (fastmail ${check.emailIds.join(', ')})`].join('\n');
+      d1(`UPDATE outreach SET status = ${sql(status)}, notes = ${sql(notes)}, updated_at = ${now}${status === 'replied' ? `, replied_at = ${now}` : ''} WHERE id = ${sql(p.id)}`);
+    }
+    return { stop: check.stop, emailIds: check.emailIds };
+  }
+  const message = { id: check.lastSentId, to: p.email, text };
+  if (dryRun) return { preview: await client.replyMessage(message) };
+  const delivery = await client.reply(message);
+  const notes = [p.notes, `${day}: followed up on ${check.lastSentId}, fastmail id ${delivery.id}, submission id ${delivery.submissionId}; body: ${withoutKeys(text)}${delivery.warning ? `; ${delivery.warning}` : ''}`].join('\n');
+  d1(`UPDATE outreach SET notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
+  return { delivery };
 }
 /** Midnight in Pacific time today, as epoch ms. */
 function pacificMidnight(now = new Date()) {
@@ -229,34 +256,15 @@ if (command === 'import') {
     console.log(`${p.name} is ${p.status}${p.email ? '' : ' with no email'}; not following up`);
     process.exit(3);
   }
-  const client = fastmail();
-  let check;
+  let result;
   try {
-    check = await followupCheck(client, { email: p.email, sentAt: p.sent_at });
+    result = await followUp(fastmail(), p, text);
   } catch (error) { fail(error.message); }
-  if (check.stop) {
-    const status = check.stop === 'replied' ? 'replied' : 'no_contact';
-    if (!dryRun) {
-      const now = Date.now();
-      const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: follow-ups stopped, ${check.stop} (fastmail ${check.emailIds.join(', ')})`].join('\n');
-      d1(`UPDATE outreach SET status = ${sql(status)}, notes = ${sql(notes)}, updated_at = ${now}${status === 'replied' ? `, replied_at = ${now}` : ''} WHERE id = ${sql(p.id)}`);
-    }
-    console.log(`${p.name} ${check.stop} (${check.emailIds.join(', ')}); not following up`);
+  if (result.stop) {
+    console.log(`${p.name} ${result.stop} (${result.emailIds.join(', ')}); not following up`);
     process.exit(3);
   }
-  const message = { id: check.lastSentId, to: p.email, text };
-  let delivery;
-  try {
-    if (dryRun) {
-      console.log(JSON.stringify(await client.replyMessage(message), null, 2));
-      process.exit(0);
-    }
-    delivery = await client.reply(message);
-  } catch (error) { fail(error.message); }
-  const now = Date.now();
-  const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: followed up on ${check.lastSentId}, fastmail id ${delivery.id}, submission id ${delivery.submissionId}; body: ${withoutKeys(text)}${delivery.warning ? `; ${delivery.warning}` : ''}`].join('\n');
-  d1(`UPDATE outreach SET notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
-  console.log(JSON.stringify(delivery, null, 2));
+  console.log(JSON.stringify(result.preview ?? result.delivery, null, 2));
 } else if (command === 'email-draft-update') {
   const [id, draftId, subject, file] = rest;
   if (!id || !draftId || !subject || !file) fail('usage: email-draft-update <person id> <old draft id> <subject> <body file> [--dry-run]');
@@ -338,23 +346,29 @@ if (command === 'import') {
   if (!process.env.FASTMAIL_JMAP_TOKEN) fail('wave sends only through Fastmail, and FASTMAIL_JMAP_TOKEN is not set');
   const people = JSON.parse(readFileSync(file, 'utf8')).map((row) => {
     const p = one(row.id);
-    const subject = row.subject?.trim();
+    const followup = row.followup === true;
+    const subject = followup ? null : row.subject?.trim();
     const text = row.body?.trim();
-    if (!p.email || !subject || !text) fail(`${p.name} needs an email, a subject and a body`);
-    if (!row.again && (p.sent_via === 'email' || !['new', 'drafted'].includes(p.status))) fail(`${p.name} is ${p.status}${p.sent_via === 'email' ? ' and was already emailed' : ''}; add "again": true to send a new pitch`);
-    if (['declined', 'no_contact'].includes(p.status)) fail(`${p.name} is ${p.status}; not emailing`);
-    return { p, subject, text };
+    if (!p.email || !text || (!followup && !subject)) fail(`${p.name} needs an email, ${followup ? '' : 'a subject and '}a body`);
+    if (followup && !p.sent_at) fail(`${p.name} was never emailed, so there is no thread to follow up in`);
+    if (!followup && !row.again && (p.sent_via === 'email' || !['new', 'drafted'].includes(p.status))) fail(`${p.name} is ${p.status}${p.sent_via === 'email' ? ' and was already emailed' : ''}; add "again": true to send a new pitch`);
+    if (!followup && ['declined', 'no_contact'].includes(p.status)) fail(`${p.name} is ${p.status}; not emailing`);
+    return { p, subject, text, followup };
   });
   const addresses = people.map(({ p }) => p.email.toLowerCase());
   const repeated = addresses.find((a, i) => addresses.indexOf(a) !== i);
   if (repeated) fail(`${repeated} is in the wave twice`);
   const log = (line) => console.log(`${new Date().toLocaleString('sv-SE', { timeZone: 'America/Los_Angeles' })} ${line}`);
+  const client = fastmail();
   if (dryRun) {
-    for (const { p, subject, text } of people) console.log(`to: ${p.email}\nsubject: ${subject}\n\n${text}\n\n----`);
-    log(`${people.length} ready`);
+    for (const { p, subject, text, followup } of people) {
+      const check = followup && p.status === 'sent' ? await followUp(client, p, text) : null;
+      const skip = followup && (p.status !== 'sent' ? `is ${p.status}` : check.stop && `${check.stop} (${check.emailIds.join(', ')})`);
+      console.log(skip ? `SKIP ${p.name}: ${skip}\n----` : `${followup ? 'reply ' : ''}to: ${p.email}\n${followup ? `in thread: ${check.preview?.subject ?? '?'}` : `subject: ${subject}`}\n\n${text}\n\n----`);
+    }
+    log(`${people.length} checked`);
     process.exit(0);
   }
-  const client = fastmail();
   const start = Date.now();
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const halt = (reason, bounced = []) => {
@@ -366,25 +380,36 @@ if (command === 'import') {
     process.exit(1);
   };
   log(`START ${people.length} emails, cap ${cap} today`);
-  for (const [i, { p, subject, text }] of people.entries()) {
+  let replies = 0; // follow-ups this wave sent; the tracker only dates first emails
+  for (const [i, { p, subject, text, followup }] of people.entries()) {
     const bounced = await bouncedSince(client, addresses, start);
     if (bounced.length) halt(`bounce for ${bounced.join(', ')}; ${people.length - i} left unsent`, bounced);
     const [{ n }] = d1(`SELECT COUNT(*) AS n FROM outreach WHERE sent_via = 'email' AND sent_at >= ${pacificMidnight()}`);
-    if (n >= cap) halt(`${n} first emails already went out today (cap ${cap}); ${people.length - i} left unsent`);
-    let delivery;
+    if (n + replies >= cap) halt(`${n} first emails and ${replies} follow-ups went out today (cap ${cap}); ${people.length - i} left unsent`);
+    let result;
     try {
-      delivery = await client.send({ to: p.email, subject, text });
+      if (!followup) {
+        result = { delivery: await client.send({ to: p.email, subject, text }) };
+        recordEmailed(p, result.delivery, `; subject: ${subject}`);
+      } else {
+        const current = one(p.id); // a reply or bounce may have been logged since the wave started
+        result = current.status === 'sent' ? await followUp(client, current, text) : { stop: current.status, emailIds: [] };
+      }
     } catch (error) {
-      halt(`send to ${p.email} failed: ${error.message}; ${people.length - i} left unsent`);
+      halt(`${followup ? 'follow-up' : 'send'} to ${p.email} failed: ${error.message}; ${people.length - i} left unsent`);
     }
-    recordEmailed(p, delivery, `; subject: ${subject}`);
-    log(`SENT ${i + 1}/${people.length} ${p.name} <${p.email}> ${delivery.id}`);
+    if (result.stop) {
+      log(`SKIP ${i + 1}/${people.length} ${p.name}: ${result.stop}`);
+      continue;
+    }
+    if (followup) replies++;
+    log(`${followup ? 'FOLLOWED UP' : 'SENT'} ${i + 1}/${people.length} ${p.name} <${p.email}> ${result.delivery.id}`);
     if (i < people.length - 1) await sleep((180 + Math.floor(Math.random() * 121)) * 1000);
   }
   await sleep(240_000); // a bounce for the last address usually lands within a few minutes
   const late = await bouncedSince(client, addresses, start);
   if (late.length) halt(`bounce for ${late.join(', ')} after the last send`, late);
-  log(`DONE ${people.length} sent`);
+  log('DONE');
 } else {
   fail('usage: npm run outreach -- import|list|show|draft|sent|status|set|mail-status|mail-search|mail-read|mail-attachment|mail-send|mail-reply|mail-send-reply-draft|email-draft|email-draft-update|email-send-draft|email-send-reply-draft|email-reply|followup|email|wave ... (see scripts/outreach.mjs)');
 }
