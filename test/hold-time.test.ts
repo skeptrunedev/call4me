@@ -177,6 +177,21 @@ test('a Portuguese or French queue starts a hold, and the person who answers it 
   assert.equal(apple.them('Para repetir o menu, pressione Aguarde na linha enquanto transferimos sua ligação As chamadas são gravadas', s(0))?.type, 'start');
   assert.equal(apple.them('. Deixe-me localizar alguém para ajudá-lo. Obrigado por ter ligado para a Apple', s(20)), null);
   assert.equal(apple.them('Assistência técnica, bom dia, sou a Érica, com quem eu falo?', s(200))?.type, 'end');
+  // call_u8u6vb1yqcxai6e9, the retry: our caller's "vendo aqui" and "perfeito, obrigado" back to the
+  // recording ended the hold at 0s, and the time limit hung up in the same queue again.
+  const retry = new HoldMeter();
+  assert.equal(retry.them('Podemos resolver vários problemas pelo telefone ou chat. Para encontrar a melhor solução para seu problema, visite support ponto apple ponto com ou aguarde na linha e iremos transferi-lo para o Suporte da Apple. As chamadas são gravadas e transcritas para avaliação.', s(0))?.type, 'start');
+  retry.caller('Vendo aqui.');
+  assert.equal(retry.them('A Garantia Limitada da Apple é somada aos seus direitos como consumidor. Para saber mais, visite apple ponto com barra legal. Deixe-me localizar alguém para ajudá-lo', s(50)), null);
+  retry.caller('Perfeito, obrigado.');
+  assert.equal(retry.them('Obrigado por ter ligado para a Apple. A chamada são respondidas na ordem em que são recebidas. Obrigado por sua paciência. A Apple tem a alegria de oferecer uma seleção de músicas enquanto você espera.', s(63)), null);
+  assert.ok(retry.holding());
+  // Its phone menu is part of the wait too, not someone talking to our caller.
+  const menu = new HoldMeter();
+  assert.equal(menu.them('Aguarde na linha enquanto transferimos sua ligação. Se você estiver ligando para falar sobre um iPhone, pressione um. Para iPad, pressione três.', s(0))?.type, 'start');
+  menu.caller('Tá, vamos ver se é esse.');
+  assert.equal(menu.them('Para repetir o menu, pressione jogo da velha', s(40)), null);
+  assert.ok(menu.holding());
   assert.equal(new HoldMeter().them('Você está na posição dois nesta fila; por favor, aguarde para ser atendido.', s(0))?.type, 'start');
   // Costco Saint-Jérôme: "patienter" was missed where "patientez" was not.
   const costco = new HoldMeter();
@@ -184,9 +199,29 @@ test('a Portuguese or French queue starts a hold, and the person who answers it 
   assert.equal(costco.them('Costco Saint-Jérôme bonjour, comment je peux vous aider?', s(90))?.type, 'end');
   assert.equal(new HoldMeter().them('Veuillez rester en ligne pour parler au prochain représentant.', s(0))?.type, 'start');
   assert.equal(new HoldMeter().them("Nous recevons actuellement un nombre important d'appels.", s(0))?.type, 'start');
+  // Walmart Laval's queue: our caller's "Oui," to the recording no longer ends the wait; the person who answers does.
+  const walmart = new HoldMeter();
+  assert.equal(walmart.them("Veuillez patienter. Votre appel peut être enregistré. Tous nos conseillers sont actuellement occupés. Merci de votre patience.", s(4))?.type, 'start');
+  walmart.caller('Oui,');
+  assert.equal(walmart.them('Nous vous remercions de votre patience, un conseiller va vous répondre sous peu.', s(60)), null);
+  assert.equal(walmart.them('allô', s(134)), null);
+  walmart.caller('bonjour. Euh... vous êtes bien au Walmart Laval Ouest ? Parfait');
+  assert.deepEqual(walmart.them('Oui', s(139)), { type: 'end', at: s(134), seconds: 130 });
   // A menu offering to wait, a request for paperwork and a greeting are not holds.
   for (const line of ['Se preferir aguardar em silêncio, pressione quatro.', 'Antes de prosseguir com a ligação, tenha em mãos sua ordem de serviço ou o número do CPF.', "Merci d'appeler l'Entrepôt Costco."]) {
     assert.equal(new HoldMeter().them(line, s(0)), null, line);
+  }
+});
+
+test('our caller telling the queue it is still holding keeps the hold', async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  for (const said of ['Still waiting for the next available agent.', 'holding on this end.', "still on the line. I'll wait for a live agent.", 'on hold.']) {
+    const q = new HoldMeter();
+    assert.equal(q.them('Thank you for your continued patience. All agents are still assisting other callers. Please hold.', s(0))?.type, 'start');
+    assert.equal(q.them('Para continuar en espera, no cuelgue.', s(30)), null);
+    q.caller(said);
+    assert.equal(q.them('Thank you for your continued patience. Please hold, and your call will be answered in the order it was received.', s(90)), null, said);
+    assert.ok(q.holding(), said);
   }
 });
 

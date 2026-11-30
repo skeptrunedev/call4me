@@ -10,6 +10,7 @@ import type { TranscriptLine } from '../services/call-store';
 
 const KEY = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|zero|pound|star|hash|asterisk|[*#])`;
 const KEY_ES = String.raw`(?:\d+|cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|asterisco|estrella|numeral|almohadilla|[*#])`;
+const KEY_PT = String.raw`(?:\d+|zero|um|uma|dois|duas|tr[êe]s|quatro|cinco|seis|sete|oito|nove|asterisco|estrela|cerquilha|jogo da velha|sustenido|[*#])`;
 // JavaScript's \b only knows ASCII letters, so Spanish patterns never put \b next to an accented one.
 const KEYPAD_MENU = [
   new RegExp(String.raw`\bpress(?:ing)?\s+(?:the\s+)?${KEY}(?!\w)`, 'i'),
@@ -23,6 +24,8 @@ const KEYPAD_MENU = [
   /\bappuyez\b[^.?!]{0,30}\b(?:sur|le)\b/i,
   /\bcomposez\b[^.?!]{0,40}\b(?:zéro|zero|un|deux|trois|quatre|cinq|six|sept|huit|neuf|\d)\b/i,
   new RegExp(String.raw`\b(?:oprima|presione|pulse|marque|digite|teclee)\b[^.?!]{0,30}?\b${KEY_ES}(?!\w)`, 'i'),
+  // Apple São Paulo's "Para suporte técnico, pressione um" and "pressione jogo da velha".
+  new RegExp(String.raw`\b(?:pressione|tecle|digite|disque|aperte)\b[^.?!]{0,30}?\b${KEY_PT}(?!\w)`, 'i'),
 ];
 const ENTER_NUMBER = [
   /\b(?:please )?enter\b[^.?!]{0,60}\b(?:order|account|extension|pin|code|number)\b/i,

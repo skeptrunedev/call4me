@@ -42,6 +42,10 @@ const WAIT_REQUEST = new RegExp(
       String.raw`someone (?:who|that) can help|right person|right department`,
       String.raw`(?:will|'ll) be with you|(?:still )?(?:helping|assisting|serving|with|on the phone with) other (?:callers|patients|customers|guests|clients|members|people)|hold your place|place in (?:line|the queue)|(?:sorry|apologi[sz]e) (?:about |for )?(?:the|your) wait|thanks? (?:you )?(?:so much |kindly )?for (?:your )?(?:patience|holding|waiting)`,
       String.raw`(?:let me|lemme|allow me to|i'?ll|i will|i'?m going to|i'?m gonna|i'?m just going to) (?:just |quickly |go ahead and )?take a (?:quick |little )?look|(?:^|[\s,]+)(?<!at the )(?:moment|hold|sec|second|minute)[\s.!]*$`,
+      // The same recordings in Portuguese and French, from Apple São Paulo's and Quebec's queues: heard
+      // as someone talking, our caller's "perfeito, obrigado" back to them ended the hold.
+      String.raw`(?:s[ãa]o|[ée]|ser[áa]|ser[ãa]o|pode(?:m)? ser) gravad[ao]s?|respondidas? na ordem|(?:obrigad[oa]|agradecemos) (?:por|pela) (?:sua )?(?:paci[êe]ncia|espera)|enquanto (?:voc[êe] )?(?:espera|aguarda)|(?:em breve|logo) (?:voc[êe] )?ser[áa] atendid[oa]`,
+      String.raw`appels? (?:peu(?:t|vent) [êe]tre|est|sont|ser(?:a|ont)|pourr(?:a|ont|ait|aient) [êe]tre) (?:enregistr|[ée]cout)|(?:merci|nous vous remercions) (?:de|pour) votre (?:patience|attente)|dans l'ordre (?:de|d'|o[uù])|(?:conseillers?|agents?|repr[ée]sentants?|pr[ée]pos[ée]s?|op[ée]rateurs?) (?:sont|est) (?:actuellement )?(?:tous )?(?:occup|en communication)|(?:va|vont|pourra|pourront) (?:bient[oô]t |sous peu |rapidement )?(?:vous r[ée]pondre|prendre votre appel)`,
     ]
       .map((p) => `(?:${p})`)
       .join('|') +
@@ -49,8 +53,12 @@ const WAIT_REQUEST = new RegExp(
   'i',
 );
 
-/** Our caller only acknowledging ("sure", "okay, no problem"): not an answer to someone back from a hold. */
-const ACKNOWLEDGMENT = /^(?:(?:\[[^\]]*\]?|[^\s[\]]*\]|sure|okay|ok|alright|all right|no problem|no worries|of course|take your time|thanks?|thank you|got it|perfect|great|sounds good|yes|yeah|hmm+|mm-?hmm|uh-?huh|will do|i can wait|i'?ll (?:stay on the line|keep waiting|keep holding|hold|wait|stay on|hang on)|i'?m (?:still )?(?:here|on the line|holding|waiting)|はい|ええ|うん|(?:よろしく)?お願い(?:いた)?します|わかりました|分かりました|承知(?:いた)?しました|かしこまりました|大丈夫です|ありがとうございます|(?:お)?待ちします|待ちます)[\s,.!、。！]*)+$/i;
+/**
+ * Our caller only acknowledging ("sure", "okay, no problem"), in any language it holds in: not an
+ * answer to someone back from a hold. Gustavo's caller said "vendo aqui" and "perfeito, obrigado" to
+ * Apple's queue recording in São Paulo, and the hold ended at 0s each time (call_u8u6vb1yqcxai6e9).
+ */
+const ACKNOWLEDGMENT = /^(?:(?:\[[^\]]*\]?|[^\s[\]]*\]|sure|okay|ok|alright|all right|no problem|no worries|of course|take your time|thanks?|thank you|got it|perfect|great|sounds good|yes|yeah|hmm+|mm-?hmm|uh-?huh|will do|i can wait|i'?ll (?:stay on the line|keep waiting|keep holding|hold|wait|stay on|hang on)|i'?m (?:still )?(?:here|on the line|holding|waiting)|still (?:here|holding|waiting|going|on (?:the line|hold))|(?:holding|waiting) on (?:this|my|our) end|on hold|(?:i'?ll |i will )?(?:still )?wait(?:ing)? for (?:the |a )?(?:next available |live )?(?:agent|representative|rep|person|menu options)|sim|certo|claro|t[áa](?: bom)?|beleza|pera[íi]|perfeito|[óo]timo|(?:muito )?obrigad[oa]|entendi|entendido|combinado|sem problema|tudo bem|pode ser|j[áa]|(?:estou |t[ôo] |sigo |continuo )?(?:aguardando|esperando|vendo)(?: aqui| na linha)?|vou aguardar|oui|d'accord|parfait|tr[eè]s bien|merci(?: beaucoup)?|entendu|bien s[uû]r|pas de (?:probl[eè]me|souci)|c'est not[ée]|je patiente|j'attends|je reste en ligne|je suis (?:toujours )?(?:l[àa]|en ligne)|s[ií]|vale|bueno|perfecto|(?:muchas )?gracias|de acuerdo|muy bien|no hay problema|espero|sigo en (?:la )?l[ií]nea|aqu[ií] (?:estoy|espero)|s[iì]|va bene|benissimo|grazie(?: mille)?|perfetto|nessun problema|esatto|prego|aspetto|attendo|resto in linea|はい|ええ|うん|(?:よろしく)?お願い(?:いた)?します|わかりました|分かりました|承知(?:いた)?しました|かしこまりました|大丈夫です|ありがとうございます|(?:お)?待ちします|待ちます)[\s,.!、。！]*)+$/i;
 // "Thank you for holding" and "sorry for the wait" are queue recordings as often as people, so they don't count.
 // Japanese has no \b, so its "my name is" (赤間と申します) sits outside it. Portuguese and French too
 // ("Assistência técnica, bom dia, sou a Érica, com quem eu falo?", "Costco Saint-Jérôme bonjour, comment je peux vous aider").
