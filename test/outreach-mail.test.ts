@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { fastmail, followupCheck, messageHtml } from '../scripts/outreach-mail.mjs';
+import { bouncedSince, fastmail, followupCheck, messageHtml } from '../scripts/outreach-mail.mjs';
 
 const MAIL = 'urn:ietf:params:jmap:mail';
 const SUBMISSION = 'urn:ietf:params:jmap:submission';
@@ -479,4 +479,23 @@ test('follow-ups stop on a bounce or a company reply, skip out-of-office, and re
   assert.ok(webmail.queries.some((c) => has(c, 'from', 'kamola@gmail.com')) && !webmail.queries.some((c) => has(c, 'from', '@gmail.com')));
 
   await assert.rejects(followupCheck(fake(() => []), person), /No email from me@skeptrune.com to kamola@dealer.example/);
+});
+
+test('a wave stops only for bounces that name its own addresses, searched once when nothing bounced', async () => {
+  const searches: any[][] = [];
+  const client = (bounceText: string[]) => ({
+    async search({ filter }: any) {
+      searches.push(filter.conditions);
+      const text = filter.conditions.find((c: any) => c.text)?.text;
+      return { ids: bounceText.length && (!text || bounceText.includes(text)) ? ['bounce'] : [] };
+    },
+  });
+  const since = Date.parse('2026-11-30T22:40:00Z');
+  assert.deepEqual(await bouncedSince(client([]), ['a@x.example', 'b@y.example'], since), []);
+  assert.equal(searches.length, 1);
+  assert.equal(searches[0][0].after, '2026-11-30T22:39:00Z');
+  assert.ok(searches[0][1].conditions.some((c: any) => c.from === 'mailer-daemon'));
+
+  assert.deepEqual(await bouncedSince(client(['b@y.example']), ['a@x.example', 'B@y.example'], since), ['B@y.example']);
+  assert.deepEqual(await bouncedSince(client(['someone@else.example']), ['a@x.example'], since), []);
 });

@@ -39,6 +39,13 @@
  *                                                      the first send (out-of-office doesn't count): then mark them
  *                                                      no_contact or replied, send nothing and exit 3, so a daily
  *                                                      follow-up timer stops by itself
+ *   npm run outreach -- wave <plan.json> [--cap N] [--dry-run]
+ *                                                      email a list of [{ id, subject, body, again? }] in order through
+ *                                                      Fastmail, 3 to 5 minutes apart. Before each send and 4 minutes
+ *                                                      after the last, a bounce naming anyone in the list since the wave
+ *                                                      began stops it and marks them no_contact; it also stops once the
+ *                                                      tracker shows N first emails (default 30) sent today, Pacific.
+ *                                                      Someone already emailed needs "again": true (a new pitch)
  *   npm run outreach -- email-send-reply-draft <person id> <email id> <draft id> <body file> [--dry-run]
  *   npm run outreach -- mail-send-reply-draft <email> <email id> <draft id> <body file> [--dry-run]
  *                                                      send the exact approved draft in its existing thread
@@ -49,7 +56,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { fastmail, followupCheck, messageHtml, parseMessage, readPdfAttachments, statusAfterDraft } from './outreach-mail.mjs';
+import { bouncedSince, fastmail, followupCheck, messageHtml, parseMessage, readPdfAttachments, statusAfterDraft } from './outreach-mail.mjs';
 
 const STATUSES = ['new', 'drafted', 'sent', 'replied', 'won', 'declined', 'no_contact'];
 const CHANNELS = ['x', 'email', 'other'];
@@ -77,6 +84,19 @@ function fail(message) {
 function one(id) {
   const [row] = d1(`SELECT * FROM outreach WHERE id = ${sql(id)}`);
   return row ?? fail(`no outreach row ${id}`);
+}
+/** Mark a first email (or a new pitch) as sent. Someone who already replied or was won keeps that status. */
+function recordEmailed(p, delivery, detail = '') {
+  const now = Date.now();
+  const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: emailed ${p.email}, ${delivery.provider} id ${delivery.id}${delivery.submissionId ? `, submission id ${delivery.submissionId}` : ''}${detail}${delivery.warning ? `; ${delivery.warning}` : ''}`].filter(Boolean).join('\n');
+  const status = ['replied', 'won'].includes(p.status) ? p.status : 'sent';
+  d1(`UPDATE outreach SET status = ${sql(status)}, sent_via = 'email', sent_at = ${now}, notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
+}
+/** Midnight in Pacific time today, as epoch ms. */
+function pacificMidnight(now = new Date()) {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(now);
+  const [, sign, hours] = /GMT([+-])(\d+)/.exec(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', timeZoneName: 'shortOffset' }).format(now));
+  return Date.parse(`${day}T00:00:00${sign}${hours.padStart(2, '0')}:00`);
 }
 
 if (command === 'import') {
@@ -300,19 +320,71 @@ if (command === 'import') {
   } catch (error) {
     fail(error.message);
   }
-  const now = Date.now();
   if (command === 'email-draft') {
+    const now = Date.now();
     const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: email draft for ${p.email}, ${delivery.provider} draft id ${delivery.id}`].filter(Boolean).join('\n');
     d1(`UPDATE outreach SET status = ${sql(statusAfterDraft(p.status))}, notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
     console.log(`drafted email for ${p.name} <${p.email}>: ${delivery.id}`);
     process.exit(0);
   }
-  const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: emailed ${p.email}, ${delivery.provider} id ${delivery.id}${delivery.submissionId ? `, submission id ${delivery.submissionId}` : ''}${delivery.warning ? `; ${delivery.warning}` : ''}`].filter(Boolean).join('\n');
-  // A follow-up to someone who already answered keeps their status; only a first touch becomes 'sent'.
-  const status = ['replied', 'won'].includes(p.status) ? p.status : 'sent';
-  d1(`UPDATE outreach SET status = ${sql(status)}, sent_via = 'email', sent_at = ${now}, notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
+  recordEmailed(p, delivery);
   console.log(`emailed ${p.name} <${p.email}>: ${delivery.id}`);
   if (delivery.warning) console.warn(delivery.warning);
+} else if (command === 'wave') {
+  const [file, ...flags] = rest;
+  const capAt = flags.indexOf('--cap');
+  const cap = capAt === -1 ? 30 : Number(flags[capAt + 1]);
+  if (!file || !Number.isInteger(cap) || cap < 1) fail('usage: wave <plan.json> [--cap N] [--dry-run]');
+  if (!process.env.FASTMAIL_JMAP_TOKEN) fail('wave sends only through Fastmail, and FASTMAIL_JMAP_TOKEN is not set');
+  const people = JSON.parse(readFileSync(file, 'utf8')).map((row) => {
+    const p = one(row.id);
+    const subject = row.subject?.trim();
+    const text = row.body?.trim();
+    if (!p.email || !subject || !text) fail(`${p.name} needs an email, a subject and a body`);
+    if (!row.again && (p.sent_via === 'email' || !['new', 'drafted'].includes(p.status))) fail(`${p.name} is ${p.status}${p.sent_via === 'email' ? ' and was already emailed' : ''}; add "again": true to send a new pitch`);
+    if (['declined', 'no_contact'].includes(p.status)) fail(`${p.name} is ${p.status}; not emailing`);
+    return { p, subject, text };
+  });
+  const addresses = people.map(({ p }) => p.email.toLowerCase());
+  const repeated = addresses.find((a, i) => addresses.indexOf(a) !== i);
+  if (repeated) fail(`${repeated} is in the wave twice`);
+  const log = (line) => console.log(`${new Date().toLocaleString('sv-SE', { timeZone: 'America/Los_Angeles' })} ${line}`);
+  if (dryRun) {
+    for (const { p, subject, text } of people) console.log(`to: ${p.email}\nsubject: ${subject}\n\n${text}\n\n----`);
+    log(`${people.length} ready`);
+    process.exit(0);
+  }
+  const client = fastmail();
+  const start = Date.now();
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const halt = (reason, bounced = []) => {
+    for (const { p } of people.filter(({ p }) => bounced.includes(p.email.toLowerCase()))) {
+      const notes = [one(p.id).notes, `${new Date().toISOString().slice(0, 10)}: bounced`].join('\n');
+      d1(`UPDATE outreach SET status = 'no_contact', notes = ${sql(notes)}, updated_at = ${Date.now()} WHERE id = ${sql(p.id)}`);
+    }
+    log(`STOP ${reason}`);
+    process.exit(1);
+  };
+  log(`START ${people.length} emails, cap ${cap} today`);
+  for (const [i, { p, subject, text }] of people.entries()) {
+    const bounced = await bouncedSince(client, addresses, start);
+    if (bounced.length) halt(`bounce for ${bounced.join(', ')}; ${people.length - i} left unsent`, bounced);
+    const [{ n }] = d1(`SELECT COUNT(*) AS n FROM outreach WHERE sent_via = 'email' AND sent_at >= ${pacificMidnight()}`);
+    if (n >= cap) halt(`${n} first emails already went out today (cap ${cap}); ${people.length - i} left unsent`);
+    let delivery;
+    try {
+      delivery = await client.send({ to: p.email, subject, text });
+    } catch (error) {
+      halt(`send to ${p.email} failed: ${error.message}; ${people.length - i} left unsent`);
+    }
+    recordEmailed(p, delivery, `; subject: ${subject}`);
+    log(`SENT ${i + 1}/${people.length} ${p.name} <${p.email}> ${delivery.id}`);
+    if (i < people.length - 1) await sleep((180 + Math.floor(Math.random() * 121)) * 1000);
+  }
+  await sleep(240_000); // a bounce for the last address usually lands within a few minutes
+  const late = await bouncedSince(client, addresses, start);
+  if (late.length) halt(`bounce for ${late.join(', ')} after the last send`, late);
+  log(`DONE ${people.length} sent`);
 } else {
-  fail('usage: npm run outreach -- import|list|show|draft|sent|status|set|mail-status|mail-search|mail-read|mail-attachment|mail-send|mail-reply|mail-send-reply-draft|email-draft|email-draft-update|email-send-draft|email-send-reply-draft|email-reply|followup|email ... (see scripts/outreach.mjs)');
+  fail('usage: npm run outreach -- import|list|show|draft|sent|status|set|mail-status|mail-search|mail-read|mail-attachment|mail-send|mail-reply|mail-send-reply-draft|email-draft|email-draft-update|email-send-draft|email-send-reply-draft|email-reply|followup|email|wave ... (see scripts/outreach.mjs)');
 }

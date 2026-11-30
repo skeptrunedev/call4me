@@ -51,9 +51,9 @@ const AUTO_REPLY_TEXT = /\b(i am|i'm|i will be) (currently )?(out of (the )?offi
 export async function followupCheck(client, { email, sentAt, sender = SENDER.email }) {
   const address = email.trim().toLowerCase();
   const domain = address.split('@')[1];
-  const after = new Date(sentAt - 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const after = searchAfter(sentAt);
   const ids = async (...conditions) => (await client.search({ filter: { operator: 'AND', conditions }, limit: 50 })).ids ?? [];
-  const bounces = await ids({ after }, { operator: 'OR', conditions: [{ from: 'mailer-daemon' }, { from: 'postmaster' }] }, { text: address });
+  const bounces = await ids({ after }, BOUNCE, { text: address });
   if (bounces.length) return { stop: 'bounced', emailIds: bounces };
   const inbound = await ids({ after }, { from: WEBMAIL.has(domain) ? address : `@${domain}` });
   if (inbound.length) {
@@ -65,6 +65,19 @@ export async function followupCheck(client, { email, sentAt, sender = SENDER.ema
   const [lastSentId] = await ids({ from: sender }, { to: address });
   if (!lastSentId) throw new Error(`No email from ${sender} to ${address} to follow up on`);
   return { stop: null, lastSentId, autoReplies: inbound.length };
+}
+
+const BOUNCE = { operator: 'OR', conditions: [{ from: 'mailer-daemon' }, { from: 'postmaster' }] };
+/** JMAP `after` for mail since a send, a minute early so a clock skew can't hide the first bounce. */
+const searchAfter = (ms) => new Date(ms - 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+/** The addresses a bounce has named since `since` (ms). One search when nothing bounced, one per address when something did. */
+export async function bouncedSince(client, addresses, since) {
+  const found = async (...conditions) => ((await client.search({ filter: { operator: 'AND', conditions: [{ after: searchAfter(since) }, BOUNCE, ...conditions] }, limit: 1 })).ids ?? []).length > 0;
+  if (!(await found())) return [];
+  const hits = [];
+  for (const address of addresses) if (await found({ text: address.trim().toLowerCase() })) hits.push(address);
+  return hits;
 }
 
 export async function readPdfAttachments(paths = []) {
