@@ -300,13 +300,20 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
   // under the reads. Should the session not get this, the prewarm dials its own.
   const preconnect = session.fetch('https://session/preconnect', { method: 'POST' }).catch((err) => console.warn('preconnect failed', id, String(err)));
   let pickedUp = false;
+  // A call turned away rings out on their end with nothing on ours: Muli's mother-in-law called his
+  // number back 12 times in 8 minutes after his credits ran out, and none of it showed up anywhere.
+  // Logged with the account and why, never the numbers.
+  const refuse = async (reason: string, accountId: string | null = null) => {
+    console.log(`inbound refused (${reason})`, accountId ?? 'no account');
+    await telnyx(env).reject(opts.controlId);
+  };
   try {
     const [accountId, blocked] = await Promise.all([
       answeringAccountId(env.DB, opts.to, opts.from),
       env.DB.prepare(`SELECT 1 FROM blocked_numbers WHERE number = ?`).bind(opts.from).first(),
     ]);
     if (!accountId || blocked) {
-      await telnyx(env).reject(opts.controlId);
+      await refuse(blocked ? 'blocked caller' : 'number not on an account', accountId);
       return;
     }
     const db = calls(env.DB);
@@ -332,7 +339,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
     // An account that turned off incoming calls has every one turned away, its owner's own phone
     // included, before anything is held or written.
     if (!account || account.answer_calls !== 1 || funds < leastPrice) {
-      await telnyx(env).reject(opts.controlId);
+      await refuse(!account ? 'number not on an account' : account.answer_calls !== 1 ? 'incoming calls turned off' : 'not enough credits', accountId);
       return;
     }
     const owner = account.display_name || 'the person you reached';
@@ -350,7 +357,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
     const zdr = account.zdr === 1 || tasks.some((t) => t.zdr === 1) ? 1 : 0;
     const price = zdrPrice(pricePerMinute(env), zdr);
     if (funds < price) {
-      await telnyx(env).reject(opts.controlId);
+      await refuse('not enough credits', accountId);
       return;
     }
     // A call kept private lends nothing to one that isn't: not its summary, not its business's name.
@@ -410,13 +417,13 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
       ringablePhone(env.DB, account.id, profile.phone),
     ]);
     if (!hold.meta.changes) {
-      await telnyx(env).reject(opts.controlId);
+      await refuse('not enough credits', accountId);
       return;
     }
     const locked = voiceDeployLock(rowsOf<{ locked_until: number }>(lockRead)[0]);
     if (locked) {
       // Mid-deploy a session can't hold the call; the business can call back in a few minutes.
-      await telnyx(env).reject(opts.controlId);
+      await refuse('voice deploy', accountId);
       await db.finish(id, { status: 'failed', error: String(locked), pricePerMinuteCents: price });
       return;
     }
