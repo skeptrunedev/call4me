@@ -321,7 +321,7 @@ export function createCall4meServer(deps: McpDeps): McpServer {
     titled({
       title: 'List recent calls',
       description: 'Recent calls on this account, newest first, including callbacks the account\'s number answered (direction "inbound"): a callback about an unfinished task (callback_for) tried to finish it, anything else took a message. Calls scheduled for later (call4me_schedule_call) that have not dialed yet come first. Up to 50 at a time: for older calls, list again with before set to next_before.',
-      inputSchema: z.object({ limit: listLimitInput, before: listBeforeInput }),
+      inputSchema: z.object({ limit: listLimitInput(surface), before: listBeforeInput }),
       annotations: RO,
     }),
     (async (args: { limit: number; before?: string }) =>

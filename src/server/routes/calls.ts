@@ -137,7 +137,7 @@ callRoutes.patch(profilePath, async (c) => {
 callRoutes.get(callsPath, async (c) => {
   const account = await signedIn(c);
   if (!account) return unauthorized(c);
-  const limit = listLimitInput.safeParse(c.req.query('limit') === undefined ? undefined : Number(c.req.query('limit')));
+  const limit = listLimitInput('agents').safeParse(c.req.query('limit') === undefined ? undefined : Number(c.req.query('limit')));
   if (!limit.success) return invalid(c, limit.error);
   const before = listBeforeInput.safeParse(c.req.query('before'));
   if (!before.success) return invalid(c, before.error);

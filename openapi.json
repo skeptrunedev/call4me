@@ -213,7 +213,6 @@
                   "goal": {
                     "type": "string",
                     "minLength": 5,
-                    "maxLength": 1500,
                     "description": "what the call should achieve, in plain words: \"Book a table for 4 tomorrow (Sat Oct 3) around 7pm under Khami.\""
                   },
                   "category": {
@@ -243,8 +242,7 @@
                     "additionalProperties": {
                       "anyOf": [
                         {
-                          "type": "string",
-                          "maxLength": 1000
+                          "type": "string"
                         },
                         {
                           "type": "array",
@@ -265,8 +263,7 @@
                     "description": "anything else the caller may share beyond the category's fields, one per line or as a list",
                     "anyOf": [
                       {
-                        "type": "string",
-                        "maxLength": 3000
+                        "type": "string"
                       },
                       {
                         "type": "array",
@@ -278,8 +275,7 @@
                   },
                   "flexibility": {
                     "description": "what the caller may accept without asking: \"any time 6:30-8pm\", \"a different day this week is fine\", \"up to $300\". Anything outside this becomes a question to you.",
-                    "type": "string",
-                    "maxLength": 1500
+                    "type": "string"
                   },
                   "timezone": {
                     "description": "IANA time zone of the business, e.g. \"America/Los_Angeles\", so \"tomorrow\" is unambiguous",
@@ -1325,12 +1321,12 @@
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "1 to 50, default 10",
+            "description": "how many calls, default 10",
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "integer",
               "minimum": 1,
-              "maximum": 50
+              "maximum": 9007199254740991
             }
           },
           {
@@ -1705,7 +1701,6 @@
                   "goal": {
                     "type": "string",
                     "minLength": 5,
-                    "maxLength": 1500,
                     "description": "what the call should achieve, in plain words: \"Book a table for 4 tomorrow (Sat Oct 3) around 7pm under Khami.\""
                   },
                   "category": {
@@ -1735,8 +1730,7 @@
                     "additionalProperties": {
                       "anyOf": [
                         {
-                          "type": "string",
-                          "maxLength": 1000
+                          "type": "string"
                         },
                         {
                           "type": "array",
@@ -1757,8 +1751,7 @@
                     "description": "anything else the caller may share beyond the category's fields, one per line or as a list",
                     "anyOf": [
                       {
-                        "type": "string",
-                        "maxLength": 3000
+                        "type": "string"
                       },
                       {
                         "type": "array",
@@ -1770,8 +1763,7 @@
                   },
                   "flexibility": {
                     "description": "what the caller may accept without asking: \"any time 6:30-8pm\", \"a different day this week is fine\", \"up to $300\". Anything outside this becomes a question to you.",
-                    "type": "string",
-                    "maxLength": 1500
+                    "type": "string"
                   },
                   "timezone": {
                     "description": "IANA time zone of the business, e.g. \"America/Los_Angeles\", so \"tomorrow\" is unambiguous",
@@ -3043,7 +3035,6 @@
                   "goal": {
                     "type": "string",
                     "minLength": 5,
-                    "maxLength": 1500,
                     "description": "what the call should achieve, in plain words: \"Book a table for 4 tomorrow (Sat Oct 3) around 7pm under Khami.\""
                   },
                   "category": {
@@ -3073,8 +3064,7 @@
                     "additionalProperties": {
                       "anyOf": [
                         {
-                          "type": "string",
-                          "maxLength": 1000
+                          "type": "string"
                         },
                         {
                           "type": "array",
@@ -3095,8 +3085,7 @@
                     "description": "anything else the caller may share beyond the category's fields, one per line or as a list",
                     "anyOf": [
                       {
-                        "type": "string",
-                        "maxLength": 3000
+                        "type": "string"
                       },
                       {
                         "type": "array",
@@ -3108,8 +3097,7 @@
                   },
                   "flexibility": {
                     "description": "what the caller may accept without asking: \"any time 6:30-8pm\", \"a different day this week is fine\", \"up to $300\". Anything outside this becomes a question to you.",
-                    "type": "string",
-                    "maxLength": 1500
+                    "type": "string"
                   },
                   "timezone": {
                     "description": "IANA time zone of the business, e.g. \"America/Los_Angeles\", so \"tomorrow\" is unambiguous",

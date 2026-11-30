@@ -148,7 +148,7 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
           description: 'Recent calls, newest first (without transcripts), and scheduled calls that have not dialed yet. For older calls, page back with before=next_before until next_before is null. Free.',
           security: bearer,
           parameters: [
-            query('limit', '1 to 50, default 10', z.number().int().min(1).max(50)),
+            query('limit', 'how many calls, default 10', z.number().int().min(1)),
             query('before', 'a call id ("call_..."): list the calls placed before it, as next_before of the previous page', z.string()),
           ],
           responses: {

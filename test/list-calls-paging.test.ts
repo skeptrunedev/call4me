@@ -73,7 +73,8 @@ test("before has to be one of the account's own calls", async () => {
     assert.equal(res.status, 404);
     assert.deepEqual(await res.json(), { error: 'no such call' });
   }
-  assert.equal((await get('/api/calls?limit=100')).status, 400);
+  // No calls, or not a number of them, is still refused.
+  for (const limit of ['0', 'ten']) assert.equal((await get(`/api/calls?limit=${limit}`)).status, 400);
 });
 
 test('call4me_list_calls pages the same way and says how to see older calls', async () => {
@@ -92,4 +93,13 @@ test('call4me_list_calls pages the same way and says how to see older calls', as
   assert.deepEqual(last.structuredContent.calls.map((c) => c.id), newestFirst.slice(100));
   assert.equal(last.structuredContent.next_before, null);
   assert.doesNotMatch(last.content[0].text, /older calls/);
+});
+
+test('the REST list returns as many calls as asked for, past the old 50', async () => {
+  // Soma Insurance's agent asked for more than 50 three times (Nov 27-28, 2026) and was refused each time.
+  const res = await get('/api/calls?limit=200');
+  assert.equal(res.status, 200);
+  const page = (await res.json()) as { calls: { id: string }[]; next_before: string | null };
+  assert.deepEqual(page.calls.map((c) => c.id), newestFirst);
+  assert.equal(page.next_before, null);
 });

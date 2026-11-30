@@ -6,13 +6,23 @@ import { catalog, PROFILE_FIELDS, type Surface } from '../services/intake';
 /** Shared by the MCP call tools, the /api/calls routes and the OpenAPI document. */
 
 /**
+ * Text the caller works from, any length on the general server and the REST API: Soma Insurance's
+ * agent briefs its calls in full and was refused on goal, facts, flexibility and details.questions
+ * in turn (Nov 27-30, 2026), each time only for running past a cap. The directory servers keep the
+ * caps their listings were reviewed with.
+ */
+function textInput(max: number, agents: boolean) {
+  return agents ? z.string() : z.string().max(max);
+}
+
+/**
  * Text the caller works from that an agent may send as a list of lines: one on the REST API sent
  * facts and details.questions as arrays (Nov 25, 2026) and had each of those calls refused over the
  * shape alone. The general server and the REST API take a list and join it one item per line; the
  * directory servers keep the plain string their listings were reviewed with.
  */
 function linesInput(max: number, agents: boolean) {
-  const text = z.string().max(max);
+  const text = textInput(max, agents);
   return agents ? z.union([text, z.array(z.string())]).transform((v) => (Array.isArray(v) ? v.join('\n') : v)).pipe(text) : text;
 }
 
@@ -23,12 +33,12 @@ export function placeCallInput(surface: Surface) {
   return z.object({
     to: z.string().min(3).max(40).describe('the number to call, e.g. "+14155550123", "(415) 555-0123", or abroad with its country code, e.g. "+31 20 123 4567"'),
     business: z.string().min(1).max(120).describe('who you are calling, as a person would say it: "Nopa", "Dr. Chen\'s office", "Toyota of Berkeley service"'),
-    goal: z.string().min(5).max(1500).describe('what the call should achieve, in plain words: "Book a table for 4 tomorrow (Sat Oct 3) around 7pm under Khami."'),
+    goal: textInput(1500, agents).min(5).describe('what the call should achieve, in plain words: "Book a table for 4 tomorrow (Sat Oct 3) around 7pm under Khami."'),
     category: z.enum(catalog(surface).slugs).describe('the kind of call; decides what must be known first (see call4me_get_requirements)'),
     details: z.record(z.string(), linesInput(1000, agents)).optional().describe(`answers to the category's fields by key${agents ? ' (a list is joined one item per line)' : ''}, e.g. ${health ? '{"reason":"annual physical","patient_status":"existing","availability":"weekday mornings next week"}' : '{"party_size":"4","date":"Sat Oct 3","time_window":"7pm, anything 6:30-8"}'}. Profile fields (${health ? 'name, DOB, phone, insurance' : 'name, phone, address'}...) are filled from the saved profile only when the call is for the profile's owner; for anyone else (on_behalf_of is another name) pass all of their details here, since the owner's are never used.`),
     on_behalf_of: z.string().min(1).max(80).optional().describe('who the call is for, as the caller should say it (default: the profile\'s full_name). The caller calls FOR this person; it never claims to be them.'),
     facts: linesInput(3000, agents).optional().describe(`anything else the caller may share beyond the category's fields, one per line${agents ? ' or as a list' : ''}`),
-    flexibility: z.string().max(1500).optional().describe('what the caller may accept without asking: "any time 6:30-8pm", "a different day this week is fine", "up to $300". Anything outside this becomes a question to you.'),
+    flexibility: textInput(1500, agents).optional().describe('what the caller may accept without asking: "any time 6:30-8pm", "a different day this week is fine", "up to $300". Anything outside this becomes a question to you.'),
     timezone: z.string().max(60).optional().describe('IANA time zone of the business, e.g. "America/Los_Angeles", so "tomorrow" is unambiguous'),
     connect_when: z.string().max(300).optional().describe('when to ring the user and patch them into the call without being asked, e.g. "as soon as a person picks up" (skip the hold) or "if they need to speak to me". Rings their own phone: details.phone when given, else the one in their profile; a call with neither is refused. The caller goes quiet while they are on, and takes over again when they press * or hang up.'),
     listen_in: z.boolean().optional().describe('ring the user as soon as the business answers so they can listen in: nobody on the call hears them and the caller keeps working. They press 1 anytime to join (the caller then goes quiet until they leave), or hang up to stop listening. Rings their own phone: details.phone when given, else the one in their profile; a call with neither is refused.'),
@@ -69,7 +79,12 @@ export const callIdArg = z.string().min(1).max(40).describe('the call id from ca
 export const followedIdArg = z.string().min(1).max(40).describe('the call id from call4me_place_call ("call_ab12..."), or the scheduled id from call4me_schedule_call ("sched_ab12...")');
 export const scheduledIdArg = z.string().min(1).max(40).describe('the id from call4me_schedule_call, e.g. "sched_ab12..."');
 export const waitSecondsInput = z.number().int().min(0).max(50).default(0).describe('wait up to this long for the call to finish or ask a question');
-export const listLimitInput = z.number().int().min(1).max(50).default(10).describe('how many calls, 1 to 50; for more, page back with before');
+/** How many calls a list returns: any number on the general server and the REST API (Soma Insurance's agent asked for more than 50 three times), up to 50 on the directory servers. */
+export function listLimitInput(surface: Surface) {
+  return surface === 'agents'
+    ? z.number().int().min(1).default(10).describe('how many calls (default 10); or page back with before')
+    : z.number().int().min(1).max(50).default(10).describe('how many calls, 1 to 50; for more, page back with before');
+}
 export const listBeforeInput = z.string().min(1).max(40).optional().describe('a call id: list the calls placed before it. Pass next_before from the previous page to see older calls');
 
 export const connectInput = z.object({

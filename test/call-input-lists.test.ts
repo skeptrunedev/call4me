@@ -26,17 +26,25 @@ test('the REST API and general server take facts and details as lists, joined on
   assert.deepEqual(plain.details, { questions: 'one question' });
 });
 
-test('a list still counts against the field\'s length limit, and anything but strings is refused', () => {
-  const long = placeCallInput('agents').safeParse({ ...call, facts: Array(40).fill('x'.repeat(99)) });
-  assert.ok(!long.success);
-  assert.match(z.prettifyError(long.error), /<=3000 characters[\s\S]*at facts/);
+test('a full brief goes through on the REST API, however long; anything but strings is refused', () => {
+  // Soma Insurance's agent was refused on goal, facts, flexibility and details.questions for length alone.
+  const long = 'x'.repeat(6000);
+  const full = placeCallInput('agents').safeParse({ ...call, goal: long, facts: Array(40).fill('x'.repeat(99)), flexibility: long, details: { questions: long } });
+  assert.ok(full.success, full.success ? '' : z.prettifyError(full.error));
+  assert.equal(full.data.facts?.length, 40 * 99 + 39);
   assert.ok(!placeCallInput('agents').safeParse({ ...call, facts: [1, 2] }).success);
+  // The directory servers keep the caps they were reviewed with.
+  for (const surface of ['chatgpt', 'claude'] as const) {
+    const capped = placeCallInput(surface).safeParse({ ...call, facts: 'x'.repeat(3001) });
+    assert.ok(!capped.success);
+    assert.match(z.prettifyError(capped.error), /<=3000 characters[\s\S]*at facts/);
+  }
 });
 
 test('the general server advertises the list; the directory servers keep the plain string they were reviewed with', () => {
   const props = (schema: z.ZodType) => (z.toJSONSchema(schema, { io: 'input' }) as { properties: Record<string, Record<string, unknown>> }).properties;
   const agents = props(placeCallInput('agents'));
-  assert.deepEqual(agents.facts.anyOf, [{ type: 'string', maxLength: 3000 }, { type: 'array', items: { type: 'string' } }]);
+  assert.deepEqual(agents.facts.anyOf, [{ type: 'string' }, { type: 'array', items: { type: 'string' } }]);
   assert.match(String(agents.facts.description), /one per line or as a list/);
   for (const surface of ['chatgpt', 'claude'] as const) {
     const p = props(placeCallInput(surface));
