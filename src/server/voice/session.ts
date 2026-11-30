@@ -53,6 +53,16 @@ const PREWARM_WAIT_MS = 2_500;
 const TRANSCRIPT_FLUSH_MS = 2_000;
 /** Pickup-to-session-start budget, and how long a call may stay silent both ways before it is abandoned. */
 const SESSION_START_LIMIT_MS = 10_000;
+/**
+ * How long a voice session's socket gets, once open, to start its session before it is dialed
+ * again, and how many sockets a session start gets in all. GPT-Live starts one 0.25-1.9s after its
+ * socket opens. On Nov 30 from 7:50 AM PT about a quarter of its sockets never started one: most
+ * closed 2.8s in with no word (1006), one stayed open and silent, and a fresh socket started
+ * normally (call_fkda93fsei0wh2tc). Ending the call on the first one hung up on SimonMed 3s after it
+ * answered (call_l0urhcn0x5l6q41n), and the call's start limit still bounds the retries.
+ */
+const LIVE_START_ATTEMPT_MS = 3_500;
+const LIVE_START_ATTEMPTS = 3;
 const SILENCE_LIMIT_MS = 30_000;
 /** How long after pickup a line that has never made a sound (no words, no audio) is given up on. */
 const DEAD_AIR_MS = 60_000;
@@ -282,6 +292,8 @@ export class VoiceSession extends DurableObject<Env> {
   private rollovers = 0;
   /** GPT-Live sent an error on the live session: if it then closes, it said why. */
   private liveErrored = false;
+  /** Sockets dialed for the session starting now (LIVE_START_ATTEMPTS); a session starting resets it. */
+  private startAttempts = 0;
   /** A voice session that ended mid-call being replaced (rollOver): why it ended, and the hangup if no replacement starts in time. */
   private replacing: { why: string; timer: ReturnType<typeof setTimeout> } | null = null;
   /** The call clock's latest notice, and the person's answers to ask_user, for a session that takes the call over. */
@@ -631,6 +643,7 @@ export class VoiceSession extends DurableObject<Env> {
    */
   private async liveEnded(reason: string, closed?: string): Promise<void> {
     if (!this.answered && !this.ended) return this.dropUnusedLive();
+    if (!this.liveStartedAt && !this.ended && !this.endingCall) return this.unstartedEnded(reason, closed);
     const fromBeforePickup = this.liveStartedAt > 0 && this.liveStartedAt < this.answeredAt;
     if (closed === 'expired' && fromBeforePickup && !this.ended && !this.lastSpokeAt.them && !this.lastSpokeAt.caller) {
       this.dropUnusedLive('voice session from before pickup expired before anyone spoke; opening a new one');
@@ -649,12 +662,35 @@ export class VoiceSession extends DurableObject<Env> {
     await this.shutdown(reason);
   }
 
+  /**
+   * A voice session that ended after pickup without ever starting. One that dropped with no word
+   * from GPT-Live is dialed again (LIVE_START_ATTEMPTS), keeping the phone's audio held for it, so
+   * the call's start limit decides, not one bad socket. One that said why (an error), or the last
+   * attempt, ends the call: unbilled when the call never had a session, as when one can't be
+   * opened at all (openFailed).
+   */
+  private async unstartedEnded(reason: string, closed?: string): Promise<void> {
+    const live = this.live;
+    this.live = null;
+    this.liveReady = false;
+    if (live?.readyState === WebSocket.OPEN) live.close(1000, 'session never started');
+    const silent = (closed === undefined || closed === 'connection_lost') && !this.liveErrored;
+    if (silent && this.startAttempts < LIVE_START_ATTEMPTS) {
+      this.mark(`voice session never started (${reason}); dialing another`);
+      // The open that dialed it may still be finishing (openLive's last await), as in rollOver.
+      await Promise.allSettled([this.liveStarting]);
+      return this.startLive();
+    }
+    return this.openFailed(`${reason} before its session started`);
+  }
+
   /** A voice session opened before pickup closed unused: forget it, so pickup opens another. */
   private dropUnusedLive(note = 'voice session expired before pickup; opening a new one at pickup'): void {
     const live = this.live;
     this.live = null;
     this.liveReady = false;
     this.liveStartedAt = 0;
+    this.startAttempts = 0;
     this.nudgeScheduled = false;
     this.pendingAudio = [];
     void this.ctx.storage.delete('liveStarted');
@@ -884,7 +920,14 @@ export class VoiceSession extends DurableObject<Env> {
     }
     ws.accept();
     this.live = ws;
+    this.startAttempts++;
     this.watchLive(ws);
+    // A socket that opened but whose session never starts is given up on like one that dropped (unstartedEnded).
+    setTimeout(() => {
+      if (this.live !== ws || this.liveReady || this.ended) return;
+      this.mark(`voice session did not start within ${LIVE_START_ATTEMPT_MS / 1000}s of its socket opening`);
+      void this.liveEnded('the voice model did not start its session');
+    }, LIVE_START_ATTEMPT_MS);
     // A session taking the call over mid-way gets it as it stands once the socket is up: what was
     // said or told while it dialed, to no session at all, is in it.
     const sofar = this.transcriptComplete ? this.transcript : stored?.transcript ? (JSON.parse(stored.transcript) as TranscriptLine[]) : [];
@@ -1039,6 +1082,7 @@ export class VoiceSession extends DurableObject<Env> {
         const session = (ev as { session: { id: string; expires_at?: number } }).session;
         this.liveReady = true;
         this.liveStartedAt = Date.now();
+        this.startAttempts = 0;
         this.liveEndsAt = this.sessionEndsAt(session, this.liveStartedAt);
         if (this.replacing) clearTimeout(this.replacing.timer);
         this.replacing = null;

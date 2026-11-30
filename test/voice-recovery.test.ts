@@ -1183,6 +1183,106 @@ test('a first voice session that sent an error before it dropped seconds in stil
   assert.equal(h.opens.length, 1);
 });
 
+/** Runs the phone `ms` milliseconds, its stream carrying audio (`loud` for someone talking), as a live line does. */
+const ringOn = (h: ReturnType<typeof harness>, t: TestContext, ms: number, loud = false) => {
+  for (let at = 0; at < ms; at += 500) {
+    h.phone.message({ event: 'media', media: { payload: loud ? LOUD : QUIET } });
+    t.mock.timers.tick(Math.min(500, ms - at));
+  }
+};
+
+test('a voice socket that drops after pickup before its session started is dialed again, and the new session hears what was said meanwhile', async (t) => {
+  // SimonMed, Nov 30 (call_l0urhcn0x5l6q41n): GPT-Live's socket opened at pickup and closed 2.8s
+  // later (1006) without starting a session, and the call hung up on them 3s after they answered.
+  const log = t.mock.method(console, 'log', () => {});
+  const h = harness(t);
+  const shutdown = t.mock.method(h.session, 'shutdown', async () => {});
+  const starting = h.session.startLive();
+  await h.untilOpened(1);
+  const first = h.connected(0);
+  await starting;
+  assert.equal(first.sent[0].type, 'session.start');
+  ringOn(h, t, 2_800, true);
+  first.close();
+  await settle();
+  await h.untilOpened(2);
+  const second = h.connected(1);
+  await settle();
+  assert.equal(shutdown.mock.callCount(), 0, 'the call stays up');
+  assert.equal(h.session.live, second);
+  assert.equal(second.sent[0].type, 'session.start');
+  second.message({ type: 'session.started', session: { id: 'second' } });
+  await settle();
+  assert.ok(second.sent.some((m) => m.type === 'session.input_audio.append'), 'the audio held while it redialed reaches the new session');
+  assert.ok(log.mock.calls.some((c: any) => /voice session never started \(the voice model disconnected\); dialing another/.test(String(c.arguments[0]))));
+});
+
+test('a voice socket that opens but never starts its session is given up 3.5s in and dialed again', async (t) => {
+  // call_4bcxqe1vg8j8f9up, Nov 30: the socket opened and stayed silent until the call failed 10s after pickup.
+  const log = t.mock.method(console, 'log', () => {});
+  const h = harness(t);
+  const shutdown = t.mock.method(h.session, 'shutdown', async () => {});
+  const starting = h.session.startLive();
+  await h.untilOpened(1);
+  const first = h.connected(0);
+  await starting;
+  ringOn(h, t, 3_400);
+  await settle();
+  assert.equal(h.opens.length, 1, 'still within its time to start');
+  ringOn(h, t, 100);
+  await settle();
+  await h.untilOpened(2);
+  assert.equal(first.readyState, 3, 'the silent socket is closed');
+  const second = h.connected(1);
+  await settle();
+  assert.equal(h.session.live, second);
+  second.message({ type: 'session.started', session: { id: 'second' } });
+  await settle();
+  ringOn(h, t, 4_000);
+  await settle();
+  assert.equal(h.session.live, second, "a started session's own deadline does nothing");
+  assert.equal(h.opens.length, 2);
+  assert.equal(shutdown.mock.callCount(), 0);
+  assert.ok(log.mock.calls.some((c: any) => /voice session did not start within 3.5s of its socket opening/.test(String(c.arguments[0]))));
+});
+
+test('a call whose voice sockets all drop before a session starts fails unbilled after three, instead of dialing on', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const h = harness(t);
+  const fail = t.mock.method(h.session, 'fail', async () => {});
+  void h.session.startLive();
+  for (let i = 0; i < 3; i++) {
+    await settle();
+    await h.untilOpened(i + 1);
+    const socket = h.connected(i);
+    await settle();
+    ringOn(h, t, 2_800);
+    socket.close();
+    await settle();
+  }
+  assert.equal(h.opens.length, 3);
+  assert.equal(fail.mock.callCount(), 1);
+  assert.match(String(fail.mock.calls[0].arguments[0]), /the voice model disconnected before its session started/);
+});
+
+test('a voice session that sends an error before it starts ends the call unbilled, without dialing again', async (t) => {
+  // An error says why (credits ran out on Nov 16): a new socket would fail the same way.
+  t.mock.method(console, 'warn', () => {});
+  t.mock.method(console, 'log', () => {});
+  const h = harness(t);
+  const fail = t.mock.method(h.session, 'fail', async () => {});
+  const starting = h.session.startLive();
+  await h.untilOpened(1);
+  const first = h.connected(0);
+  await starting;
+  first.message({ type: 'error', error: { code: 'credit_balance_exhausted', message: 'You have no credits remaining.' } });
+  await settle();
+  first.close();
+  await settle();
+  assert.equal(h.opens.length, 1);
+  assert.equal(fail.mock.callCount(), 1);
+});
+
 const endCallFrom = (socket: Socket, delegation: string) =>
   socket.message({ type: 'response.event', delegation_id: delegation, event: { type: 'response.output_item.done', item: { type: 'function_call', call_id: `end-${delegation}`, name: 'end_call', arguments: '{}' } } });
 
