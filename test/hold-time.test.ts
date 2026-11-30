@@ -232,3 +232,24 @@ test("a rep's return after minutes of silence ends the hold then, not at their l
   assert.equal(rep.caller('Great, can you hold it for me?'), null);
   assert.deepEqual(rep.them(' Sure', s(310)), { type: 'end', at: s(300), seconds: 300 });
 });
+
+test("our caller's hum over hold music is not an answer: the hold runs on until a person is back", async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // Amtrak Customer Relations, Nov 30 (call_g6i3d5xx6h2vss6m): 39 minutes of a queue playing songs,
+  // and GPT-Live hummed "Mm." along every minute or so. The session kept each hum off the line, but
+  // the hold took it for our caller answering the lyrics: the hold ended at every hum, half of the
+  // wait was billed at full price, no hold lasted long enough for the low-credit email, and the
+  // customer's credits ran out 15 minutes before the warning said.
+  const queue = new HoldMeter();
+  assert.equal(queue.them('All of our customer relations representatives are still assisting other customers.', s(0))?.type, 'start');
+  assert.equal(queue.them(" Oh, when everything's crazy and you're feeling blue, you know that I'm the one that you can turn to.", s(20)), null);
+  for (const hum of ['Mm.', 'Mmm.', 'Uh.', 'Oh.', 'Um', '[breath]']) {
+    assert.equal(queue.caller(hum), null);
+    assert.equal(queue.them(' cause I love you and you love me.', s(40)), null, `"${hum}" ended the hold`);
+  }
+  assert.equal(queue.holding(), true);
+  // A person who is back, answered for real, still ends it, back-dated to when they spoke.
+  assert.equal(queue.them(' Hi, this is Janaya. Can I get the reservation number?', s(600)), null);
+  assert.equal(queue.caller('Sure, it is seven seven four seven two.'), null);
+  assert.deepEqual(queue.them(' Okay', s(610)), { type: 'end', at: s(600), seconds: 600 });
+});

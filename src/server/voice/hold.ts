@@ -6,12 +6,14 @@
  * A hold starts when the other side asks us to wait or plays a queue recording. It ends when
  * someone greets us ("my name is", "how can I help"), or when they say something that is
  * not a hold recording and our caller answers it, back-dated to when they started talking. Our
- * caller's own "sure, no problem" to "please hold" does not end it.
+ * caller's own "sure, no problem" to "please hold" does not end it, nor a sound with no word in it
+ * ("mm", "uh"), which answers nobody and which the session keeps off an automated line anyway.
  *
  * A voicemail greeting is not a hold, though many say "your call is important to us": once it asks
  * for a message, or turns the call away ("please call back later"), the hold ends. Nobody comes back to a voicemail to end it otherwise, so it kept a
  * silent line billing past its limit (Fiola's events line, 12 minutes after the message was left).
  */
+import { judge as judgeFiller } from './filler-gate';
 import { asksForMessage, asksUsToWait, isPhoneMenu, JA_KEYPAD, JA_WAIT, SENTENCE_END, turnsAway } from './handoff';
 
 // "Please stay on the line" asks us to wait; "I'll stay on the line until you have those details"
@@ -173,12 +175,14 @@ export class HoldMeter {
    * Our caller's finished turn. A person who spoke just before and got an answer is back from the
    * hold, back-dated to when they started. A bare "sure" or "I'll stay on the line" is not an
    * answer, and keeps their half-heard sentence together: speech comes in fragments, and "I'll be
-   * right" / "Sure." / "back" is still one hold request.
+   * right" / "Sure." / "back" is still one hold request. Nor is a hum (judgeFiller): GPT-Live hummed
+   * "Mm." along to Amtrak's queue songs every minute, and each one ended the hold
+   * (call_g6i3d5xx6h2vss6m, Nov 30), billing half of a 39-minute wait at full price.
    */
   private settleCaller(): HoldChange | null {
     const mine = this.mine.trim();
     this.mine = '';
-    if (!mine || ACKNOWLEDGMENT.test(mine)) return null;
+    if (!mine || ACKNOWLEDGMENT.test(mine) || judgeFiller(mine, true) === 'filler') return null;
     this.theirs = '';
     this.sentences = 0;
     if (this.since !== null && this.speechAt !== null) return this.end(this.speechAt);
