@@ -1,18 +1,18 @@
 ---
-title: "Pick an AI app that makes phone calls for you: 11 compared (2026)"
+title: "Pick an AI app that makes phone calls for you: 13 compared (2026)"
 seoTitle: "AI calling apps that make phone calls for you"
-subtitle: Google, Gemini, Meta Muse, Instinct, Pine, Mitra, Voyp, Callio, Phony, Genspark and call4me compared by what they call for, who can use them, price, and whether you can join the call.
-description: "Pick an AI calling app that calls businesses for you: Google, Gemini, Muse, Instinct, Pine, Mitra, Voyp, Callio, Phony, Genspark and call4me compared."
+subtitle: Google, Gemini, Meta Muse, Instinct, Pine, Mitra, Voyp, Callio, Phony, Genspark, OsmO, CallForMe and call4me compared by what they call for, who can use them, price, and whether you can join the call.
+description: "Pick an AI calling app that calls businesses for you: Google, Gemini, Muse, Instinct, Pine, Mitra, Voyp, Callio, Phony, Genspark, OsmO, CallForMe and call4me compared."
 date: 2026-10-12
-updated: 2026-10-17
+updated: 2026-11-30
 tags: ai agents, ai phone assistant, personal assistant, phone calls
 authors: nick
 imageAlt: Consumer AI agents that place phone calls to businesses, compared side by side
 ---
 
-**Several consumer AI products now call businesses for you: Google Search and Gemini, Meta Muse, Instinct, Pine AI, Mitra, Voyp, Callio, Phony, Genspark and call4me.** The main split is between short information calls that send you a summary afterward, and agents that handle a whole errand while letting you listen in or take over. A second split is access: some are open to anyone, while others are limited to a phone model, a waitlist or an early test.
+**Several consumer AI products now call businesses for you: Google Search and Gemini, Meta Muse, Instinct, Pine AI, Mitra, Voyp, Callio, Phony, Genspark, OsmO, CallForMe and call4me.** The main split is between short information calls that send you a summary afterward, and agents that handle a whole errand while letting you listen in or take over. A second split is access: some are open to anyone, while others are limited to a phone model, a waitlist or an early test.
 
-We make call4me, so it is included here with the same columns as everyone else. Every fact below comes from the linked product page, official announcement or press report, checked on **October 12, 2026**; Callio and Phony were added on **October 17, 2026**. Where a source does not say something, the table says **unknown**. We have not tested the other products for this article.
+We make call4me, so it is included here with the same columns as everyone else. Every fact below comes from the linked product page, official announcement or press report, checked on **October 12, 2026**; Callio and Phony were added on **October 17, 2026**, and OsmO and CallForMe on **November 30, 2026**. Where a source does not say something, the table says **unknown**. We have not tested the other products for this article.
 
 ## Comparison table
 
@@ -29,6 +29,8 @@ We make call4me, so it is included here with the same columns as everyone else. 
 | [Phony](https://callphony.ai/) | Store hours, reservations and stock checks | Anyone on the web, no signup; business numbers only; regions unknown | Free | Live text transcript and an End button; no audio or take over shown | Web chat |
 | [Genspark Call for Me](https://www.twilio.com/en-us/press/releases/genspark-twilio) | Appointments, reservations, information, customer service | Unknown | Unknown | Unknown | Genspark |
 | [call4me](https://call4.me/) | Appointments, reservations, quotes, customer service, any business question | Google or X sign in; calls the US, Canada, Europe, the UAE and Japan from a free US number | $0.25 a minute from pickup, credits from $10 | Yes: listen, join and hand back | Claude Code, Codex, Claude, ChatGPT, Grok Bot and other MCP clients |
+| [OsmO](https://getosmo.app/) | Outgoing calls for an assistant, plus answering unknown callers and blocking spam | iPhone, Android and web; ChatGPT, Claude and Grok over MCP | Not stated on the homepage we read | Unknown | Its own app, or an MCP client |
+| [CallForMe](https://callforme.tel/) | Quotes, bookings and cancellations for an AI agent | Claude, ChatGPT, Codex or any MCP agent | $1 per answered call | Unknown | MCP client |
 
 Prices and access change often. Check the linked page before you depend on a row.
 
@@ -112,6 +114,16 @@ According to the release, it handles "booking appointments, managing reservation
 
 We could not verify Genspark's current price for calls, the platforms it runs on, or whether you can listen or join. Treat those as unknown and check Genspark directly. Third party pricing summaries exist, but we did not use them because Genspark has not confirmed them.
 
+## OsmO
+
+OsmO is the closest thing to call4me on this list: its [homepage](https://getosmo.app/) says it "answers unknown callers, blocks spam, and makes calls for you", on iPhone, Android or the web, and that you "connect it to ChatGPT, Claude and Grok over MCP". So it is both an incoming-call screening app and an outgoing calling tool for an assistant, where call4me only makes outgoing calls and lives in your assistant.
+
+The homepage does not state a per minute price for outgoing calls on the page we read. It is the product named most often beside Google in our own measurements, and it was missing from this comparison before November 30, 2026.
+
+## CallForMe
+
+[CallForMe](https://callforme.tel/) is an MCP-native calling tool for assistants, like call4me: its page says "give Claude, ChatGPT, Codex or any AI agent a phone. it calls businesses for quotes, bookings and cancellations, then reports back." The difference that shows in public is the price model: it lists **$1 per answered call**, where call4me is $0.25 a minute from pickup with a free unanswered call, so the cheaper one depends on how long your calls run.
+
 ## Simple AI is no longer available
 
 Simple AI launched as a consumer app that waited on hold and worked through phone menus for you. Its App Store listing is gone, and its [about page](https://www.usesimple.ai/about-us) now says "the first product was a consumer assistant" before the company moved to voice agents for businesses. We left it out of the table.
@@ -158,4 +170,6 @@ All pages were checked on October 12, 2026, unless marked otherwise. Dates in br
 - Phony: [homepage](https://callphony.ai/), [terms](https://callphony.ai/terms) (checked October 17, 2026)
 - Simple AI: [about page](https://www.usesimple.ai/about-us) (checked October 17, 2026)
 - Genspark: [Twilio press release](https://www.twilio.com/en-us/press/releases/genspark-twilio) (February 3, 2026)
+- OsmO: [homepage](https://getosmo.app/) (checked November 30, 2026)
+- CallForMe: [homepage](https://callforme.tel/) (checked November 30, 2026)
 - call4me: [homepage and FAQ](https://call4.me/), [agent instructions](https://call4.me/llms.txt)

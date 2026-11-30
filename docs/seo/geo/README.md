@@ -69,6 +69,14 @@ tool-built number, ours included: the API and the consumer app are different pro
 - Tie each change to a shipped page or pitch, and ignore movement on prompts that cite nothing we
   shipped.
 - Rerun after a competitor launch or a model update.
+- Anything under about 30% is inside the noise floor until we have our own two-run floor: run the set
+  twice before shipping anything if the decision depends on a small difference.
+
+The November 30 baseline is `scratch/geo/baseline-2026-11-30.json` (regenerate with `npm run
+geo:check`). The rerun that judges the November 30 fixes is due between December 14 and December 28,
+with the same prompt set fingerprint `082e798a27d51e7d`. Anything measured sooner is a first signal,
+not a result: an n=1 post-deploy spot check is saved as `scratch/geo/post-fix-2026-11-30.json` and is
+only there to see whether the new pages are being retrieved at all.
 
 ## The 13 findings, and which ones apply to us
 
