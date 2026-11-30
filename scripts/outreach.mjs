@@ -33,6 +33,12 @@
  *                                                      else answered for the tracked address (a group's)
  *   npm run outreach -- mail-reply <email> <email id> <body file> [--dry-run]
  *                                                      reply without adding a person to the outreach tracker
+ *   npm run outreach -- followup <person id> <body file> [--dry-run]
+ *                                                      reply in the thread of the last email we sent them, unless a
+ *                                                      bounce named them or anyone at their company wrote back since
+ *                                                      the first send (out-of-office doesn't count): then mark them
+ *                                                      no_contact or replied, send nothing and exit 3, so a daily
+ *                                                      follow-up timer stops by itself
  *   npm run outreach -- email-send-reply-draft <person id> <email id> <draft id> <body file> [--dry-run]
  *   npm run outreach -- mail-send-reply-draft <email> <email id> <draft id> <body file> [--dry-run]
  *                                                      send the exact approved draft in its existing thread
@@ -43,7 +49,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { fastmail, messageHtml, parseMessage, readPdfAttachments, statusAfterDraft } from './outreach-mail.mjs';
+import { fastmail, followupCheck, messageHtml, parseMessage, readPdfAttachments, statusAfterDraft } from './outreach-mail.mjs';
 
 const STATUSES = ['new', 'drafted', 'sent', 'replied', 'won', 'declined', 'no_contact'];
 const CHANNELS = ['x', 'email', 'other'];
@@ -194,6 +200,43 @@ if (command === 'import') {
     d1(`UPDATE outreach SET notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
   }
   console.log(JSON.stringify(delivery, null, 2));
+} else if (command === 'followup') {
+  const [id, file] = rest;
+  if (!id || !file) fail('usage: followup <person id> <body file> [--dry-run]');
+  const p = one(id);
+  const text = readFileSync(file, 'utf8').trim();
+  if (p.status !== 'sent' || !p.email || !p.sent_at) {
+    console.log(`${p.name} is ${p.status}${p.email ? '' : ' with no email'}; not following up`);
+    process.exit(3);
+  }
+  const client = fastmail();
+  let check;
+  try {
+    check = await followupCheck(client, { email: p.email, sentAt: p.sent_at });
+  } catch (error) { fail(error.message); }
+  if (check.stop) {
+    const status = check.stop === 'replied' ? 'replied' : 'no_contact';
+    if (!dryRun) {
+      const now = Date.now();
+      const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: follow-ups stopped, ${check.stop} (fastmail ${check.emailIds.join(', ')})`].join('\n');
+      d1(`UPDATE outreach SET status = ${sql(status)}, notes = ${sql(notes)}, updated_at = ${now}${status === 'replied' ? `, replied_at = ${now}` : ''} WHERE id = ${sql(p.id)}`);
+    }
+    console.log(`${p.name} ${check.stop} (${check.emailIds.join(', ')}); not following up`);
+    process.exit(3);
+  }
+  const message = { id: check.lastSentId, to: p.email, text };
+  let delivery;
+  try {
+    if (dryRun) {
+      console.log(JSON.stringify(await client.replyMessage(message), null, 2));
+      process.exit(0);
+    }
+    delivery = await client.reply(message);
+  } catch (error) { fail(error.message); }
+  const now = Date.now();
+  const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: followed up on ${check.lastSentId}, fastmail id ${delivery.id}, submission id ${delivery.submissionId}; body: ${withoutKeys(text)}${delivery.warning ? `; ${delivery.warning}` : ''}`].join('\n');
+  d1(`UPDATE outreach SET notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
+  console.log(JSON.stringify(delivery, null, 2));
 } else if (command === 'email-draft-update') {
   const [id, draftId, subject, file] = rest;
   if (!id || !draftId || !subject || !file) fail('usage: email-draft-update <person id> <old draft id> <subject> <body file> [--dry-run]');
@@ -271,5 +314,5 @@ if (command === 'import') {
   console.log(`emailed ${p.name} <${p.email}>: ${delivery.id}`);
   if (delivery.warning) console.warn(delivery.warning);
 } else {
-  fail('usage: npm run outreach -- import|list|show|draft|sent|status|set|mail-status|mail-search|mail-read|mail-attachment|mail-send|mail-reply|mail-send-reply-draft|email-draft|email-draft-update|email-send-draft|email-send-reply-draft|email-reply|email ... (see scripts/outreach.mjs)');
+  fail('usage: npm run outreach -- import|list|show|draft|sent|status|set|mail-status|mail-search|mail-read|mail-attachment|mail-send|mail-reply|mail-send-reply-draft|email-draft|email-draft-update|email-send-draft|email-send-reply-draft|email-reply|followup|email ... (see scripts/outreach.mjs)');
 }

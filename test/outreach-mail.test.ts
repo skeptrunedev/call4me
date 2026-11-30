@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { fastmail, messageHtml } from '../scripts/outreach-mail.mjs';
+import { fastmail, followupCheck, messageHtml } from '../scripts/outreach-mail.mjs';
 
 const MAIL = 'urn:ietf:params:jmap:mail';
 const SUBMISSION = 'urn:ietf:params:jmap:submission';
@@ -453,3 +453,30 @@ test('partial replacement returns the created draft id and inspection warning wi
 // Stub only external boundaries so the actual CLI routing and SQL are exercised.
 
 
+
+test('follow-ups stop on a bounce or a company reply, skip out-of-office, and reply to the last email sent', async () => {
+  const fake = (found: (conditions: any[]) => string[], emails: Record<string, object> = {}) => ({
+    queries: [] as any[][],
+    async search({ filter }: any) { this.queries.push(filter.conditions); return { ids: found(filter.conditions) }; },
+    async read(ids: string[]) { return { list: ids.map((id) => ({ id, ...emails[id] })) }; },
+  });
+  const person = { email: 'Kamola@Dealer.example', sentAt: Date.parse('2026-11-30T21:20:00Z') };
+  const has = (conditions: any[], key: string, value: string) => conditions.some((c) => c[key] === value || c.conditions?.some((d: any) => d[key] === value));
+
+  const bounced = await followupCheck(fake((c) => (has(c, 'from', 'mailer-daemon') ? ['bounce'] : [])), person);
+  assert.deepEqual(bounced, { stop: 'bounced', emailIds: ['bounce'] });
+
+  const colleague = fake((c) => (has(c, 'from', '@dealer.example') ? ['reply'] : []), { reply: { from: [{ email: 'boss@dealer.example' }], subject: 'Re: hi' } });
+  assert.deepEqual(await followupCheck(colleague, person), { stop: 'replied', emailIds: ['reply'] });
+  assert.equal(colleague.queries[0][0].after, '2026-11-30T21:19:00Z');
+
+  const away = fake((c) => (has(c, 'from', '@dealer.example') ? ['ooo'] : has(c, 'to', 'kamola@dealer.example') ? ['latest', 'first'] : []),
+    { ooo: { from: [{ email: 'kamola@dealer.example' }], subject: 'Automatic reply: hi' } });
+  assert.deepEqual(await followupCheck(away, person), { stop: null, lastSentId: 'latest', autoReplies: 1 });
+
+  const webmail = fake((c) => (has(c, 'to', 'kamola@gmail.com') ? ['latest'] : []));
+  await followupCheck(webmail, { ...person, email: 'kamola@gmail.com' });
+  assert.ok(webmail.queries.some((c) => has(c, 'from', 'kamola@gmail.com')) && !webmail.queries.some((c) => has(c, 'from', '@gmail.com')));
+
+  await assert.rejects(followupCheck(fake(() => []), person), /No email from me@skeptrune.com to kamola@dealer.example/);
+});

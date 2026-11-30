@@ -37,6 +37,36 @@ export function messageHtml(text) {
 
 export const statusAfterDraft = (status) => ['new', 'drafted', 'no_contact'].includes(status) ? 'drafted' : status;
 
+/** Webmail domains, where a reply from the domain isn't a reply from the person's company. */
+const WEBMAIL = new Set(['gmail.com', 'googlemail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'live.com', 'icloud.com', 'me.com', 'aol.com', 'proton.me', 'protonmail.com', 'fastmail.com']);
+const AUTO_REPLY_SUBJECT = /auto(matic)?[- ]?reply|out of (the )?office|\booo\b|on vacation|away from (the )?office/i;
+const AUTO_REPLY_TEXT = /\b(i am|i'm|i will be) (currently )?(out of (the )?office|away|on (vacation|leave|holiday))/i;
+
+/**
+ * Whether someone we cold emailed should get another follow-up, from the mailbox alone: a bounce
+ * naming their address since the first send stops it ('bounced'), and so does a reply from anyone at
+ * their company, or from them at a webmail address ('replied'). Out-of-office replies don't count.
+ * Otherwise it returns the last email we sent them, for the follow-up to reply to in its thread.
+ */
+export async function followupCheck(client, { email, sentAt, sender = SENDER.email }) {
+  const address = email.trim().toLowerCase();
+  const domain = address.split('@')[1];
+  const after = new Date(sentAt - 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const ids = async (...conditions) => (await client.search({ filter: { operator: 'AND', conditions }, limit: 50 })).ids ?? [];
+  const bounces = await ids({ after }, { operator: 'OR', conditions: [{ from: 'mailer-daemon' }, { from: 'postmaster' }] }, { text: address });
+  if (bounces.length) return { stop: 'bounced', emailIds: bounces };
+  const inbound = await ids({ after }, { from: WEBMAIL.has(domain) ? address : `@${domain}` });
+  if (inbound.length) {
+    const { list = [] } = await client.read(inbound);
+    const replies = list.filter((e) => !e.from?.some((f) => f.email?.toLowerCase() === sender)
+      && !AUTO_REPLY_SUBJECT.test(e.subject ?? '') && !AUTO_REPLY_TEXT.test(e.preview ?? ''));
+    if (replies.length) return { stop: 'replied', emailIds: replies.map((e) => e.id) };
+  }
+  const [lastSentId] = await ids({ from: sender }, { to: address });
+  if (!lastSentId) throw new Error(`No email from ${sender} to ${address} to follow up on`);
+  return { stop: null, lastSentId, autoReplies: inbound.length };
+}
+
 export async function readPdfAttachments(paths = []) {
   if (!Array.isArray(paths) || paths.some(path => typeof path !== 'string' || !path)) throw new Error('Attachment paths must be nonempty strings');
   const attachments = [];
