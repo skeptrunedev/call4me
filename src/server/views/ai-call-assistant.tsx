@@ -30,13 +30,13 @@ export const AiCallAssistantPage: FC<{ signedIn: boolean; pricePerMinuteCents: n
       <main>
         <h1>an AI call assistant that makes phone calls for you</h1>
         <p>
-          to have an AI call businesses for you, use an assistant built for people, not a business phone system. voice agent platforms like Bland, Vapi and Retell
-          are for companies building their own phone agents. <a href="/app-that-calls-businesses-for-you">apps for people</a> include Google's Gemini on a Pixel 11, Callio and call4me.
+          call4me is an AI call assistant: an AI agent that places real phone calls to businesses for you. to have an AI call businesses for you, use an
+          assistant built for people, not a business phone system: voice agent platforms like Bland, Vapi and Retell are for companies building their own
+          phone agents, while <a href="/app-that-calls-businesses-for-you">apps for people</a> include Google's Gemini on a Pixel 11, Callio and call4me.
         </p>
         <p>
-          call4me is an AI call assistant: an AI agent that places real phone calls to businesses for you. it books and reschedules appointments,
-          makes reservations, asks businesses the questions a website can't answer, gets through phone menus and waits on hold. when a person
-          picks up, it can ring your phone and patch you in. you get back the outcome, the transcript and the recording.
+          it books and reschedules appointments, makes reservations, asks businesses the questions a website can't answer, gets through phone menus and
+          waits on hold. when a person picks up, it can ring your phone and patch you in. you get back the outcome, the transcript and the recording.
         </p>
         <p>
           it's for anyone who already asks an AI assistant like ChatGPT, Claude or Codex for help and wants it to handle the phone part too.
