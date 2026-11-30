@@ -52,8 +52,9 @@ const WAIT_REQUEST = new RegExp(
 /** Our caller only acknowledging ("sure", "okay, no problem"): not an answer to someone back from a hold. */
 const ACKNOWLEDGMENT = /^(?:(?:\[[^\]]*\]?|[^\s[\]]*\]|sure|okay|ok|alright|all right|no problem|no worries|of course|take your time|thanks?|thank you|got it|perfect|great|sounds good|yes|yeah|hmm+|mm-?hmm|uh-?huh|will do|i can wait|i'?ll (?:stay on the line|keep waiting|keep holding|hold|wait|stay on|hang on)|i'?m (?:still )?(?:here|on the line|holding|waiting)|はい|ええ|うん|(?:よろしく)?お願い(?:いた)?します|わかりました|分かりました|承知(?:いた)?しました|かしこまりました|大丈夫です|ありがとうございます|(?:お)?待ちします|待ちます)[\s,.!、。！]*)+$/i;
 // "Thank you for holding" and "sorry for the wait" are queue recordings as often as people, so they don't count.
-// Japanese has no \b, so its "my name is" (赤間と申します) sits outside it.
-const PERSON_BACK = /\b(?:my name is|how (?:can|may) i (?:help|assist)|(?:are you )?still there|mi nombre es|le habla|en qu[eé] (?:le|lo|la) (?:puedo|podemos) (?:ayudar|servir))\b|と申します/i;
+// Japanese has no \b, so its "my name is" (赤間と申します) sits outside it. Portuguese and French too
+// ("Assistência técnica, bom dia, sou a Érica, com quem eu falo?", "Costco Saint-Jérôme bonjour, comment je peux vous aider").
+const PERSON_BACK = /\b(?:my name is|how (?:can|may) i (?:help|assist)|(?:are you )?still there|mi nombre es|le habla|en qu[eé] (?:le|lo|la) (?:puedo|podemos) (?:ayudar|servir)|meu nome|com quem (?:eu )?falo|(?:como|em que) (?:posso|podemos) (?:te |lhe )?(?:ajudar|ajud[aá]-l[oa]|ser [uú]til)|je m'appelle|mon nom est|(?:comment|en quoi) (?:puis-je|je peux|est-ce que je peux|pourrais-je) vous aider|que puis-je faire pour vous)\b|と申します/i;
 
 /**
  * Their words after this long a silence start over, punctuated or not. Buck Mason's clerk said

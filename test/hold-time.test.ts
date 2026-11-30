@@ -169,6 +169,27 @@ test('an Italian or French hold request starts a hold', async () => {
   assert.equal(new HoldMeter().them('Allora, ho trovato un bilocale al terzo piano.', s(0)), null);
 });
 
+test('a Portuguese or French queue starts a hold, and the person who answers it ends it', async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // call_jvf7hhvgziq5ve5g: Apple's São Paulo store transferred us and the time limit hung up in its queue,
+  // with no hold counted, because nothing in Portuguese read as one.
+  const apple = new HoldMeter();
+  assert.equal(apple.them('Para repetir o menu, pressione Aguarde na linha enquanto transferimos sua ligação As chamadas são gravadas', s(0))?.type, 'start');
+  assert.equal(apple.them('. Deixe-me localizar alguém para ajudá-lo. Obrigado por ter ligado para a Apple', s(20)), null);
+  assert.equal(apple.them('Assistência técnica, bom dia, sou a Érica, com quem eu falo?', s(200))?.type, 'end');
+  assert.equal(new HoldMeter().them('Você está na posição dois nesta fila; por favor, aguarde para ser atendido.', s(0))?.type, 'start');
+  // Costco Saint-Jérôme: "patienter" was missed where "patientez" was not.
+  const costco = new HoldMeter();
+  assert.equal(costco.them("Pour rejoindre l'administration, Veuillez patienter pendant que je transfère votre appel.", s(0))?.type, 'start');
+  assert.equal(costco.them('Costco Saint-Jérôme bonjour, comment je peux vous aider?', s(90))?.type, 'end');
+  assert.equal(new HoldMeter().them('Veuillez rester en ligne pour parler au prochain représentant.', s(0))?.type, 'start');
+  assert.equal(new HoldMeter().them("Nous recevons actuellement un nombre important d'appels.", s(0))?.type, 'start');
+  // A menu offering to wait, a request for paperwork and a greeting are not holds.
+  for (const line of ['Se preferir aguardar em silêncio, pressione quatro.', 'Antes de prosseguir com a ligação, tenha em mãos sua ordem de serviço ou o número do CPF.', "Merci d'appeler l'Entrepôt Costco."]) {
+    assert.equal(new HoldMeter().them(line, s(0)), null, line);
+  }
+});
+
 test('a queue of busy "reps" is a hold', async () => {
   const { HoldMeter } = await import('../src/server/voice/hold');
   // The Glaucoma Center of San Francisco queued the caller after it pressed 1 for appointments; the
