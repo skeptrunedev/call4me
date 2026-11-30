@@ -32,6 +32,7 @@
     "staging:zdr-callback-test": "tsx scripts/staging-zdr-callback-test.ts",
     "staging:announce-test": "tsx scripts/staging-announce-test.ts",
     "staging:goodbye-test": "tsx scripts/staging-goodbye-test.ts",
+    "staging:number-readback-test": "tsx scripts/staging-number-readback-test.ts",
     "requirements": "node scripts/requirements.mjs",
     "messaging:registration": "node scripts/messaging-registration.mjs",
     "reddit:spend": "node scripts/sync-reddit-spend.mjs",

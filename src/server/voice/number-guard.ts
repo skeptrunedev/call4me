@@ -1,0 +1,264 @@
+/**
+ * Catches our caller saying a number from its task with a digit missing, while the call is still on.
+ *
+ * GPT-Live drops digits when it reads a number aloud, most often a repeated digit or the last one.
+ * On call_g6i3d5xx6h2vss6m (Nov 30) the brief said "Reservation 774722, case 08141703": our caller
+ * said "seven seven four seven two" all four times it read the reservation, Amtrak's agent said it
+ * was only five characters and never found the booking, and the user's agent spelling it out mid-call
+ * didn't help. Across November about one reading in thirteen of a reference number lost a digit, more
+ * of them the longer the number. The back office had every number right: the slip is in the speaking.
+ *
+ * So what the caller says is checked against the numbers it was given. A number it finishes saying
+ * that is a digit or two off one of them, and can't be heard as one of them, is a misread: the
+ * session has the caller say that number again, slowly, before the other side acts on the wrong one.
+ * Replayed over two weeks of November calls, it caught a callback number left on a voicemail one
+ * digit off, Delta claim and Medallion case numbers, a zip code, and the Amtrak reservation.
+ */
+import { phoneDigitForms } from '../lib/phone';
+
+/** A number as it was said or written: its digits, and whether it is finished (anything but more of it came after). */
+export interface SpokenNumber {
+  digits: string;
+  closed: boolean;
+}
+
+/** One of our numbers, said wrong. */
+export interface Misread {
+  said: string;
+  number: string;
+}
+
+/** A number in a text, where it starts, and where "thirty seven" made one digit pair that could also be "thirty, seven". */
+interface Run extends SpokenNumber {
+  at: number;
+  paired: number[];
+}
+
+const UNITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const TEENS: Record<string, string> = { ten: '10', eleven: '11', twelve: '12', thirteen: '13', fourteen: '14', fifteen: '15', sixteen: '16', seventeen: '17', eighteen: '18', nineteen: '19' };
+const TENS: Record<string, string> = { twenty: '2', thirty: '3', forty: '4', fifty: '5', sixty: '6', seventy: '7', eighty: '8', ninety: '9' };
+const REPEATS: Record<string, number> = { double: 2, triple: 3 };
+/** "Seven hundred" is a quantity, not digits: a number with one of these in it is never ours to check. */
+const SCALES = new Set(['hundred', 'thousand', 'million', 'billion']);
+const DIGIT_WORDS = new Set([...UNITS, 'oh', 'o', ...Object.keys(REPEATS), ...Object.keys(TEENS), ...Object.keys(TENS)]);
+
+/** Numbers we were given are this long or longer: shorter ones are times, prices and counts. */
+const MIN_NUMBER = 5;
+/** A number said with fewer digits than this is too short to be a misread: "2290 Third Street" said for the 22903 of "2290 3rd St". */
+const MIN_SAID = 5;
+/** A caller that keeps misreading a number gets this many corrections for it, then the call goes on. */
+const MAX_CORRECTIONS = 2;
+/** Their words in the middle of a number our caller is reading that don't end it, digits aside. */
+const INTERJECTION_WORDS = 3;
+/** How much of what they said is kept, to know a number they gave us when our caller reads it back. */
+const THEIRS_KEPT = 4_000;
+/** "The last six are three four zero two zero three": the end of a number, read on purpose. */
+const ONLY_THE_END = /\b(last|ending|ends)\b[^.?!]{0,30}$/i;
+
+/**
+ * The numbers in `text`, each digit said once ("seven seven four"), in groups ("twenty three, zero
+ * two"), doubled ("double four"), or as numerals. Spaces, hyphens and "dash" go inside a number;
+ * a comma does when it's speech (a pause), and ends one when it's writing ("Nov 19, 2026").
+ * Any other word or a full stop ends a number.
+ */
+function readNumbers(text: string, commas: 'join' | 'split'): Run[] {
+  const found: Run[] = [];
+  let digits = '';
+  let at = 0;
+  let paired: number[] = [];
+  let quantity = false;
+  let repeat = 1;
+  // "Twenty" waiting to see whether "six" comes next.
+  let tens = false;
+  const end = (closed: boolean) => {
+    if (digits && !quantity) found.push({ digits, closed, at, paired });
+    digits = '';
+    paired = [];
+    quantity = false;
+    repeat = 1;
+    tens = false;
+  };
+  const add = (d: string, index: number) => {
+    if (!digits) at = index;
+    digits += d;
+  };
+  // "3rd", "20th" and "5pm" are words: an address's "2290 3rd St" is no number 22903.
+  for (const m of text.matchAll(/(\d+)(?![\p{L}\d])|(\d*\p{L}+(?:['’]\p{L}+)*)|([.?!;:/…])|(,)|(\s+|[-–—])|[^]/gu)) {
+    const [, numeral, word, stop, comma, space] = m;
+    if (numeral) {
+      add(numeral.length === 1 ? numeral.repeat(repeat) : numeral, m.index);
+      repeat = 1;
+      tens = false;
+    } else if (word) {
+      const w = word.toLowerCase();
+      const unit = UNITS.indexOf(w);
+      // "Oh" is a zero inside a number ("five oh three"), and an "oh" starting a sentence is just that.
+      const oh = (w === 'oh' || w === 'o') && (digits !== '' || repeat > 1);
+      const afterTens = tens;
+      tens = false;
+      if (unit > 0 && afterTens) {
+        paired.push(digits.length - 2);
+        digits = digits.slice(0, -1) + unit;
+      } else if (unit >= 0 || oh) {
+        add(String(Math.max(unit, 0)).repeat(repeat), m.index);
+        repeat = 1;
+      } else if (TEENS[w]) add(TEENS[w], m.index);
+      else if (TENS[w]) {
+        add(`${TENS[w]}0`, m.index);
+        tens = true;
+      } else if (REPEATS[w]) repeat = REPEATS[w];
+      else if (SCALES.has(w)) quantity = true;
+      else if (w !== 'dash' && w !== 'hyphen') end(true);
+    } else if (stop || (comma && commas === 'split')) end(true);
+    else if (!space) tens = false;
+  }
+  end(false);
+  return found;
+}
+
+/**
+ * Every way a run can be heard: "eight thirty seven" is 837 or 8307, so a pair of tens and a unit
+ * goes either way. The phone number 830-779-8333 came out "eight thirty seven seven nine eight three three three".
+ */
+function hearings({ digits, paired }: Run): string[] {
+  let all = [digits];
+  // From the last pair back, so each split leaves the earlier ones where they were.
+  for (const i of paired.slice(-4).reverse()) all = all.flatMap((d) => [d, `${d.slice(0, i + 1)}0${d.slice(i + 1)}`]);
+  return all;
+}
+
+/** The numbers in what our caller said, finished or not. */
+export function spokenNumbers(text: string): SpokenNumber[] {
+  return readNumbers(text, 'join').map(({ digits, closed }) => ({ digits, closed }));
+}
+
+/**
+ * The numbers a call's caller may read out: those in its task and facts, as numerals ("774722"),
+ * spaced or grouped ("(415) 555-0123") or in words, and each phone number it was given, with and
+ * without its country code.
+ */
+export function numbersToRead(texts: (string | null | undefined)[], phones: string[]): string[] {
+  const found = new Set<string>();
+  for (const text of texts) {
+    if (!text) continue;
+    for (const run of readNumbers(text, 'split')) for (const digits of hearings(run)) if (digits.length >= MIN_NUMBER) found.add(digits);
+    // Two numbers written side by side ("774722 08141703") read as one; each still counts alone.
+    for (const digits of text.match(/\d+/g) ?? []) if (digits.length >= MIN_NUMBER) found.add(digits);
+  }
+  for (const phone of phones) for (const digits of phoneDigitForms(phone)) found.add(digits);
+  return [...found];
+}
+
+/** Digits as words in groups of three or four, the way people read a number to someone writing it down: "seven seven four, seven two two". */
+export function spokenDigits(digits: string): string {
+  const groups: string[] = [];
+  let rest = digits;
+  if (rest.length > 5) {
+    const fours = [0, 1, 2][rest.length % 3];
+    while (rest.length > fours * 4) {
+      groups.push(rest.slice(0, 3));
+      rest = rest.slice(3);
+    }
+    while (rest.length > 4) {
+      groups.push(rest.slice(0, 4));
+      rest = rest.slice(4);
+    }
+  }
+  if (rest) groups.push(rest);
+  return groups.map((g) => [...g].map((d) => UNITS[Number(d)]).join(' ')).join(', ');
+}
+
+/** What the caller is told when it misreads `number`: say it again, now, in groups it reads without dropping a digit. */
+export function correction(number: string): string {
+  const said = spokenDigits(number);
+  return `You just said the number ${said} with a digit missing or wrong. Say it again now, slowly, every digit, in these groups: "Sorry, let me say that again: ${said}." If they have already read it back to you right, go on instead.`;
+}
+
+/** Edits (a digit dropped, added or changed) between two numbers. */
+function distance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/** How far off a reading can be and still be that number misread: one digit for a short number, two for a long one. */
+const slack = (number: string) => (number.length <= 6 ? 1 : 2);
+
+/**
+ * Follows our caller's words through a call. caller() takes each piece of its transcript as it
+ * comes and returns the misreads among the numbers it finished saying; them() takes theirs.
+ */
+export class NumberGuard {
+  /** Our caller's words since they last took a turn. */
+  private heard = '';
+  /** How many numbers in `heard` have been judged. */
+  private judged = 0;
+  /** What they've said since our caller last spoke. */
+  private interjection = '';
+  private theirs = '';
+  private corrections = new Map<string, number>();
+
+  constructor(private readonly numbers: string[]) {}
+
+  caller(delta: string): Misread[] {
+    if (!this.numbers.length) return [];
+    // Their "mm-hmm" in the middle of a number doesn't end it: the number picks up where it left off.
+    if (this.interjection && /\S$/.test(this.heard) && /^\S/.test(delta)) this.heard += ' ';
+    this.interjection = '';
+    this.heard += delta;
+    // The last word may still be coming ("sev" before "en"), and with it the end of a number.
+    const finished = readNumbers(this.heard.replace(/[\p{L}\d'’]+$/u, ''), 'join').filter((n) => n.closed);
+    const fresh = finished.slice(this.judged);
+    this.judged = finished.length;
+    return fresh.flatMap((run) => this.judge(run));
+  }
+
+  /**
+   * People say "mm-hmm" or "number", or write a number down saying its digits back, while our
+   * caller reads it: "(six" / "number" / "two nine) (two five two) (four two nine seven)" was all one
+   * phone number, read right. So the number our caller was in the middle of ends when they've said
+   * more than a few words that aren't digits: then it's their turn. A number cut off by their turn
+   * was never finished, so it isn't judged: an automated line talking over our caller as it read a
+   * phone number out left half of one.
+   */
+  them(delta: string): void {
+    if (!this.numbers.length) return;
+    this.theirs = (this.theirs + delta).slice(-THEIRS_KEPT);
+    if (!this.heard) return;
+    this.interjection += delta;
+    const words = this.interjection.match(/\p{L}+(?:['’-]\p{L}+)*/gu) ?? [];
+    if (words.filter((w) => !DIGIT_WORDS.has(w.toLowerCase())).length <= INTERJECTION_WORDS) return;
+    this.heard = '';
+    this.judged = 0;
+  }
+
+  private judge(run: Run): Misread[] {
+    const heard = hearings(run);
+    // Read right, perhaps run together with what came next ("774722, two adults").
+    if (run.digits.length < MIN_SAID || heard.some((d) => this.numbers.some((n) => d.includes(n)))) return [];
+    const near = this.numbers
+      .flatMap((number) => heard.map((d) => ({ number, off: distance(d, number) })))
+      .filter(({ number, off }) => off <= slack(number))
+      .sort((a, b) => a.off - b.off)[0];
+    if (!near || this.gaveUs(heard) || this.onlyTheEnd(run, heard)) return [];
+    const times = this.corrections.get(near.number) ?? 0;
+    if (times >= MAX_CORRECTIONS) return [];
+    this.corrections.set(near.number, times + 1);
+    return [{ said: run.digits, number: near.number }];
+  }
+
+  /** A number they said (a new case number one off ours) that our caller is reading back. */
+  private gaveUs(heard: string[]): boolean {
+    const theirs = readNumbers(this.theirs, 'join').flatMap(hearings);
+    return heard.some((d) => theirs.some((t) => t.includes(d)));
+  }
+
+  /** "The last six are …": the end of one of our numbers, on purpose. */
+  private onlyTheEnd(run: Run, heard: string[]): boolean {
+    return ONLY_THE_END.test(this.heard.slice(0, run.at)) && heard.some((d) => this.numbers.some((n) => n.endsWith(d)));
+  }
+}

@@ -177,13 +177,13 @@ ${b.announceAi
     : `- Never mention AI, bots, or anything automated unless they ask you directly (see below). "Who is this?" and "what's your name?" are not that question. A phone menu's key for a person is not that question either: take it even when the menu splits people from its AI.`}
 
 # Your task
-${b.goal}
+${readableNumbers(b.goal)}
 
 What you can share if it comes up (share only what's needed, when it's needed):
-${b.facts.trim() || '(nothing beyond the task itself)'}
+${readableNumbers(b.facts.trim()) || '(nothing beyond the task itself)'}
 ${spellingRule(`${b.goal}\n${b.facts}`)}${nameSpellingRule(b)}
 What you can agree to without checking:
-${b.flexibility.trim() || '(only exactly what the task says)'}
+${readableNumbers(b.flexibility.trim()) || '(only exactly what the task says)'}
 
 The callback number is ${spokenPhone(b.callbackNumber)}${b.callbackRingsOwner ? `, ${b.owner}'s own phone: a callback reaches ${b.owner} directly` : ''}. Whenever they want a number to call back or text, a contact number for a booking, order or hold, and on any voicemail, give this one and only this one. A phone number among the facts above is for finding or verifying an account: when a person or a phone menu asks for the phone number on file, give that one, never the callback number. When the task or facts say there's no account, that wins: give no number, and say there's no account. When they say not to give out a phone number or ask for a callback, that wins everywhere, voicemail included: give no number, only another contact they give (an email), if any.
 ${b.localTime ? `It's ${b.localTime} for them right now.` : `Today is ${b.today} in UTC. Their time zone isn't known, so for them it may still be the day before or already the next day.`}
@@ -264,6 +264,17 @@ You can hand work off while you keep talking. The back office can:
 - ask_user: ask ${b.onBehalfOf} a question and get the answer back to you.
 - press_digits: press keys on the phone keypad.
 Never say these names out loud and never mention a back office, tools, or anything technical on the call.`;
+}
+
+/**
+ * Long numbers in the task, spaced out digit by digit ("7 7 4 7 2 2"). As one run of digits the voice
+ * model drops one when it reads it aloud: on staging "Reservation 774722" came out "seven seven four
+ * seven two" in 9 of 9 readings, and written as words it failed the same way, while "7 7 4 7 2 2"
+ * and "774-722" were read right 24 of 24 (scripts/staging-number-readback-test.ts). Spaced, it
+ * doesn't say "dash". Digits in an email or a code ("A1234567"), and amounts, stay as written.
+ */
+export function readableNumbers(text: string): string {
+  return text.replace(/(?<![\p{L}\d@$€£¥.,])\d{5,}(?![\p{L}\d@]|[.,]\d)/gu, (digits) => [...digits].join(' '));
 }
 
 /** Grouped digits read naturally ("415-555-0123"); the voice model says them the way people do. */
@@ -444,11 +455,11 @@ const THEIRS = ', to the number calling you now';
 
 function taskBlock(t: OpenTask, i: number): string {
   return `## Task ${i + 1}: ${t.business}, for ${t.onBehalfOf} (called ${t.when}${t.theirs ? THEIRS : ''})
-Task: ${t.goal}
+Task: ${readableNumbers(t.goal)}
 ${t.lastResult ? `Last time: ${t.lastResult}\n` : ''}What you can share if it comes up:
-${t.facts.trim() || '(nothing beyond the task itself)'}
+${readableNumbers(t.facts.trim()) || '(nothing beyond the task itself)'}
 What you can agree to without checking:
-${t.flexibility.trim() || '(only exactly what the task says)'}`;
+${readableNumbers(t.flexibility.trim()) || '(only exactly what the task says)'}`;
 }
 
 /** The name an answered call goes by, from the profile (opt-in); it's the owner speaking when it's their first name. */

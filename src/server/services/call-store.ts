@@ -165,9 +165,27 @@ export const LIMITS = {
   talkExtensionMinutes: 2,
 };
 
-/** Mask each secret's literal value in a line of transcript (speech-to-text may still spell it differently). */
+const DIGIT_SAID = ['(?:0|zero|oh)', '(?:1|one)', '(?:2|two)', '(?:3|three)', '(?:4|four)', '(?:5|five)', '(?:6|six)', '(?:7|seven)', '(?:8|eight)', '(?:9|nine)'];
+
+/**
+ * A secret made of digits, written any way the caller's transcript or prompt writes it: "4242",
+ * "4 2 4 2", "4-2-4-2" or "four two four two". The caller reads digits out as words, and its
+ * prompt spaces long numbers out (prompt.ts readableNumbers), so the literal value alone misses it.
+ */
+function spokenSecret(secret: string): RegExp | null {
+  const digits = secret.replace(/[\s-]/g, '');
+  if (!/^\d{3,}$/.test(digits)) return null;
+  return new RegExp(`\\b${[...digits].map((d) => DIGIT_SAID[Number(d)]).join('[\\s,.-]*')}\\b`, 'gi');
+}
+
+/** Mask each secret in a line of transcript: its literal value, and a number's digits spaced out or said as words. */
 export function redact(text: string, secrets: string[]): string {
-  return secrets.reduce((t, s) => (s.length >= 3 ? t.split(s).join('••••') : t), text);
+  return secrets.reduce((t, s) => {
+    if (s.length < 3) return t;
+    const masked = t.split(s).join('••••');
+    const spoken = spokenSecret(s);
+    return spoken ? masked.replace(spoken, '••••') : masked;
+  }, text);
 }
 
 /**

@@ -62,6 +62,12 @@ function checkAbroad(plus: string): PhoneCheck {
   return { ok: true, e164: parsed.number, country: parsed.country, home: false };
 }
 
+/** The digits of a number as someone could read it out: with its country code, and as dialed at home. +442071234567 -> 442071234567, 02071234567 */
+export function phoneDigitForms(e164: string): string[] {
+  const national = parsePhoneNumberFromString(e164)?.formatNational().replace(/\D/g, '');
+  return [...new Set([e164.replace(/\D/g, ''), ...(national ? [national] : [])])];
+}
+
 /** +14155550123 -> (415) 555-0123; +31201234567 -> +31 20 123 4567 */
 export function formatPhone(e164: string): string {
   const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);

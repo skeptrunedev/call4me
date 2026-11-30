@@ -9,6 +9,7 @@ import { Playout } from './playout';
 import { asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, holdingLineMessage, isPhoneMenu, MenuRecovery, messageAfterGreeting, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress } from './handoff';
 import { alreadyUnreachable, callerHoldsFor, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
 import { HoldMeter, type HoldChange } from './hold';
+import { correction, NumberGuard, type Misread } from './number-guard';
 import { midConversation } from './time-limit';
 import { BACK_OFFICE_TOOLS } from './prompt';
 import { EDGE_COLO_HEADER } from './stub';
@@ -224,6 +225,8 @@ export interface SessionSetup {
   person?: { name: string; phone: string | null; from: string; webhookUrl: string; connectWhen?: string | null; listenIn?: boolean };
   /** Zero data retention (services/zdr.ts): no monitoring, no call content in logs. */
   zdr?: boolean;
+  /** The numbers in the caller's task and its callback number, to check its readings of them against (number-guard.ts). */
+  numbers?: string[];
 }
 
 type Stored = SessionSetup;
@@ -387,6 +390,8 @@ export class VoiceSession extends DurableObject<Env> {
   private personOn = false;
   /** Whether the business has us waiting; hold time is half price and extends the time limit. */
   private hold = new HoldMeter();
+  /** The caller's readings of the numbers in its task, checked as it says them. */
+  private numberGuard = new NumberGuard([]);
   /** Why their leg was rung: to join (on the call once they answer) or to listen in for as long as they like. */
   private personMode: PersonMode = 'join';
   /** Keys relayed from the person's phone to the business, one after another. */
@@ -416,6 +421,7 @@ export class VoiceSession extends DurableObject<Env> {
     switch (url.pathname) {
       case '/setup': {
         this.setup = (await req.json()) as Stored;
+        this.numberGuard = new NumberGuard(this.setup.numbers ?? []);
         this.transcriptComplete = true;
         await this.ctx.storage.put('setup', this.setup);
         return new Response('ok');
@@ -511,7 +517,10 @@ export class VoiceSession extends DurableObject<Env> {
   }
 
   private async load(): Promise<Stored | null> {
-    if (!this.setup) this.setup = (await this.ctx.storage.get<Stored>('setup')) ?? null;
+    if (!this.setup) {
+      this.setup = (await this.ctx.storage.get<Stored>('setup')) ?? null;
+      this.numberGuard = new NumberGuard(this.setup?.numbers ?? []);
+    }
     return this.setup;
   }
 
@@ -1124,6 +1133,7 @@ export class VoiceSession extends DurableObject<Env> {
         if (delta && Date.now() - this.keySentAt >= KEY_TRANSCRIPT_LAG_MS) this.keyReplyBy = 0;
         if (this.pendingMachineGuidance === 'screening') void this.queueMachineUpdate(() => this.sendMachineGuidance());
         this.trackHold(this.hold.them(delta, Date.now()));
+        this.numberGuard.them(delta);
         this.scheduleHandoffCheck();
         this.scheduleUnansweredCheck();
         this.scheduleHoldingLine();
@@ -1149,7 +1159,10 @@ export class VoiceSession extends DurableObject<Env> {
             this.appendTranscript('caller', delta);
           }
           if (delta) this.menuRecovery.observeCaller(delta, Date.now());
-          if (!offLine) this.trackHold(this.hold.caller(delta));
+          if (!offLine) {
+            this.trackHold(this.hold.caller(delta));
+            this.sayAgain(this.numberGuard.caller(delta));
+          }
           this.scheduleHandoffCheck();
           this.scheduleUnansweredCheck();
           this.scheduleHoldingLine();
@@ -2325,6 +2338,20 @@ export class VoiceSession extends DurableObject<Env> {
     this.mark(`time note: ${content.slice(0, 40)}`);
     this.lastTimeNote = content;
     this.sendLive({ type: 'session.thinking.append', delegation_id: null, content });
+  }
+
+  /**
+   * A number from the task the caller just said wrong (number-guard.ts) goes back to it to say
+   * again at once, unlike a time note: the other side may be typing the wrong one in. Not while the
+   * user is on, and not once the call is ending.
+   */
+  private sayAgain(misses: Misread[]): void {
+    for (const { number } of misses) {
+      if (this.personOn || this.endingCall || this.ended) return;
+      // No digits here: zero data retention keeps call content out of the logs.
+      this.mark('caller misread a number from its task; asked to say it again');
+      this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: correction(number) });
+    }
   }
 
   /** Record a hold starting or ending on the call, where the bill at hangup reads it. */

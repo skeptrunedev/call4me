@@ -5,6 +5,7 @@ import { checkDialable } from '../lib/phone';
 import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { telnyx, TelnyxError } from '../lib/telnyx';
 import { backOfficeInstructions, callInstructions, inboundBackOfficeInstructions, inboundInstructions, type OpenTask } from '../voice/prompt';
+import { numbersToRead } from '../voice/number-guard';
 import type { SessionSetup } from '../voice/session';
 import { sessionFor } from '../voice/stub';
 import type { Voice } from '../voice/voices';
@@ -213,6 +214,7 @@ export async function placeCall(
         redact: secrets.map((sec) => sec.value),
         inbandKeys: inbandKeysFor(call.to_number),
         zdr: call.zdr === 1,
+        numbers: numbersToRead([cb.goal, cb.facts, cb.flexibility], [cb.callbackNumber]),
       };
       const session = sessionFor(env, call.id);
       await session.fetch('https://session/setup', { method: 'POST', body: JSON.stringify(setup) });
@@ -425,6 +427,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
     const callbackNumber = likelyBrief?.callback_number ?? (ownPhone?.ok ? ownPhone.e164 : opts.to);
     // Answered calls are recorded unless zero data retention is on, and the line says so when asked.
     const recorded = zdr !== 1;
+    const open = ordered.map(openTask);
     const setup: SessionSetup = {
       callId: id,
       instructions: inboundInstructions({
@@ -435,7 +438,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
         ownerPronunciation: namePronunciationOf(profile),
         callingAs: identity.calling_as ?? null,
         callbackNumber,
-        tasks: ordered.map(openTask),
+        tasks: open,
         likely: Boolean(likely),
         ownerCalling,
         localTime: localTimeIn(likelyBrief?.timezone ?? null),
@@ -449,7 +452,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
           theirs: Boolean(r.theirs),
         })),
       }),
-      backOffice: inboundBackOfficeInstructions(owner, ordered.map(openTask), answeringInstructionsOf(profile)),
+      backOffice: inboundBackOfficeInstructions(owner, open, answeringInstructionsOf(profile)),
       inbandKeys: inbandKeysFor(opts.from),
       // Whoever called hears the key go in (a collect call's "press 1 to accept"): send_dtmf alone is silent to a person.
       keyBeep: true,
@@ -461,6 +464,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
       answering: true,
       streamUrl: await streamUrl(env, id),
       zdr: zdr === 1,
+      numbers: numbersToRead(open.flatMap((t) => [t.goal, t.facts, t.flexibility]), [callbackNumber]),
     };
     // The dial is under way before the setup reaches the session.
     await preconnect;
