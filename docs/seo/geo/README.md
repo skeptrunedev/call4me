@@ -52,6 +52,22 @@ citations in unbranded answers; the audited company's own site about 1%. Ours is
 at 30 of 56 answers citing call4.me and still only 36% naming us, which is the other half of the
 problem: we are read and then left out.
 
+## Registry and directory status (checked November 30, 2026)
+
+Being findable by an agent that is told "you can make phone calls" is half of the agent cohort. Current state, verified by request:
+
+| Directory | Status |
+| --- | --- |
+| Official MCP registry | listed and active: `io.github.skeptrunedev/call4me`, published 2026-10-01 |
+| Glama | listed: `glama.ai/mcp/servers/skeptrunedev/call4me` |
+| mcp.so | listed: `mcp.so/server/call4me` |
+| punkpeye/awesome-mcp-servers (feeds mcpservers.org and several AI indexes) | **not listed.** PR #17525 has been open since October 24; it was rebased onto current `main` on November 30 and is mergeable. It adds one line to `communication`. |
+| Smithery | **not listed.** `registry.smithery.ai` has no entry, and the publish CLI needs a TTY, so listing means claiming it in a browser. |
+| PulseMCP | not confirmed; their v0beta API is sunsetting and the site blocks plain requests. They crawl GitHub, so the awesome-list PR is the route in. |
+| There's An AI For That, Product Hunt | not checked: both block plain requests (403). Worth an hour in a browser. |
+
+Anything here that needs a browser is a human job; everything else is done.
+
 ## Other engines
 
 `geo:check` calls ChatGPT's web-search tool. Buyers use ChatGPT, Claude, Gemini, Perplexity, Google AI

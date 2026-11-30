@@ -44,6 +44,14 @@ export const AiCallAssistantPage: FC<{ signedIn: boolean; pricePerMinuteCents: n
           to start, <a href="/#buy">load credits</a>, paste one setup prompt into your assistant, and ask it to make the call.
         </p>
 
+        <h2>what is the best AI to call businesses for me?</h2>
+        <p>
+          it depends on what you already use, and which part of the call you want. if you own a Pixel 11 and pay for Google AI, Gemini's Call for Me is included
+          and calls from your own number. if you want a phone app that makes quick local calls at a flat monthly price, Callio does reservations, hours and
+          prices, and you do not hear the call. if you already work inside ChatGPT, Claude or Codex and want the call to happen there, with a transcript, the
+          answer coming back to your agent and the option to join, that is call4me: {perMinute} from pickup, no subscription, and unanswered calls are free.
+        </p>
+
         <h2>what the AI phone agent does on a call</h2>
         <p>
           you tell your assistant what you want in plain words, like "move my thursday 3:30 dentist appointment to friday after 3." before it dials,
