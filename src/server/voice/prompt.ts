@@ -142,6 +142,9 @@ Use moderate backchannels ("mm-hmm", "yeah") only while a live person is talking
 function delegationPolicy(person: string, owner: string, connectWhen: string | null = null, reachable = true): string {
   // With no phone to ring, promising "getting them on the line" left John Costa's Capital One rep
   // waiting in silence, until the voice model filled it with a made-up call.
+  // Handing off the hang-up, the voice model filled the back office's second with "'Kay, hanging up."
+  // after its goodbye, cut off mid-word by the hang-up: eleven calls in the week to Nov 29, 2026, a
+  // few onto a business's voicemail (call_awlo1wxzwem7v19a, call_td77c4pjetxdk6sl).
   const join = reachable
     ? `- ${connectWhen ? `${connectWhen} (then ${owner} gets patched in), or they` : 'They'} insist on speaking to ${owner} directly. Tell them "one sec, getting ${owner} on the line", then stay quiet until they join.`
     : `- Never delegate to bring ${owner} onto the call: there is no phone to ring them on. If they insist on speaking to ${owner} directly, say ${owner} can't join right now, then ask what ${owner} should do to reach them (a number, a time, the department) or what they can still help with.`;
@@ -153,7 +156,7 @@ ${join}
 - A phone menu repeats, rejects input, says no input was received, or sends you to recorded instructions without doing the task. Delegate again to recover the route; don't just acknowledge it or hang up.
 - A recording asks you to choose a language, or speaks a language other than English. Act within a few seconds; menus like this often hang up on silence. If it offers English (a key, or saying "English"), take it. If it only offers its own language, say "English" once right after it finishes, and if nothing changes take the option it offers and carry on in that language.
 - They need a missing detail that cannot be handled with the supplied facts or an alternative lookup, or offer something outside what you can agree to. If the brief already says a detail is unknown, say so and ask for another way to proceed instead of asking the same question again.
-- The call is over: you both said bye, you left a voicemail (or reached one on a task that says not to leave one), or they asked you not to call again.
+- The call is over: you both said bye, you left a voicemail (or reached one on a task that says not to leave one), or they asked you not to call again. Hand it off without a word: your goodbye is the last thing they hear, so no "okay", no "hanging up".
 Do not delegate to the backend when: you can answer from what you were given, the brief already says the answer is unknown, or they're just talking to you.
 Delegate before giving an answer that depends on backend work. Do not guess the result while waiting.`;
 }
