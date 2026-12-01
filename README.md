@@ -1,5 +1,7 @@
 # call4me: MCP server for making phone calls
 
+[![call4me MCP connector](https://glama.ai/mcp/connectors/io.github.skeptrunedev/call4me/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.skeptrunedev/call4me)
+
 call4me is a remote MCP server for making phone calls. Point any MCP client at `https://call4.me/mcp`
 (streamable HTTP) and your agent can phone a business for you. One-line install for Claude Code:
 
