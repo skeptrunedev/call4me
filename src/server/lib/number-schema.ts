@@ -3,6 +3,13 @@ import { ABROAD_CALLING } from './coverage';
 
 /** Shared by the MCP number tools, the /api/numbers routes and the OpenAPI document. */
 
+/**
+ * How long an account's free number is kept with no call in or out and none scheduled
+ * (services/numbers.ts releaseIdle). The carrier bills us monthly for every number, and on Dec 1
+ * 2026 a quarter of the free ones sat on accounts that hadn't called in a month.
+ */
+export const IDLE_FREE_NUMBER_DAYS = 30;
+
 // Output shapes are loose: MCP clients cache a tool's outputSchema and reject keys it doesn't
 // list, so a field added later must not break a client that cached the older schema.
 export const numberView = z.looseObject({
@@ -11,7 +18,7 @@ export const numberView = z.looseObject({
   country: z.string().describe('ISO 3166-1 alpha-2'),
   country_name: z.string(),
   type: z.string().describe('local, mobile, national or toll_free'),
-  included: z.boolean().describe('the free number that came with the account'),
+  included: z.boolean().describe(`the free number that came with the account. it goes back after ${IDLE_FREE_NUMBER_DAYS} days with no calls in or out, and the next call gets a new one`),
   monthly: z.string(),
   monthly_cents: z.number().int(),
   renews: z.string().nullable().describe('date the next monthly charge is due; null for the free number'),

@@ -189,7 +189,7 @@ export default {
   // on hold that is about to run out of them (services/low-credits.ts), the one to an account refused a call for
   // its balance (services/low-balance.ts), and the one for each call answered on an account's numbers when it asked
   // for them (services/incoming-emails.ts). Every 15 minutes, number
-  // renewals and numbers waiting on the carrier (services/numbers.ts), calls that never dialed
+  // renewals, free numbers on idle accounts and numbers waiting on the carrier (services/numbers.ts), calls that never dialed
   // or whose hangup was lost (services/dialer.ts), signup notices, IndexNow pings for new or changed pages
   // (services/indexnow.ts), and the signup drip (services/drip.ts), which is off while DRIP_START
   // is empty.
@@ -215,6 +215,7 @@ export default {
     ctx.waitUntil(metaConversions(env).flush().then((count) => count && console.log('meta conversions retried', count)));
     ctx.waitUntil(redditConversions(env).flush().then((count) => count && console.log('reddit conversions retried', count)));
     ctx.waitUntil(n.renewDue().then((r) => console.log('number renewals', JSON.stringify(r))));
+    ctx.waitUntil(n.releaseIdle().then((r) => (r.released || r.failed) && console.log('idle free numbers released', JSON.stringify(r))));
     ctx.waitUntil(n.settlePending().then((r) => (r.activated || r.failed || r.waiting) && console.log('pending numbers', JSON.stringify(r))));
     ctx.waitUntil(n.refreshOffers().then((r) => console.log('number offers', JSON.stringify(r))));
     const origin = `https://${env.CANONICAL_HOST}`;

@@ -3516,7 +3516,7 @@
                           },
                           "included": {
                             "type": "boolean",
-                            "description": "the free number that came with the account"
+                            "description": "the free number that came with the account. it goes back after 30 days with no calls in or out, and the next call gets a new one"
                           },
                           "monthly": {
                             "type": "string"
@@ -3835,7 +3835,7 @@
                     },
                     "included": {
                       "type": "boolean",
-                      "description": "the free number that came with the account"
+                      "description": "the free number that came with the account. it goes back after 30 days with no calls in or out, and the next call gets a new one"
                     },
                     "monthly": {
                       "type": "string"
@@ -4109,7 +4109,7 @@
                     },
                     "included": {
                       "type": "boolean",
-                      "description": "the free number that came with the account"
+                      "description": "the free number that came with the account. it goes back after 30 days with no calls in or out, and the next call gets a new one"
                     },
                     "monthly": {
                       "type": "string"

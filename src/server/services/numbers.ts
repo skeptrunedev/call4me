@@ -1,5 +1,5 @@
 import { newId, now } from '../lib/ids';
-import { CODE_ATTEMPTS, VERIFICATIONS_PER_DAY } from '../lib/number-schema';
+import { CODE_ATTEMPTS, IDLE_FREE_NUMBER_DAYS, VERIFICATIONS_PER_DAY } from '../lib/number-schema';
 import { checkDialable, formatPhone, type PhoneCheck } from '../lib/phone';
 import { EEA, EUROPE, FROM_HOME } from '../lib/coverage';
 import { telnyx, TelnyxError, type NumberOrderStatus } from '../lib/telnyx';
@@ -11,7 +11,8 @@ import { errorText } from '../lib/errors';
 
 /**
  * The phone numbers an account holds. Its first US number is free and bought on its first
- * call. Every other number, in the US or abroad, is paid from credits at exactly what Telnyx
+ * call, and kept while the account uses it: after IDLE_FREE_NUMBER_DAYS with no call in or out
+ * it goes back to the carrier, and the next call gets a new one (releaseIdle). Every other number, in the US or abroad, is paid from credits at exactly what Telnyx
  * charges: the upfront and first month's cost when bought, then the monthly cost every 30
  * days. A number whose renewal the balance can't cover is released after a grace period.
  * Owning a number in a country is what lets an account call businesses there.
@@ -819,6 +820,33 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
           } catch (err) {
             console.error('number release failed', n.id, errorText(err));
           }
+        }
+      }
+      return out;
+    },
+
+    /**
+     * Give back the free numbers of accounts with no call in or out for IDLE_FREE_NUMBER_DAYS and
+     * none scheduled; such an account's next call gets a new free number (ensureIncluded). Each
+     * number is checked again just before the carrier lets it go, so a call placed since the
+     * sweep began keeps it. Bought numbers stay while they're paid for (renewDue).
+     */
+    async releaseIdle(at = now()): Promise<{ released: number; failed: number }> {
+      const since = at - IDLE_FREE_NUMBER_DAYS * DAY;
+      const idle = `n.status = 'active' AND n.included = 1 AND n.shared = 0 AND n.created_at <= ?1
+        AND NOT EXISTS (SELECT 1 FROM calls c WHERE c.account_id = n.account_id AND c.created_at > ?1)
+        AND NOT EXISTS (SELECT 1 FROM scheduled_calls s WHERE s.account_id = n.account_id AND s.status IN ('pending', 'dialing'))`;
+      const { results } = await db.prepare(`SELECT n.* FROM numbers n WHERE ${idle}`).bind(since).all<NumberRow>();
+      const out = { released: 0, failed: 0 };
+      for (const n of results) {
+        if (!(await db.prepare(`SELECT 1 FROM numbers n WHERE n.id = ?2 AND ${idle}`).bind(since, n.id).first())) continue;
+        try {
+          await provider.releaseNumber(n.phone_number);
+          await db.prepare(`UPDATE numbers SET status = 'released', released_at = ? WHERE id = ? AND status = 'active'`).bind(at, n.id).run();
+          out.released++;
+        } catch (err) {
+          console.error('idle free number release failed', n.id, errorText(err));
+          out.failed++;
         }
       }
       return out;
