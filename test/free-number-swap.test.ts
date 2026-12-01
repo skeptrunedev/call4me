@@ -114,3 +114,27 @@ test('a bought number is released as before, and a shared free number is never s
   await addNumber('num_shared', OLD, { shared: 1 });
   await assert.rejects(numbers(env).release(alice, OLD), rejected(409, /shared/));
 });
+
+test('the account page offers a new number for the free one and release for a bought one', async () => {
+  const { AccountPage } = await import('../src/server/views/account');
+  const { numberView } = await import('../src/server/services/numbers');
+  const { jsx } = await import('hono/jsx');
+  const at = Date.now();
+  const number = (phone: string, included: number) =>
+    numberView({ id: phone, account_id: 'acct_alice', phone_number: phone, country: 'US', number_type: 'local', included, monthly_cents: included ? 0 : 115, paid_through: included ? null : at + 10 * DAY, status: 'active', created_at: at, released_at: null, order_id: null, shared: 0 }, at);
+  const usage = { days: 30, timezone: 'UTC', calls: 0, calls_spent: '$0.00', calls_spent_cents: 0, talk_minutes: 0, hold_minutes: 0, numbers_spent: '$0.00', credits_added: '$0.00', balance: '$5.00', by_day: [], by_business: [] };
+  const html = String(
+    await jsx(AccountPage, {
+      account: { ...alice, found_via: 'search' } as Account,
+      balanceCents: 500, pricePerMinuteCents: 25, zdrPricePerMinuteCents: 30,
+      numbers: [number(OLD, 1), number('+12025550143', 0)], pendingNumbers: [], ownNumbers: [], offers: [], reload: null, calls: [],
+      apiKey: 'cb_live_test', agentPrompt: 'prompt', installPrompt: 'prompt', profile: {}, usage, heldCents: 0,
+      numberError: 'the free number was swapped on 2026-12-01; it can be swapped again from 2026-12-31',
+    } as never).toString(),
+  );
+  const rows = html.slice(html.indexOf('<tbody>'), html.indexOf('</tbody>'));
+  assert.match(rows, new RegExp(`value="\\${OLD}"/><button type="submit" class="linkbutton">get a new number</button>`));
+  assert.match(rows, /value="\+12025550143"\/><button type="submit" class="linkbutton">release<\/button>/);
+  assert.match(html, new RegExp(`get a new one in the same area code, once every ${FREE_NUMBER_SWAP_DAYS} days`));
+  assert.match(html, /can be swapped again from 2026-12-31/);
+});
