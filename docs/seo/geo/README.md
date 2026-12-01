@@ -69,6 +69,9 @@ Being findable by an agent that is told "you can make phone calls" is half of th
 | Smithery | **not listed.** `registry.smithery.ai` has no entry, and the publish CLI needs a TTY, so listing means claiming it in a browser. |
 | PulseMCP | not confirmed; their v0beta API is sunsetting and the site blocks plain requests. They crawl GitHub, so the awesome-list PR is the route in. |
 | There's An AI For That, Product Hunt | not checked: both block plain requests (403). Worth an hour in a browser. |
+| wong2/awesome-mcp-servers, appcypher/awesome-mcp-servers | **do not accept pull requests.** Both report `has_pull_requests: false` from the API, so a branch can be pushed and no PR can be opened; the `/pulls` page still answers 200 in a browser, which is what makes this look like a bug. Don't retry them. |
+| AITeamGuide | listed, but as a **basic** listing that says our prices are unverified, and this is the page ChatGPT cites for "is call4me legit". Verified details were sent to `hello@aiteamguide.com` on November 30; the listing is now in `sameAs` on every page. |
+| modelcontextprotocol/servers | nothing to add: the README dropped its community list and points at the official registry, where we are listed. |
 
 A push only updates a PR when it lands in the fork the PR was opened from, and that fork is not always the one with the obvious name (`-1` and `-2` suffix copies exist). Check `gh pr view <n> --json headRepository` before pushing, or the branch you "fixed" is a different repo from the one the maintainer is looking at.
 
