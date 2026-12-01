@@ -289,6 +289,29 @@ test("a rep's return after minutes of silence ends the hold then, not at their l
   assert.deepEqual(rep.them(' Sure', s(310)), { type: 'end', at: s(300), seconds: 300 });
 });
 
+test("a rep checking in mid-hold, and our caller's \"that's no problem\", keep the hold going", async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // SimonMed Imaging, Dec 1 (call_4rd2ttujz8eubci7): a hold, the rep back for a moment with "We are
+  // still on queue. Please bear with me. Maybe in", our caller's "That's no problem, thank you.", and
+  // four more silent minutes while she waited on the queue. The reply was taken for an answer to
+  // someone back from the hold, the silence wasn't a hold, and the call ran into its 20-minute limit
+  // without the extension a hold gets.
+  const rep = new HoldMeter();
+  assert.equal(rep.them('Let me check whether we have anything earlier.', s(607))?.type, 'start');
+  assert.equal(rep.them(' We are still on queue. Please bear with me. Maybe in', s(821)), null);
+  assert.equal(rep.caller("That's no problem, thank you."), null);
+  assert.equal(rep.them(' Okay, thank you so much', s(830)), null);
+  assert.ok(rep.holding(), 'still on hold while she waits on the queue');
+  for (const reply of ["That's fine, I'll wait.", "That's totally okay.", 'Not a problem, no rush.']) {
+    const again = new HoldMeter();
+    again.them('Please bear with me.', s(0));
+    again.them(' Still checking, sorry', s(60));
+    again.caller(reply);
+    assert.equal(again.them(' Okay', s(70)), null, reply);
+    assert.ok(again.holding(), reply);
+  }
+});
+
 test("our caller's hum over hold music is not an answer: the hold runs on until a person is back", async () => {
   const { HoldMeter } = await import('../src/server/voice/hold');
   // Amtrak Customer Relations, Nov 30 (call_g6i3d5xx6h2vss6m): 39 minutes of a queue playing songs,
