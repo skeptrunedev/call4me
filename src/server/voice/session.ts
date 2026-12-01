@@ -77,6 +77,7 @@ const WORDLESS_CALLER_MS = 90_000;
  * How long a hold may stay silent and still be waited on past the time limit. Someone who goes to
  * look, or presses a hold button with no music, is back within minutes; a line silent for longer
  * is dead. Shorter than a hold extension, so a line silent through a whole one never gets another.
+ * The same goes for a transfer that has only rung since a key put us through (deadHold).
  */
 const SILENT_HOLD_MS = 10 * 60_000;
 /**
@@ -763,7 +764,11 @@ export class VoiceSession extends DurableObject<Env> {
       if (this.liveReady) this.sendInput(payload);
       else if (this.pendingAudio.length < 250) this.pendingAudio.push(payload); // ~5s at 20ms frames
       if (this.standby && this.standby.frames.push({ audio: payload, at: Date.now() }) > STANDBY_FRAMES) this.standby.frames.shift();
-      if (pcmuAudible(payload)) this.themAudibleAt = Date.now();
+      if (pcmuAudible(payload)) {
+        this.themAudibleAt = Date.now();
+        // Ringback or music after a key, with nothing said: a transfer waiting on someone (HoldMeter.afterKey).
+        if (this.keySentAt && !this.personOn) this.trackHold(this.hold.afterKey(this.keySentAt, this.themAudibleAt));
+      }
     } else if (frame.event === 'stop') {
       void this.shutdown('the phone audio stream stopped');
     }
@@ -2384,7 +2389,7 @@ export class VoiceSession extends DurableObject<Env> {
    */
   private async warnLowCredits(s: Stored, limitAt: number): Promise<void> {
     const now = Date.now();
-    if (this.ended || this.endingCall || !this.hold.holding() || limitAt - now > LIMITS.holdExtensionMinutes * 60_000 || this.silentFor() >= SILENT_HOLD_MS) return;
+    if (this.ended || this.endingCall || !this.hold.holding() || limitAt - now > LIMITS.holdExtensionMinutes * 60_000 || this.deadHold()) return;
     try {
       if (await this.ctx.storage.get('lowCreditsWarned')) return;
       const db = callStore(this.env.DB);
@@ -2407,6 +2412,19 @@ export class VoiceSession extends DurableObject<Env> {
   }
 
   /**
+   * Why the hold under way gets no more time past the call's limit, or null: its line has been
+   * silent SILENT_HOLD_MS, or it has done nothing but ring that long since a key put us through
+   * (HoldMeter.keyWaitFor). A transfer nobody picks up in ten minutes is not going to be.
+   */
+  private deadHold(): string | null {
+    const silent = this.silentFor();
+    if (silent >= SILENT_HOLD_MS) return `line silent ${Math.round(silent / 1000)}s on hold`;
+    const rang = this.hold.keyWaitFor(Date.now());
+    if (rang >= SILENT_HOLD_MS) return `rang ${Math.round(rang / 1000)}s after a key with nobody answering`;
+    return null;
+  }
+
+  /**
    * The time limit came up during a hold (at the wrap-up point, or at the hard stop when the hold
    * began during the wrap-up): hold up to LIMITS.holdExtensionMinutes more of the account's
    * credits and move the wrap-up point that far past `wrapAt`. False when the line has gone silent,
@@ -2423,9 +2441,9 @@ export class VoiceSession extends DurableObject<Env> {
     // ended or hung up on: it only gets no time past the call's planned length. Quiet counts only
     // over frames this instance received: after a reset the hold resumes with themAudibleAt back at
     // 0, and a live queue would look silent from pickup.
-    const silentFor = this.silentFor();
-    if (silentFor >= SILENT_HOLD_MS) {
-      this.mark(`line silent ${Math.round(silentFor / 1000)}s on hold at the time limit: not extending`);
+    const dead = this.deadHold();
+    if (dead) {
+      this.mark(`${dead} at the time limit: not extending`);
       return false;
     }
     const minutes = await this.extendLimit(s, wrapAt, LIMITS.holdExtensionMinutes);

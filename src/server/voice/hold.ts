@@ -14,7 +14,7 @@
  * silent line billing past its limit (Fiola's events line, 12 minutes after the message was left).
  */
 import { judge as judgeFiller } from './filler-gate';
-import { asksForMessage, asksUsToWait, isPhoneMenu, JA_KEYPAD, JA_WAIT, SENTENCE_END, turnsAway } from './handoff';
+import { asksForMessage, asksUsToWait, isPhoneMenu, JA_KEYPAD, JA_WAIT, KEY_TRANSCRIPT_LAG_MS, SENTENCE_END, turnsAway } from './handoff';
 
 // "Please stay on the line" asks us to wait; "I'll stay on the line until you have those details"
 // is them waiting on us. The Coronet's leasing bot said it every 30s, and its "holds" bought a call
@@ -72,6 +72,13 @@ const PERSON_BACK = /\b(?:my name is|how (?:can|may) i (?:help|assist)|(?:are yo
  */
 const PAUSE_MS = 5_000;
 
+/**
+ * How long the line may keep making sound after a key, with nothing said, before the wait counts as
+ * a hold. A menu's next prompt starts within a few seconds of the key; ringback or music still
+ * going past this is the key's transfer waiting on someone to pick up.
+ */
+const KEY_WAIT_MS = 15_000;
+
 /** A line from the other side that is part of the wait: a hold request or a queue recording. */
 function isHoldLine(text: string): boolean {
   return QUEUE_RECORDING.test(text) || WAIT_REQUEST.test(text) || JA_WAIT.test(text) || asksUsToWait(text);
@@ -92,6 +99,8 @@ export class HoldMeter {
   private sentenceAt = 0;
   /** When their latest words came in. */
   private theirsAt = 0;
+  /** The hold under way began on the line ringing after a key (afterKey), and no queue recording has said it is one since. */
+  private keyWait = false;
 
   /** Resume a hold already in progress (the session object was reset mid-call). */
   constructor(since: number | null = null) {
@@ -105,6 +114,33 @@ export class HoldMeter {
   /** When the hold under way started, or null. */
   holdingSince(): number | null {
     return this.since;
+  }
+
+  /**
+   * The line made a sound at `now`, and the latest key went in at `keyAt`. With nothing said since
+   * the key (past the rest of the prompt it cut into, KEY_TRANSCRIPT_LAG_MS) and the sound still
+   * going KEY_WAIT_MS on, it is ringback or music: the key put us through to someone who hasn't
+   * picked up, and the wait is a hold from when the line went quiet. Bingo Wholesale's "to speak with
+   * our customer service, press eight" rang for 100s with no words, and the 3-minute limit hung up
+   * on it with no hold counted (call_ed97qwi09r6dx1wk, Nov 30). Only a sound starts it: a menu
+   * waiting on more digits, or a dead transfer, is silent.
+   */
+  afterKey(keyAt: number, now: number): HoldChange | null {
+    if (this.since !== null || !keyAt || this.theirsAt > keyAt + KEY_TRANSCRIPT_LAG_MS) return null;
+    const quietSince = Math.max(keyAt, this.theirsAt);
+    if (now - quietSince < KEY_WAIT_MS) return null;
+    const change = this.start(quietSince);
+    this.keyWait = true;
+    return change;
+  }
+
+  /**
+   * How long a hold that began on the line ringing after a key has gone with nothing said at all:
+   * a phone nobody picks up. 0 for any other hold, and once anyone has spoken or a queue recording
+   * has played.
+   */
+  keyWaitFor(now: number): number {
+    return this.since !== null && this.keyWait && this.theirsAt <= this.since ? now - this.since : 0;
   }
 
   /** Words from the other side. Returns the change in hold state, if any. Judged one sentence at a time. */
@@ -157,8 +193,16 @@ export class HoldMeter {
     // back."): nobody is coming, and a hold would extend the open line past its limit (Episcopal
     // Community Services). "Stay on the line or try again later" still has us waiting.
     if ((finished || /[.?!]\s*$/.test(sentence)) && turnsAway(sentence) && !isHoldLine(sentence)) return this.end(this.sentenceAt);
-    // A phone menu inside the queue ("press two for general inquiries") is part of the wait, not a person.
-    if (isHoldLine(sentence) || isPhoneMenu(sentence) || JA_KEYPAD.test(sentence)) {
+    // A queue recording: whatever started the hold, it is a wait for a person.
+    if (isHoldLine(sentence)) {
+      this.keyWait = false;
+      this.speechAt = null;
+      return null;
+    }
+    if (isPhoneMenu(sentence) || JA_KEYPAD.test(sentence)) {
+      // What rang after the key was the next menu loading, not a queue: the hold ends where it spoke.
+      if (this.keyWait) return this.end(this.speechAt ?? this.sentenceAt);
+      // A phone menu inside the queue ("press two for general inquiries") is part of the wait, not a person.
       this.speechAt = null;
       return null;
     }
@@ -206,6 +250,7 @@ export class HoldMeter {
 
   private start(at: number): HoldChange {
     this.since = at;
+    this.keyWait = false;
     this.speechAt = null;
     this.theirs = '';
     this.sentences = 0;
@@ -216,6 +261,7 @@ export class HoldMeter {
   private end(at: number): HoldChange {
     const seconds = Math.max(0, Math.round((at - this.since!) / 1000));
     this.since = null;
+    this.keyWait = false;
     this.speechAt = null;
     this.theirs = '';
     this.sentences = 0;

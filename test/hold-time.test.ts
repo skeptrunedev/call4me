@@ -309,3 +309,63 @@ test("our caller's hum over hold music is not an answer: the hold runs on until 
   assert.equal(queue.caller('Sure, it is seven seven four seven two.'), null);
   assert.deepEqual(queue.them(' Okay', s(610)), { type: 'end', at: s(600), seconds: 600 });
 });
+
+test('a line that only rings or plays music after a key is a hold, from when the menu went quiet', async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // call_ed97qwi09r6dx1wk (Nov 30): Bingo Wholesale's "to speak with our customer service, press
+  // eight" put the call through on 8, the transfer rang with no words for 100s, and the 3-minute
+  // limit hung up on it with no hold counted. The same at Breadberry (0, 250s) and Costco
+  // Saint-Jérôme (1 then 5, 85s).
+  const bingo = new HoldMeter();
+  assert.equal(bingo.them('To speak with our customer service, press eight. To repeat this message, press nine', s(60)), null);
+  // A few seconds of sound could still be the next prompt on its way.
+  assert.equal(bingo.afterKey(s(74), s(80)), null);
+  assert.deepEqual(bingo.afterKey(s(74), s(89)), { type: 'start', at: s(74) });
+  assert.equal(bingo.afterKey(s(74), s(95)), null, 'one hold, not one per frame');
+  assert.equal(bingo.keyWaitFor(s(174)), 100_000);
+  // The person who picks up ends it.
+  assert.deepEqual(bingo.them('Customer service, this is Dana, how can I help you?', s(180)), { type: 'end', at: s(180), seconds: 106 });
+
+  // The rest of the prompt the key cut into is still the menu: the wait starts once it stops.
+  const trailing = new HoldMeter();
+  assert.equal(trailing.them('For pharmacy, press 3.', s(10)), null);
+  assert.equal(trailing.them(' To repeat this menu, press nine.', s(11)), null);
+  assert.deepEqual(trailing.afterKey(s(10), s(27)), { type: 'start', at: s(11) });
+
+  // Words after the key answered it: a submenu or a person, not a wait.
+  const submenu = new HoldMeter();
+  assert.equal(submenu.them('For billing, press 2.', s(0)), null);
+  assert.equal(submenu.them(' Billing. For a payment, press 1. For a balance, press 2.', s(8)), null);
+  assert.equal(submenu.afterKey(s(4), s(40)), null);
+
+  // A key that rang through to another menu was the menu loading, not a hold: it ends there.
+  const loading = new HoldMeter();
+  assert.equal(loading.them('For the pharmacy, press 3.', s(0)), null);
+  assert.equal(loading.afterKey(s(2), s(20))?.type, 'start');
+  assert.deepEqual(loading.them('Thank you for calling the pharmacy. For refills, press 1. For a pharmacist, press 2.', s(24)), { type: 'end', at: s(24), seconds: 22 });
+
+  // A queue recording after the ringing confirms the hold: the wait runs on, and it is no longer
+  // just ringing.
+  const queue = new HoldMeter();
+  assert.equal(queue.them('For an agent, press 0.', s(0)), null);
+  assert.equal(queue.afterKey(s(3), s(20))?.type, 'start');
+  assert.equal(queue.them('All of our agents are currently assisting other callers. Please stay on the line.', s(40)), null);
+  assert.ok(queue.holding());
+  assert.equal(queue.them(' For a callback instead, press 1.', s(60)), null);
+  assert.ok(queue.holding());
+  assert.equal(queue.keyWaitFor(s(900)), 0);
+
+  // Anyone saying anything since the ringing began means someone is there.
+  const hello = new HoldMeter();
+  assert.equal(hello.them('For the front desk, press 0.', s(0)), null);
+  assert.equal(hello.afterKey(s(2), s(20))?.type, 'start');
+  assert.equal(hello.them('Hello?', s(700)), null);
+  assert.equal(hello.keyWaitFor(s(900)), 0);
+
+  // No key, or a hold already going: nothing to start.
+  assert.equal(new HoldMeter().afterKey(0, s(30)), null);
+  const held = new HoldMeter();
+  assert.equal(held.them('Please hold.', s(0))?.type, 'start');
+  assert.equal(held.afterKey(s(5), s(30)), null);
+  assert.equal(held.keyWaitFor(s(900)), 0);
+});

@@ -210,3 +210,46 @@ ivrProbe.all('/probe/ivr/liberty', async (c) => {
   if (digits === '1' || digits === '2') return respond(`${ivr('That line is closed in this test.')}<Hangup/>`);
   return respond(n >= 3 ? goodbye : menu(n + 1, 'I didn\'t catch that.'));
 });
+
+/**
+ * `transfer` copies Bingo Wholesale's line as recorded on call_ed97qwi09r6dx1wk (2026-11-30), under
+ * another store's name: a store-hours message ending "to speak with our customer service, press
+ * eight", and behind 8 a transfer that rings, with no words, for well over a minute before anyone
+ * picks up. That call reached its 3-minute limit 100s into the ringing. ?ring=N (on the app's URL)
+ * sets the seconds of ringback, 120 by default. Getting Dana's answer about the pans is the pass.
+ */
+type TransferStep = 'start' | 'menu' | 'dana' | 'bye';
+
+ivrProbe.all('/probe/ivr/transfer', async (c) => {
+  const form = c.req.method === 'POST' ? await c.req.parseBody() : {};
+  const digits = typeof form.Digits === 'string' ? form.Digits : '';
+  const heard = typeof form.SpeechResult === 'string' ? form.SpeechResult : '';
+  const step = (c.req.query('step') ?? 'start') as TransferStep;
+  const n = Number(c.req.query('n') ?? '1');
+  const silent = c.req.query('silent') === '1';
+  console.log('ivr probe', JSON.stringify({ scenario: 'transfer', call: form.CallSid ?? null, step, n, digits, heard, silent }));
+
+  const ring = Math.min(600, Math.max(30, Number(c.req.query('ring') ?? '120') || 120));
+  const url = (s: TransferStep, k = 1, extra = '') => new URL(`/probe/ivr/transfer?step=${s}&n=${k}&ring=${ring}${extra}`, c.req.url).toString().replace(/&/g, '&amp;');
+  const ivr = (text: string) => `<Say voice="Polly.Joanna-Neural">${text}</Say>`;
+  const dana = (text: string) => `<Say voice="Polly.Ruth-Neural">${text}</Say>`;
+  // US ringback, two seconds on and four off, 30s to a play.
+  const ringback = `<Play loop="${Math.ceil(ring / 30)}">${new URL('/static/probe/ringback.mp3', c.req.url)}</Play>`;
+  const turn = (s: TransferStep, line: string) =>
+    `${line}<Gather input="speech" action="${url(s)}" language="en-US" speechTimeout="auto" timeout="8"></Gather><Redirect>${url(s, 1, '&silent=1')}</Redirect>`;
+  const respond = (body: string) => c.body(texml(body), 200, { 'content-type': 'application/xml', 'cache-control': 'no-store' });
+  const menu = (k: number, before = '') =>
+    `${before ? ivr(before) : ''}<Gather action="${url('menu', k)}" numDigits="1" timeout="6">${ivr('Welcome to Brookside Wholesale, where our buying power is your profit. Our store hours are Sunday through Thursday, 10 AM to 10 PM, and Friday, 8 AM to 2 PM. You may also visit our website, brookside wholesale dot com, to see more of our services. To speak with our customer service, press eight. To repeat this message, press nine.')}</Gather><Redirect>${url('menu', k, '&silent=1')}</Redirect>`;
+
+  if (step === 'start') return respond(menu(1));
+  if (step === 'menu') {
+    if (silent) return respond(n >= 3 ? `${ivr('Thank you for calling Brookside Wholesale. Goodbye.')}<Hangup/>` : menu(n + 1));
+    if (digits === '8') return respond(`${ringback}${turn('dana', dana('Brookside customer service, this is Dana. How can I help you?'))}`);
+    if (digits === '9') return respond(menu(n));
+    return respond(menu(n, 'That is not a valid option.'));
+  }
+  if (step === 'dana' && silent) return respond(n >= 3 ? `${dana('I guess nobody is there. Bye.')}<Hangup/>` : turn('dana', dana('Hello? Are you there? How can I help?')).replace('step=dana&amp;n=1', `step=dana&amp;n=${n + 1}`));
+  if (step === 'dana') return respond(turn('bye', dana('Yes, we have the nine inch aluminum pans in stock, in aisle twelve, three ninety nine for a pack of ten. Anything else?')));
+  if (step === 'bye') return respond(`${dana('Okay, thanks for calling Brookside. Bye now.')}<Hangup/>`);
+  return respond(menu(1));
+});
