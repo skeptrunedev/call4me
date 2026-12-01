@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import type { Account } from '../src/server/services/accounts';
 import { CallError } from '../src/server/services/calls';
 import { placeDueCalls, SCHEDULE_LIMITS, scheduledCalls, scheduledView } from '../src/server/services/scheduled';
@@ -76,11 +76,30 @@ test('only pending calls cancel, and only on their own account', async () => {
   assert.deepEqual(await s.upcoming('acct_alice'), []);
 });
 
-test('the cron dials due calls once, leaves later ones, and never dials a long-missed one late', async () => {
+/** An env whose carrier answers each dial with `dial` (Telnyx's /v2/calls), and a number to call from. */
+async function dialing(t: TestContext, db: D1Database, dial: () => Response) {
+  await db.prepare(`INSERT INTO numbers (id, account_id, phone_number, country, number_type, included, monthly_cents, paid_through, status, created_at)
+    VALUES ('num_test', 'acct_alice', '+14155550100', 'US', 'local', 1, 0, 0, 'active', 0)`).run();
+  const dials: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    assert.equal(String(input), 'https://api.telnyx.com/v2/calls', 'all carrier requests are intercepted');
+    dials.push(String(input));
+    return dial();
+  });
+  const env = {
+    DB: db, PRICE_PER_MINUTE_CENTS: '25', CANONICAL_HOST: 'call4.me', VOICE_HOST: 'voice.test', STREAM_SECRET: 'test-secret',
+    VOICE_SESSION: { idFromName: (id: string) => id, get: () => ({ fetch: async () => new Response('ok') }) },
+  } as unknown as Env;
+  return { env, dials };
+}
+
+const refused = () => Response.json({ errors: [{ code: 'D11', detail: 'destination number is invalid' }] }, { status: 422 });
+const accepted = () => Response.json({ data: { call_control_id: 'test-control' } });
+
+test('the cron dials due calls once, leaves later ones, and never dials a long-missed one late', async (t) => {
   const db = await setup();
-  // Placing fails at the voice deploy lock, after the call row exists: enough to see each call dialed once.
-  await db.prepare(`INSERT INTO voice_deploys (id, locked_until) VALUES (1, ?)`).bind(Date.now() + 600_000).run();
-  const env = { DB: db, PRICE_PER_MINUTE_CENTS: '25', CANONICAL_HOST: 'call4.me' } as unknown as Env;
+  // The carrier refuses, after the call row exists: enough to see each call dialed once.
+  const { env } = await dialing(t, db, refused);
   const s = scheduledCalls(db);
   const due = await s.schedule(alice, canby, new Date(at + 60_000).toISOString(), 'agents', at);
   const later = await s.schedule(alice, canby, new Date(at + DAY).toISOString(), 'agents', at);
@@ -97,12 +116,47 @@ test('the cron dials due calls once, leaves later ones, and never dials a long-m
   const dialed = await s.forAccount('acct_alice', due.id);
   assert.equal(dialed.status, 'failed');
   assert.equal(dialed.call_id, callRows[0].id);
-  assert.match(dialed.error!, /updating its phone service/);
+  assert.match(dialed.error!, /isn't a valid number/);
   assert.equal((await s.forAccount('acct_alice', later.id)).status, 'pending');
   const skipped = await s.forAccount('acct_alice', missed.id);
   assert.equal(skipped.status, 'failed');
   assert.equal(skipped.call_id, null);
   assert.match(skipped.error!, /did not dial it late/);
+});
+
+test('a due call waits out a voice deploy, then dials', async (t) => {
+  const db = await setup();
+  const { env, dials } = await dialing(t, db, accepted);
+  const s = scheduledCalls(db);
+  const due = await s.schedule(alice, canby, new Date(at + 60_000).toISOString(), 'agents', at);
+  await db.prepare(`INSERT INTO voice_deploys (id, locked_until) VALUES (1, ?)`).bind(at + 3 * 60_000).run();
+
+  assert.deepEqual(await placeDueCalls(env, at + 60_000), { placed: 0, failed: 0, missed: 0 });
+  assert.equal((await s.forAccount('acct_alice', due.id)).status, 'pending');
+  const written = await db.prepare(`SELECT count(*) AS n FROM calls`).first<{ n: number }>();
+  assert.equal(written!.n, 0, 'no failed call row for the deploy to leave in list_calls');
+  assert.equal(dials.length, 0);
+
+  assert.deepEqual(await placeDueCalls(env, at + 4 * 60_000), { placed: 1, failed: 0, missed: 0 });
+  assert.equal((await s.forAccount('acct_alice', due.id)).status, 'placed');
+  assert.equal(dials.length, 1);
+});
+
+test('a deploy that takes the lock as a due call dials puts it back in line', async (t) => {
+  const db = await setup();
+  const { env, dials } = await dialing(t, db, accepted);
+  const s = scheduledCalls(db);
+  // The cron's run time is past the lock, but placing the call reads the clock and finds it held:
+  // the deploy locked between the cron's check and the dial.
+  const runAt = Date.now() + 10 * 60_000;
+  const due = await s.schedule(alice, canby, new Date(runAt - 60_000).toISOString(), 'agents', Date.now());
+  await db.prepare(`INSERT INTO voice_deploys (id, locked_until) VALUES (1, ?)`).bind(Date.now() + 5 * 60_000).run();
+
+  assert.deepEqual(await placeDueCalls(env, runAt), { placed: 0, failed: 0, missed: 0 });
+  const back = await s.forAccount('acct_alice', due.id);
+  assert.equal(back.status, 'pending');
+  assert.equal(back.error, null);
+  assert.equal(dials.length, 0);
 });
 
 test('the cron carries unattended execution into stored voice setup and both prompts', async (t) => {

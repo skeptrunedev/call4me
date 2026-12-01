@@ -67,6 +67,7 @@ export function callView(row: CallRow, questions: Question[], callbacks: CallRow
     direction: row.direction,
     business: row.business,
     number: formatPhone(row.to_number),
+    number_e164: row.to_number,
     // The call4me number the call is tied to, which rings the user to join. A call placed from the
     // user's own number (own_number, what the business saw) still rings them from a call4me number.
     calling_number: callingNumber(row) ? formatPhone(callingNumber(row)!) : null,

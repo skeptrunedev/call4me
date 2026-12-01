@@ -113,7 +113,11 @@ export const scheduledCallsPath = '/api/scheduled-calls';
 export const scheduledCallPath = '/api/scheduled-calls/{scheduled_id}';
 
 // Output shapes are loose, like the number outputs: a field added later must not break a client.
-const outcome = z.looseObject({ result: z.string(), summary: z.string(), details: z.record(z.string(), z.unknown()).optional() });
+const outcome = z.looseObject({
+  result: z.string().describe('done, partial, not_possible, voicemail (left a message, or reached one on a task that says not to leave one) or call_back_later'),
+  summary: z.string(),
+  details: z.record(z.string(), z.unknown()).optional(),
+});
 
 export const callOutput = z.looseObject({
   id: z.string(),
@@ -121,15 +125,21 @@ export const callOutput = z.looseObject({
   finished: z.boolean().describe('true once the call ended and its recap is written; poll until then'),
   direction: z.enum(['outbound', 'inbound']),
   business: z.string(),
-  number: z.string(),
+  number: z.string().describe('the business\'s number, formatted to read (US: "(617) 349-3481")'),
+  number_e164: z.string().optional().describe('the business\'s number in E.164, like +16173493481'),
   calling_number: z.string().nullable().describe('the call4me number that rings the user when they join'),
+  calling_number_e164: z.string().nullable().optional().describe('calling_number in E.164'),
+  own_number: z.string().nullable().optional().describe('the user\'s own verified number the business saw as caller ID, when the call went out from it (from on place_call)'),
   goal: z.string().nullable(),
   outcome: outcome.nullable(),
+  callback_for: z.string().nullable().optional().describe('inbound only: the id of the outbound call whose unfinished task this callback from the business picked up'),
+  callbacks: z.array(z.looseObject({ id: z.string(), created_at: z.string(), outcome: outcome.nullable() })).optional().describe('calls back from the business that picked up this call\'s task'),
   open_questions: z.array(z.looseObject({ id: z.string(), question: z.string() })).describe('the business is waiting on the line: answer right away'),
   answered_questions: z.array(z.looseObject({ question: z.string(), answer: z.string() })),
   talk_minutes: z.number().int(),
   cost: z.string(),
   cost_cents: z.number().int().describe('billed so far, in US cents; final once finished'),
+  hangup_cause: z.string().nullable().optional().describe('the carrier\'s hangup cause once the call ended, e.g. normal_clearing or user_busy'),
   ended: z.string().nullable().describe('who ended the call and why'),
   error: z.string().nullable(),
   zero_data_retention: z.boolean().optional().describe('this call has zero data retention (the account\'s setting, or set for this call): its brief, transcript, outcome and recording are deleted an hour after it ends'),

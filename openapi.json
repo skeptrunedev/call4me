@@ -406,10 +406,29 @@
                           "type": "string"
                         },
                         "number": {
+                          "type": "string",
+                          "description": "the business's number, formatted to read (US: \"(617) 349-3481\")"
+                        },
+                        "number_e164": {
+                          "description": "the business's number in E.164, like +16173493481",
                           "type": "string"
                         },
                         "calling_number": {
                           "description": "the call4me number that rings the user when they join",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "calling_number_e164": {
+                          "description": "calling_number in E.164",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "own_number": {
+                          "description": "the user's own verified number the business saw as caller ID, when the call went out from it (from on place_call)",
                           "type": [
                             "string",
                             "null"
@@ -427,7 +446,8 @@
                               "type": "object",
                               "properties": {
                                 "result": {
-                                  "type": "string"
+                                  "type": "string",
+                                  "description": "done, partial, not_possible, voicemail (left a message, or reached one on a task that says not to leave one) or call_back_later"
                                 },
                                 "summary": {
                                   "type": "string"
@@ -450,6 +470,65 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "callback_for": {
+                          "description": "inbound only: the id of the outbound call whose unfinished task this callback from the business picked up",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "callbacks": {
+                          "description": "calls back from the business that picked up this call's task",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              },
+                              "outcome": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "result": {
+                                        "type": "string",
+                                        "description": "done, partial, not_possible, voicemail (left a message, or reached one on a task that says not to leave one) or call_back_later"
+                                      },
+                                      "summary": {
+                                        "type": "string"
+                                      },
+                                      "details": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {}
+                                      }
+                                    },
+                                    "required": [
+                                      "result",
+                                      "summary"
+                                    ],
+                                    "additionalProperties": {}
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "created_at",
+                              "outcome"
+                            ],
+                            "additionalProperties": {}
+                          }
                         },
                         "open_questions": {
                           "type": "array",
@@ -503,6 +582,13 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "billed so far, in US cents; final once finished"
+                        },
+                        "hangup_cause": {
+                          "description": "the carrier's hangup cause once the call ended, e.g. normal_clearing or user_busy",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "ended": {
                           "description": "who ended the call and why",
@@ -1385,10 +1471,29 @@
                             "type": "string"
                           },
                           "number": {
+                            "type": "string",
+                            "description": "the business's number, formatted to read (US: \"(617) 349-3481\")"
+                          },
+                          "number_e164": {
+                            "description": "the business's number in E.164, like +16173493481",
                             "type": "string"
                           },
                           "calling_number": {
                             "description": "the call4me number that rings the user when they join",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "calling_number_e164": {
+                            "description": "calling_number in E.164",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "own_number": {
+                            "description": "the user's own verified number the business saw as caller ID, when the call went out from it (from on place_call)",
                             "type": [
                               "string",
                               "null"
@@ -1406,7 +1511,8 @@
                                 "type": "object",
                                 "properties": {
                                   "result": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "description": "done, partial, not_possible, voicemail (left a message, or reached one on a task that says not to leave one) or call_back_later"
                                   },
                                   "summary": {
                                     "type": "string"
@@ -1429,6 +1535,65 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "callback_for": {
+                            "description": "inbound only: the id of the outbound call whose unfinished task this callback from the business picked up",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "callbacks": {
+                            "description": "calls back from the business that picked up this call's task",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "created_at": {
+                                  "type": "string"
+                                },
+                                "outcome": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "result": {
+                                          "type": "string",
+                                          "description": "done, partial, not_possible, voicemail (left a message, or reached one on a task that says not to leave one) or call_back_later"
+                                        },
+                                        "summary": {
+                                          "type": "string"
+                                        },
+                                        "details": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {}
+                                        }
+                                      },
+                                      "required": [
+                                        "result",
+                                        "summary"
+                                      ],
+                                      "additionalProperties": {}
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "created_at",
+                                "outcome"
+                              ],
+                              "additionalProperties": {}
+                            }
                           },
                           "open_questions": {
                             "type": "array",
@@ -1482,6 +1647,13 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
                             "description": "billed so far, in US cents; final once finished"
+                          },
+                          "hangup_cause": {
+                            "description": "the carrier's hangup cause once the call ended, e.g. normal_clearing or user_busy",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "ended": {
                             "description": "who ended the call and why",
@@ -1882,10 +2054,29 @@
                       "type": "string"
                     },
                     "number": {
+                      "type": "string",
+                      "description": "the business's number, formatted to read (US: \"(617) 349-3481\")"
+                    },
+                    "number_e164": {
+                      "description": "the business's number in E.164, like +16173493481",
                       "type": "string"
                     },
                     "calling_number": {
                       "description": "the call4me number that rings the user when they join",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "calling_number_e164": {
+                      "description": "calling_number in E.164",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "own_number": {
+                      "description": "the user's own verified number the business saw as caller ID, when the call went out from it (from on place_call)",
                       "type": [
                         "string",
                         "null"
@@ -1903,7 +2094,8 @@
                           "type": "object",
                           "properties": {
                             "result": {
-                              "type": "string"
+                              "type": "string",
+                              "description": "done, partial, not_possible, voicemail (left a message, or reached one on a task that says not to leave one) or call_back_later"
                             },
                             "summary": {
                               "type": "string"
@@ -1926,6 +2118,65 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "callback_for": {
+                      "description": "inbound only: the id of the outbound call whose unfinished task this callback from the business picked up",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "callbacks": {
+                      "description": "calls back from the business that picked up this call's task",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "outcome": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "result": {
+                                    "type": "string",
+                                    "description": "done, partial, not_possible, voicemail (left a message, or reached one on a task that says not to leave one) or call_back_later"
+                                  },
+                                  "summary": {
+                                    "type": "string"
+                                  },
+                                  "details": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "result",
+                                  "summary"
+                                ],
+                                "additionalProperties": {}
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "created_at",
+                          "outcome"
+                        ],
+                        "additionalProperties": {}
+                      }
                     },
                     "open_questions": {
                       "type": "array",
@@ -1979,6 +2230,13 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "billed so far, in US cents; final once finished"
+                    },
+                    "hangup_cause": {
+                      "description": "the carrier's hangup cause once the call ended, e.g. normal_clearing or user_busy",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "ended": {
                       "description": "who ended the call and why",
@@ -2074,10 +2332,29 @@
                       "type": "string"
                     },
                     "number": {
+                      "type": "string",
+                      "description": "the business's number, formatted to read (US: \"(617) 349-3481\")"
+                    },
+                    "number_e164": {
+                      "description": "the business's number in E.164, like +16173493481",
                       "type": "string"
                     },
                     "calling_number": {
                       "description": "the call4me number that rings the user when they join",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "calling_number_e164": {
+                      "description": "calling_number in E.164",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "own_number": {
+                      "description": "the user's own verified number the business saw as caller ID, when the call went out from it (from on place_call)",
                       "type": [
                         "string",
                         "null"
@@ -2095,7 +2372,8 @@
                           "type": "object",
                           "properties": {
                             "result": {
-                              "type": "string"
+                              "type": "string",
+                              "description": "done, partial, not_possible, voicemail (left a message, or reached one on a task that says not to leave one) or call_back_later"
                             },
                             "summary": {
                               "type": "string"
@@ -2118,6 +2396,65 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "callback_for": {
+                      "description": "inbound only: the id of the outbound call whose unfinished task this callback from the business picked up",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "callbacks": {
+                      "description": "calls back from the business that picked up this call's task",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "outcome": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "result": {
+                                    "type": "string",
+                                    "description": "done, partial, not_possible, voicemail (left a message, or reached one on a task that says not to leave one) or call_back_later"
+                                  },
+                                  "summary": {
+                                    "type": "string"
+                                  },
+                                  "details": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "result",
+                                  "summary"
+                                ],
+                                "additionalProperties": {}
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "created_at",
+                          "outcome"
+                        ],
+                        "additionalProperties": {}
+                      }
                     },
                     "open_questions": {
                       "type": "array",
@@ -2171,6 +2508,13 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "billed so far, in US cents; final once finished"
+                    },
+                    "hangup_cause": {
+                      "description": "the carrier's hangup cause once the call ended, e.g. normal_clearing or user_busy",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "ended": {
                       "description": "who ended the call and why",
@@ -2393,10 +2737,29 @@
                       "type": "string"
                     },
                     "number": {
+                      "type": "string",
+                      "description": "the business's number, formatted to read (US: \"(617) 349-3481\")"
+                    },
+                    "number_e164": {
+                      "description": "the business's number in E.164, like +16173493481",
                       "type": "string"
                     },
                     "calling_number": {
                       "description": "the call4me number that rings the user when they join",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "calling_number_e164": {
+                      "description": "calling_number in E.164",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "own_number": {
+                      "description": "the user's own verified number the business saw as caller ID, when the call went out from it (from on place_call)",
                       "type": [
                         "string",
                         "null"
@@ -2414,7 +2777,8 @@
                           "type": "object",
                           "properties": {
                             "result": {
-                              "type": "string"
+                              "type": "string",
+                              "description": "done, partial, not_possible, voicemail (left a message, or reached one on a task that says not to leave one) or call_back_later"
                             },
                             "summary": {
                               "type": "string"
@@ -2437,6 +2801,65 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "callback_for": {
+                      "description": "inbound only: the id of the outbound call whose unfinished task this callback from the business picked up",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "callbacks": {
+                      "description": "calls back from the business that picked up this call's task",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "outcome": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "result": {
+                                    "type": "string",
+                                    "description": "done, partial, not_possible, voicemail (left a message, or reached one on a task that says not to leave one) or call_back_later"
+                                  },
+                                  "summary": {
+                                    "type": "string"
+                                  },
+                                  "details": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "result",
+                                  "summary"
+                                ],
+                                "additionalProperties": {}
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "created_at",
+                          "outcome"
+                        ],
+                        "additionalProperties": {}
+                      }
                     },
                     "open_questions": {
                       "type": "array",
@@ -2490,6 +2913,13 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "billed so far, in US cents; final once finished"
+                    },
+                    "hangup_cause": {
+                      "description": "the carrier's hangup cause once the call ended, e.g. normal_clearing or user_busy",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "ended": {
                       "description": "who ended the call and why",

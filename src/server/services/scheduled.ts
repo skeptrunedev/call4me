@@ -3,7 +3,7 @@ import { newId, now } from '../lib/ids';
 import { formatPhone } from '../lib/phone';
 import { accounts, type Account } from './accounts';
 import { CallError, calls, localTimeIn, type PlaceCallInput } from './calls';
-import { placeCall, type Voice } from './dialer';
+import { placeCall, voiceDeployLock, voiceLockStatement, type Voice } from './dialer';
 import type { Surface } from './intake';
 import { errorText } from '../lib/errors';
 
@@ -192,6 +192,10 @@ export async function placeDueCalls(env: Env, at = now()): Promise<{ placed: num
     .prepare(`UPDATE scheduled_calls SET status = 'failed', error = ? WHERE status = 'pending' AND call_at < ?`)
     .bind(`call4me could not dial it within ${SCHEDULE_LIMITS.missedAfterMs / 60_000} minutes of its time, so it did not dial it late; schedule it again`, at - SCHEDULE_LIMITS.missedAfterMs)
     .run();
+  // A voice deploy refuses new calls for a few minutes (dialer.ts VoiceDeployLocked), and nobody is
+  // there to place a scheduled call again, so due calls wait it out: one failed for good on Nov 30
+  // 2026 for nothing but our deploy. missedAfterMs is far longer than any deploy holds the lock.
+  if (voiceDeployLock(await voiceLockStatement(db).first<{ locked_until: number }>(), at)) return { placed: 0, failed: 0, missed: missed.meta.changes ?? 0 };
   const { results } = await db.prepare(`SELECT * FROM scheduled_calls WHERE status = 'pending' AND call_at <= ? ORDER BY call_at LIMIT 50`).bind(at).all<ScheduledRow>();
   const outcomes = await Promise.all(results.map((row) => dialScheduled(env, origin, row)));
   return { placed: outcomes.filter((o) => o === 'placed').length, failed: outcomes.filter((o) => o === 'failed').length, missed: missed.meta.changes ?? 0 };
@@ -210,6 +214,11 @@ async function dialScheduled(env: Env, origin: string, row: ScheduledRow): Promi
     await settle('placed', call.id, null);
     return 'placed';
   } catch (err) {
+    // A deploy took the lock as this dialed: back in line, for the first run after the deploy.
+    if (err instanceof CallError && err.retryInSeconds !== null) {
+      await db.prepare(`UPDATE scheduled_calls SET status = 'pending' WHERE id = ? AND status = 'dialing'`).bind(row.id).run();
+      return 'skipped';
+    }
     if (!(err instanceof CallError)) console.error('scheduled call failed', row.id, errorText(err));
     // A refusal after the call row exists (the carrier, a voice deploy) links it, so get_call shows it.
     await settle('failed', err instanceof CallError ? err.callId : null, err instanceof CallError ? err.message : 'something broke on the server placing it');

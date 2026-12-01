@@ -252,7 +252,7 @@ export async function placeCall(
     // Said for the agent already ("your free call4me number is still being set up..."), not a carrier refusal.
     if (err instanceof NumberError) throw new CallError(`could not place the call (${call.id}): ${err.message}`, err.status, call.id);
     if (err instanceof VoiceDeployLocked) {
-      throw new CallError(`could not place the call (${call.id}): call4me is updating its phone service. nothing was charged; place it again in about ${err.retryInSeconds} seconds.`, 503, call.id);
+      throw new CallError(`could not place the call (${call.id}): call4me is updating its phone service. nothing was charged; place it again in about ${err.retryInSeconds} seconds.`, 503, call.id, err.retryInSeconds);
     }
     // Refusals for the destination itself never clear on a retry; agents kept retrying Swiss mobiles.
     if (err instanceof TelnyxError && /\b(?:D11)\b|destination number is invalid/i.test(err.detail)) {

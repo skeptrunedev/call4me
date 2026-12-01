@@ -147,6 +147,8 @@ export class CallError extends Error {
     public status = 400,
     /** The call row this refusal left behind (failed), when it got that far. */
     public callId: string | null = null,
+    /** Refused for now only (a voice deploy): placing it again after this many seconds goes through. */
+    public retryInSeconds: number | null = null,
   ) {
     super(message);
   }
