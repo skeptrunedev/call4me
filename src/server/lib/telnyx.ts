@@ -282,17 +282,18 @@ export function telnyx(env: TelnyxEnv) {
 
     /**
      * The first voice number for sale in `country` of `type`, preferably in `areaCode` (national
-     * destination code), with what Telnyx charges for it. Null when none is for sale.
+     * destination code), with what Telnyx charges for it. Null when none is for sale. Never
+     * `exclude`: a number just given back to the carrier can be listed for sale again at once.
      */
-    async availableNumber(opts: { country: string; type: string; areaCode?: string | null }): Promise<AvailableNumber | null> {
+    async availableNumber(opts: { country: string; type: string; areaCode?: string | null; exclude?: string | null }): Promise<AvailableNumber | null> {
       const search = async (ndc: string | null) => {
-        const q = new URLSearchParams({ 'filter[country_code]': opts.country, 'filter[phone_number_type]': opts.type, 'filter[features][]': 'voice', 'filter[limit]': '1' });
+        const q = new URLSearchParams({ 'filter[country_code]': opts.country, 'filter[phone_number_type]': opts.type, 'filter[features][]': 'voice', 'filter[limit]': opts.exclude ? '2' : '1' });
         if (ndc) {
           q.set('filter[national_destination_code]', ndc);
           q.set('filter[best_effort]', 'true');
         }
         const r = await call<{ data: { phone_number: string; cost_information: { upfront_cost: string; monthly_cost: string; currency: string } }[] }>(env, 'GET', `/available_phone_numbers?${q}`);
-        const n = r.data[0];
+        const n = r.data.find((d) => d.phone_number !== opts.exclude);
         if (!n) return null;
         if (n.cost_information.currency !== 'USD') throw new TelnyxError(`number prices in ${n.cost_information.currency}, not USD`, 502);
         return { phoneNumber: n.phone_number, upfrontCents: toCents(n.cost_information.upfront_cost), monthlyCents: toCents(n.cost_information.monthly_cost) };

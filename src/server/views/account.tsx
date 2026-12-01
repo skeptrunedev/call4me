@@ -7,7 +7,7 @@ import type { recordingOutput } from '../lib/recording-schema';
 import type { callView, UsageView } from '../services/call-ops';
 import { dollars, type Account } from '../services/accounts';
 import type { CountryOffer, NumberView, OwnNumberView, PendingNumberView } from '../services/numbers';
-import { IDLE_FREE_NUMBER_DAYS } from '../lib/number-schema';
+import { FREE_NUMBER_SWAP_DAYS, IDLE_FREE_NUMBER_DAYS } from '../lib/number-schema';
 import { DESTINATION_PRICE_CENTS } from '../lib/rates';
 import { PROFILE_FIELDS, type Profile, type ProfileKey } from '../services/intake';
 import { DEFAULT_VOICE, VOICE_ACCENTS, VOICES } from '../voice/voices';
@@ -197,7 +197,8 @@ export const AccountPage: FC<{
       number if you have one, else your us number); anywhere else, a number in that country is what lets you call there. extra numbers
       cost exactly what the carrier charges: the upfront cost plus the first month now, then the monthly cost every 30 days from your balance. if your balance can't cover a renewal, the
       number is released after 7 days. your free us number is kept while you use call4me: after {IDLE_FREE_NUMBER_DAYS} days with no calls in or out it goes back, and your next
-      call gets a new one.
+      call gets a new one. if businesses see your free number as spam, get a new one in the same area code, once every {FREE_NUMBER_SWAP_DAYS} days: the old number stops working,
+      so businesses calling it back won't reach call4me. save the new one as your call4me contact.
     </p>
     {p.numbers.length === 0 && p.pendingNumbers.length === 0 ? (
       <p class="muted">no numbers yet. your free us number is bought on your first call.</p>
@@ -222,12 +223,10 @@ export const AccountPage: FC<{
               <td class="n">{n.included ? 'free' : n.monthly}</td>
               <td class="small">{n.included ? '' : n.overdue ? <span class="err">overdue: released {n.release_after} unless you add credits</span> : n.renews}</td>
               <td>
-                {!n.included && (
-                  <form method="post" action="/account/numbers/release" class="inline-form">
-                    <input type="hidden" name="number" value={n.e164} />
-                    <button type="submit" class="linkbutton">release</button>
-                  </form>
-                )}
+                <form method="post" action="/account/numbers/release" class="inline-form">
+                  <input type="hidden" name="number" value={n.e164} />
+                  <button type="submit" class="linkbutton">{n.included ? 'get a new number' : 'release'}</button>
+                </form>
               </td>
             </tr>
           ))}

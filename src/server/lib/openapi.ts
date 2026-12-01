@@ -16,6 +16,7 @@ import {
   ownNumberView,
   pendingNumberView,
   releaseNumberDescription,
+  releasedNumberView,
   releaseNumberInput,
   removeOwnNumberDescription,
   sendVerificationDescription,
@@ -249,7 +250,7 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
           description: releaseNumberDescription,
           security: [{ bearerAuth: [] }],
           parameters: [{ name: 'number', in: 'path', required: true, description: 'E.164, URL-encoded (+ as %2B)', schema: schema(releaseNumberInput.shape.number) }],
-          responses: { '200': json('The number released', numberView), '401': error, '404': error, '409': error, '502': error },
+          responses: { '200': json('The number released; for the free number, with the new one that replaces it', releasedNumberView), '401': error, '404': error, '409': error, '429': error, '502': error },
         },
       },
       [ownNumbersPath]: {

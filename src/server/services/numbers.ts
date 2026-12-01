@@ -1,5 +1,5 @@
 import { newId, now } from '../lib/ids';
-import { CODE_ATTEMPTS, IDLE_FREE_NUMBER_DAYS, VERIFICATIONS_PER_DAY } from '../lib/number-schema';
+import { CODE_ATTEMPTS, FREE_NUMBER_SWAP_DAYS, IDLE_FREE_NUMBER_DAYS, VERIFICATIONS_PER_DAY } from '../lib/number-schema';
 import { checkDialable, formatPhone, type PhoneCheck } from '../lib/phone';
 import { EEA, EUROPE, FROM_HOME } from '../lib/coverage';
 import { telnyx, TelnyxError, type NumberOrderStatus } from '../lib/telnyx';
@@ -98,6 +98,8 @@ export interface NumberRow {
   order_id: string | null;
   /** 1 when every account may call out from it (see sharedNumber). */
   shared: number;
+  /** When the user traded this free number for a new one (swapIncluded). */
+  swapped_at?: number | null;
   renewal_notice_at?: number | null;
   renewal_email_sent_at?: number | null;
   renewal_email_rejected_at?: number | null;
@@ -682,17 +684,50 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
       return carrier(() => purchase(account, opts));
     },
 
-    /** Give up a bought number. Its charges stop; what was paid is not refunded. The free number stays. */
-    async release(account: Account, number: string): Promise<NumberView> {
+    /** Give up a number. A bought one's charges stop; what was paid is not refunded. The free one is swapped for a new one (swapIncluded). */
+    async release(account: Account, number: string): Promise<NumberView & { replaced_by?: NumberView | null }> {
       const parsed = checkDialable(number);
       const e164 = parsed.ok ? parsed.e164 : number.trim();
       const row = await db.prepare(`SELECT * FROM numbers WHERE account_id = ? AND phone_number = ? AND status IN ('active', 'pending')`).bind(account.id, e164).first<NumberRow>();
       if (!row) throw new NumberError('no such number on this account', 404);
       if (row.status === 'pending') throw new NumberError(`${formatPhone(row.phone_number)} is still waiting on the carrier's approval; it can be released once it's active`, 409);
-      if (row.included) throw new NumberError("the free number that came with the account cannot be released. to stop it answering calls, the user can turn off incoming calls on their account page", 409);
+      if (row.included) return this.swapIncluded(account);
       await carrier(() => provider.releaseNumber(row.phone_number));
       await db.prepare(`UPDATE numbers SET status = 'released', released_at = ? WHERE id = ?`).bind(now(), row.id).run();
       return numberView({ ...row, status: 'released' });
+    },
+
+    /**
+     * Trade the account's free number for a new free US number in the same area code, for one that
+     * businesses' phones label as spam: Chandler's showed up as "Spam Risk" to the businesses he
+     * called (Dec 1). Like release, the old number goes back to the carrier first, so calls and
+     * callbacks to it stop reaching call4me, and the new one is never that same number. Each swap
+     * buys a number, so an account swaps once every FREE_NUMBER_SWAP_DAYS, and never during a call,
+     * which would lose the number it goes out from. A new number the carrier is still setting up
+     * activates by itself (settle); when the carrier can't sell one, the next call gets one.
+     */
+    async swapIncluded(account: Account, at = now()): Promise<NumberView & { replaced_by: NumberView | null }> {
+      const row = await includedRow(account.id);
+      if (!row) throw new NumberError('the account has no free number yet; its first call gets one', 404);
+      if (row.status === 'pending') throw new NumberError(`${formatPhone(row.phone_number)} is still being set up by the phone carrier; it can be swapped once it's active`, 409);
+      if (row.shared) throw new NumberError(`${formatPhone(row.phone_number)} is shared with other accounts and cannot be swapped`, 409);
+      const last = (await db.prepare(`SELECT MAX(swapped_at) AS at FROM numbers WHERE account_id = ?`).bind(account.id).first<{ at: number | null }>())?.at;
+      const nextSwap = last ? last + FREE_NUMBER_SWAP_DAYS * DAY : 0;
+      if (at < nextSwap) throw new NumberError(`the free number was swapped on ${day(last!)}; it can be swapped again from ${day(nextSwap)}`, 429);
+      if (await db.prepare(`SELECT 1 FROM calls WHERE account_id = ? AND status IN ('queued', 'dialing', 'in_progress')`).bind(account.id).first()) {
+        throw new NumberError(`a call is in progress from ${formatPhone(row.phone_number)}; swap it once the call ends`, 409);
+      }
+      await carrier(() => provider.releaseNumber(row.phone_number));
+      await db.prepare(`UPDATE numbers SET status = 'released', released_at = ?, swapped_at = ? WHERE id = ?`).bind(at, at, row.id).run();
+      try {
+        await this.ensureIncluded(account, row.phone_number, row.phone_number);
+      } catch (err) {
+        // Still with the carrier, or none for sale: the account is where an idle release leaves it.
+        if (!(err instanceof NumberError || err instanceof TelnyxError)) throw err;
+        console.error('free number swap: no new number yet', account.id, errorText(err));
+      }
+      const next = await includedRow(account.id);
+      return { ...numberView({ ...row, status: 'released' }, at), replaced_by: next?.status === 'active' ? numberView(next, at) : null };
     },
 
     /**
@@ -734,10 +769,10 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
      * the carrier completed it seconds later, a number we paid for that no account had, like eight
      * before it; each retry ordered another. A first call racing another waits for that one's number.
      */
-    async ensureIncluded(account: Account, nearE164: string): Promise<string> {
+    async ensureIncluded(account: Account, nearE164: string, exclude: string | null = null): Promise<string> {
       const held = await includedNumber(account.id);
       if (held) return held;
-      const found = await provider.availableNumber({ country: 'US', type: 'local', areaCode: isHome(nearE164) ? nearE164.slice(2, 5) : null });
+      const found = await provider.availableNumber({ country: 'US', type: 'local', areaCode: isHome(nearE164) ? nearE164.slice(2, 5) : null, exclude });
       if (!found) throw new NumberError('no US numbers are for sale right now; try again shortly', 503);
       const id = newId();
       const r = await db

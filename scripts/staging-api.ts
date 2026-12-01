@@ -32,14 +32,18 @@ export const numberOf = async (email: string) => {
 };
 export const business = await numberOf(BUSINESS);
 
-// Same key shape and hash as lib/keys.ts newApiKey/sha256Hex.
-const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
-const key = `cb_live_${[...randomBytes(32)].map((b) => ALPHABET[b % ALPHABET.length]).join('')}`;
-await db.prepare(`UPDATE accounts SET key_hash = ?, key_prefix = ?, key_sealed = NULL WHERE id = ?`).bind(createHash('sha256').update(key).digest('hex'), `${key.slice(0, 12)}…`, business.id).run();
+/** A fresh API key for a staging account, in place of its old one: same shape and hash as lib/keys.ts newApiKey/sha256Hex. */
+export async function mintKey(accountId: string): Promise<string> {
+  const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const fresh = `cb_live_${[...randomBytes(32)].map((b) => ALPHABET[b % ALPHABET.length]).join('')}`;
+  await db.prepare(`UPDATE accounts SET key_hash = ?, key_prefix = ?, key_sealed = NULL WHERE id = ?`).bind(createHash('sha256').update(fresh).digest('hex'), `${fresh.slice(0, 12)}…`, accountId).run();
+  return fresh;
+}
+const key = await mintKey(business.id);
 
-/** A request to staging's API as the business account. */
-export async function call(method: string, path: string, body?: unknown): Promise<any> {
-  const res = await fetch(`${api}${path}`, { method, headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+/** A request to staging's API, as the business account unless `token` is another account's key. */
+export async function call(method: string, path: string, body?: unknown, token = key): Promise<any> {
+  const res = await fetch(`${api}${path}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   const json = (await res.json().catch(() => ({ error: `HTTP ${res.status}` }))) as any;
   if (!res.ok) throw new Error(`${method} ${path}: ${json.error ?? res.status}`);
   return json;

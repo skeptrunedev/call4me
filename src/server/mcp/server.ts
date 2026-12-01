@@ -504,7 +504,11 @@ function registerPurchaseTools(server: McpServer, deps: McpDeps, guard: (fn: () 
     (async (args: { number: string }) =>
       guard(async () => {
         const released = await numbers(env).release(account, args.number);
-        return ok(`released ${released.number}; its monthly charge has stopped.`, { released });
+        if (released.replaced_by === undefined) return ok(`released ${released.number}; its monthly charge has stopped.`, { released });
+        const swapped = released.replaced_by
+          ? `the account's new free number is ${released.replaced_by.number}. Ask the user to save it as their call4me contact in place of the old one`
+          : 'the new free number is still being set up by the carrier and shows in call4me_list_numbers once it is (the next call gets one if it fails)';
+        return ok(`released ${released.number}, the free number: calls and callbacks to it no longer reach call4me. ${swapped}.`, { released });
       })()) as never,
   );
 

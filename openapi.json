@@ -3976,7 +3976,7 @@
                           },
                           "included": {
                             "type": "boolean",
-                            "description": "the free number that came with the account. it goes back after 30 days with no calls in or out, and the next call gets a new one"
+                            "description": "the free number that came with the account. it goes back after 30 days with no calls in or out, and the next call gets a new one. releasing it swaps it for a new one, once every 30 days"
                           },
                           "monthly": {
                             "type": "string"
@@ -4295,7 +4295,7 @@
                     },
                     "included": {
                       "type": "boolean",
-                      "description": "the free number that came with the account. it goes back after 30 days with no calls in or out, and the next call gets a new one"
+                      "description": "the free number that came with the account. it goes back after 30 days with no calls in or out, and the next call gets a new one. releasing it swaps it for a new one, once every 30 days"
                     },
                     "monthly": {
                       "type": "string"
@@ -4519,7 +4519,7 @@
     "/api/numbers/{number}": {
       "delete": {
         "operationId": "releaseNumber",
-        "description": "Give up one of the account's bought numbers. Its monthly charge stops; what was already paid is not refunded, and the number cannot be gotten back. The free number that came with the account cannot be released; to stop it answering calls, the user turns off incoming calls on their account page. Only do this when the user asks.",
+        "description": "Give up one of the account's numbers. For a bought number, its monthly charge stops; what was already paid is not refunded, and the number cannot be gotten back. Releasing the free number that came with the account swaps it for a new free US number in the same area code, for when businesses' phones label it as spam: once every 30 days, and not during a call. The old number stops working, so businesses calling it back no longer reach call4me; ask the user to save the new one as their call4me contact. To stop the free number answering calls, the user turns off incoming calls on their account page instead. Only do this when the user asks.",
         "security": [
           {
             "bearerAuth": []
@@ -4542,7 +4542,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The number released",
+            "description": "The number released; for the free number, with the new one that replaces it",
             "content": {
               "application/json": {
                 "schema": {
@@ -4569,7 +4569,7 @@
                     },
                     "included": {
                       "type": "boolean",
-                      "description": "the free number that came with the account. it goes back after 30 days with no calls in or out, and the next call gets a new one"
+                      "description": "the free number that came with the account. it goes back after 30 days with no calls in or out, and the next call gets a new one. releasing it swaps it for a new one, once every 30 days"
                     },
                     "monthly": {
                       "type": "string"
@@ -4595,6 +4595,81 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "replaced_by": {
+                      "description": "set when the free number was released: the new free number that replaces it, or null while the carrier finishes setting it up (the next call gets one if it fails)",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "number": {
+                              "type": "string",
+                              "description": "formatted for people"
+                            },
+                            "e164": {
+                              "type": "string"
+                            },
+                            "country": {
+                              "type": "string",
+                              "description": "ISO 3166-1 alpha-2"
+                            },
+                            "country_name": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "type": "string",
+                              "description": "local, mobile, national or toll_free"
+                            },
+                            "included": {
+                              "type": "boolean",
+                              "description": "the free number that came with the account. it goes back after 30 days with no calls in or out, and the next call gets a new one. releasing it swaps it for a new one, once every 30 days"
+                            },
+                            "monthly": {
+                              "type": "string"
+                            },
+                            "monthly_cents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "renews": {
+                              "description": "date the next monthly charge is due; null for the free number",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "overdue": {
+                              "type": "boolean",
+                              "description": "the last renewal failed for lack of credits"
+                            },
+                            "release_after": {
+                              "description": "when an overdue number is released unless credits are added",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "number",
+                            "e164",
+                            "country",
+                            "country_name",
+                            "type",
+                            "included",
+                            "monthly",
+                            "monthly_cents",
+                            "renews",
+                            "overdue",
+                            "release_after"
+                          ],
+                          "additionalProperties": {}
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     }
                   },
@@ -4653,6 +4728,24 @@
             }
           },
           "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
             "description": "Request failed",
             "content": {
               "application/json": {
