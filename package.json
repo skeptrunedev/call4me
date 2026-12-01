@@ -35,6 +35,7 @@
     "staging:number-readback-test": "tsx scripts/staging-number-readback-test.ts",
     "staging:key-wait-test": "tsx scripts/staging-key-wait-test.ts",
     "staging:looping-menu-test": "tsx scripts/staging-looping-menu-test.ts",
+    "staging:handoff-briefing-test": "tsx scripts/staging-handoff-briefing-test.ts",
     "requirements": "node scripts/requirements.mjs",
     "messaging:registration": "node scripts/messaging-registration.mjs",
     "reddit:spend": "node scripts/sync-reddit-spend.mjs",

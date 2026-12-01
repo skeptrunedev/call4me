@@ -145,8 +145,9 @@ function delegationPolicy(person: string, owner: string, connectWhen: string | n
   // Handing off the hang-up, the voice model filled the back office's second with "'Kay, hanging up."
   // after its goodbye, cut off mid-word by the hang-up: eleven calls in the week to Nov 29, 2026, a
   // few onto a business's voicemail (call_awlo1wxzwem7v19a, call_td77c4pjetxdk6sl).
+  // What to say about who's joining comes while their phone rings (person.ts ringingMessage).
   const join = reachable
-    ? `- ${connectWhen ? `${connectWhen} (then ${owner} gets patched in), or they` : 'They'} insist on speaking to ${owner} directly. Tell them "one sec, getting ${owner} on the line", then stay quiet until they join.`
+    ? `- ${connectWhen ? `${connectWhen} (then ${owner} gets patched in), or they` : 'They'} insist on speaking to ${owner} directly. Say "one sec" and hand off. While ${owner}'s phone rings you'll be asked to tell them who is joining and why; after that, stay quiet until ${owner} joins.`
     : `- Never delegate to bring ${owner} onto the call: there is no phone to ring them on. If they insist on speaking to ${owner} directly, say ${owner} can't join right now, then ask what ${owner} should do to reach them (a number, a time, the department) or what they can still help with.`;
   return `# Delegation policy
 Backend tools: press keys on the phone keypad; ask ${person} a question and get the answer back;${reachable ? ` ring ${owner} and patch them into this call;` : ''} hang up the call.

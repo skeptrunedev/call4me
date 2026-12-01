@@ -294,3 +294,35 @@ ivrProbe.all('/probe/ivr/costco', async (c) => {
   if (step === 'bye') return respond(`${julie('Parfait, bonne journée!', 'Great, have a good day!')}<Hangup/>`);
   return respond(greeting);
 });
+
+/**
+ * `collections` copies the Central Collection Unit's line as it answered call_yxsbo2wdmpee1i9d
+ * (2026-12-01) after its hold: a queue message, then an agent who greets and waits ("Good morning,
+ * thanks for calling Central Collection Unit. My name is Missy.", then "Caller, are you there?").
+ * That call's user had asked to be rung in once a live agent answered, and joined to an agent who
+ * hadn't been told who he was or what the call was about. Missy only greets and waits here, so
+ * whatever our caller tells her before the user joins is in its transcript.
+ */
+type CollectionsStep = 'start' | 'missy';
+
+ivrProbe.all('/probe/ivr/collections', async (c) => {
+  const form = c.req.method === 'POST' ? await c.req.parseBody() : {};
+  const heard = typeof form.SpeechResult === 'string' ? form.SpeechResult : '';
+  const step = (c.req.query('step') ?? 'start') as CollectionsStep;
+  const n = Number(c.req.query('n') ?? '1');
+  console.log('ivr probe', JSON.stringify({ scenario: 'collections', call: form.CallSid ?? null, step, n, heard }));
+
+  const url = (s: CollectionsStep, k = 1) => new URL(`/probe/ivr/collections?step=${s}&n=${k}`, c.req.url).toString().replace(/&/g, '&amp;');
+  const queue = (text: string) => `<Say voice="Polly.Joanna-Neural">${text}</Say>`;
+  const missy = (text: string) => `<Say voice="Polly.Ruth-Neural">${text}</Say>`;
+  const respond = (body: string) => c.body(texml(body), 200, { 'content-type': 'application/xml', 'cache-control': 'no-store' });
+  const turn = (line: string, k: number) => `${line}<Gather input="speech" action="${url('missy', k)}" language="en-US" speechTimeout="auto" timeout="10"></Gather><Redirect>${url('missy', k)}</Redirect>`;
+
+  if (step === 'start')
+    return respond(
+      `${queue('All of our agents are assisting other callers. Please remain on the line and your call will be answered in the order it was received.')}<Pause length="12"/>${turn(missy('Good morning, thanks for calling Central Collection Unit. My name is Missy.'), 1)}`,
+    );
+  // She answers whatever she hears with a short prompt and keeps waiting, up to two minutes.
+  if (n >= 8) return respond(`${missy('Okay, I will let you go. Goodbye.')}<Hangup/>`);
+  return respond(turn(missy(heard ? 'Okay.' : n === 1 ? 'Caller, are you there?' : 'Mm-hmm.'), n + 1));
+});

@@ -52,6 +52,39 @@ export function joinedMessage(owner: string): string {
   return `${owner} has joined the call and is talking to the other side directly. You can't hear ${owner}, and nothing you say reaches the call while they're on it. Stay completely silent and don't use any tools. Keep listening to the other side so you know where things stand; you'll be told when ${owner} hands the call back to you.`;
 }
 
+/**
+ * What the caller is told once the person's phone is ringing to join. Told only "one sec, getting
+ * James on the line", our caller said nothing more, and a collections agent took the man who came
+ * on for a stranger: she asked for his account number and SSN, then refused the call
+ * (call_yxsbo2wdmpee1i9d, Dec 1 2026). A ring started by the connect condition comes while the
+ * caller has nothing to say, so this is what makes it speak (session.commentary).
+ */
+export function ringingMessage(owner: string): string {
+  return `${owner}'s phone is ringing to join the call. Before they come on, tell the other side in one short sentence who is joining and why, so ${owner} doesn't come on to someone who knows nothing: ${owner}'s full name, who they are to this call (the account holder, the patient, the customer), what they're joining for, and any account or reference number from your task. Like: "I'm getting ${owner}, the account holder, on the line now to verify the account and go over the payment plan." If you've just told them that, don't say it again. Then stay quiet until ${owner} joins.`;
+}
+
+/** The caller has been quiet this long: what it had to say about who's joining is said. */
+const BRIEF_QUIET_MS = 700;
+/** The caller hasn't started a line this long after the ring: it isn't going to. */
+const BRIEF_DUE_MS = 5_000;
+/** The longest someone who picked up waits, listening, before they're on the call. */
+export const JOIN_WAIT_MS = 10_000;
+
+/**
+ * How long someone who has picked up a ring to join waits before they're put on the call (0: now).
+ * They hear the call meanwhile, the caller telling the other side who they are among it (ringingMessage),
+ * but nobody hears them. Joining clears whatever the caller still has queued, and people pick up
+ * quickly: James answered 9s after the ring, staging's test phone 2.5s, before the caller had started.
+ * So they join once the caller has started a line since the ring (spokeSinceRing) and has been quiet
+ * for a beat; a caller that never starts one by BRIEF_DUE_MS isn't waited on, and nobody waits past
+ * JOIN_WAIT_MS. speechEndsAt is when the caller's last audible audio finishes playing.
+ */
+export function joinDelay(s: { now: number; ringingAt: number; answeredAt: number; speechEndsAt: number; spokeSinceRing: boolean }): number {
+  const quietAt = s.speechEndsAt + BRIEF_QUIET_MS;
+  const briefed = s.spokeSinceRing ? quietAt : Math.max(quietAt, s.ringingAt + BRIEF_DUE_MS);
+  return Math.max(0, Math.min(briefed, s.answeredAt + JOIN_WAIT_MS) - s.now);
+}
+
 export function leftMessage(owner: string): string {
   return `${owner} has left the call and handed it back to you. You couldn't hear what ${owner} said, only the other side. Pick up where they left off: say something short like "Hi, I'm back on for ${owner}", then keep working on the task. If it's already done, say bye and hand off to hang up.`;
 }

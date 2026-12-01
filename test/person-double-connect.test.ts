@@ -76,6 +76,8 @@ test("a leg that isn't theirs hanging up leaves them on the call and the caller 
   for (const d of dials) d.resolve();
   await ring;
   const theirs: string = s.personLeg;
+  // The caller has said who's joining (person-briefing.test.ts), so they come on as they pick up.
+  s.transcript.push({ role: 'caller', text: "I'm getting Maz on the line now.", at: s.ringingAt + 1 });
   await post('/person-answered', { leg: 'person-leg-stray' });
   assert.equal(s.personOn, false, "another leg answering doesn't put them on the call");
   await post('/person-answered', { leg: theirs });
@@ -98,6 +100,7 @@ test('an event that names no leg is taken as theirs, as the site sent before leg
   await settle();
   for (const d of dials) d.resolve();
   await ring;
+  s.transcript.push({ role: 'caller', text: "I'm getting Maz on the line now.", at: s.ringingAt + 1 });
   await post('/person-answered');
   assert.equal(s.personOn, true);
   await post('/person-left', { sip: '200' });

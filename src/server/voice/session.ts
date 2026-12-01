@@ -7,7 +7,7 @@ import { FillerGate, type GateOut } from './filler-gate';
 import { InputPace } from './input-pace';
 import { Playout } from './playout';
 import { asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress } from './handoff';
-import { alreadyUnreachable, callerHoldsFor, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
+import { alreadyUnreachable, callerHoldsFor, joinDelay, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, ringingMessage, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
 import { HoldMeter, type HoldChange } from './hold';
 import { correction, NumberGuard, type Misread } from './number-guard';
 import { midConversation } from './time-limit';
@@ -98,6 +98,8 @@ const PHONE_QUIET_MS = 2_000;
 const MARK_REPLY_MS = 3_000;
 /** After end_call, let the goodbye finish playing before hanging up. */
 const HANGUP_GRACE_MS = 700;
+/** How often a person who picked up a ring to join is checked on while the caller says who's joining (joinDelay). */
+const JOIN_CHECK_MS = 250;
 /** Quiet time after the last words before checking for a hand-off the voice model skipped. */
 const HANDOFF_QUIET_MS = 1_500;
 /** Silence after a callback request before it counts as left on voicemail (see messageUnanswered). */
@@ -395,6 +397,8 @@ export class VoiceSession extends DurableObject<Env> {
   private numberGuard = new NumberGuard([]);
   /** Why their leg was rung: to join (on the call once they answer) or to listen in for as long as they like. */
   private personMode: PersonMode = 'join';
+  /** When the ring to join began, and the caller was asked to say who's joining (ringingMessage). */
+  private ringingAt = 0;
   /** Keys relayed from the person's phone to the business, one after another. */
   private keysOut: Promise<void> = Promise.resolve();
   /** Once they've been rung, the connect condition is settled; lines already checked against it. */
@@ -1802,14 +1806,34 @@ export class VoiceSession extends DurableObject<Env> {
       return `ringing ${s.person.name} to listen in; nobody on the call hears them until they press 1 to join`;
     }
     this.note(`ringing ${s.person.name} to join the call`);
+    this.ringingAt = Date.now();
+    this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: ringingMessage(s.person.name) });
     return `ringing ${s.person.name}; they're on the call as soon as they pick up`;
   }
 
-  /** Their phone answered: ringing to join, they're put on the call right away; to listen, they listen in. */
+  /** Their phone answered: ringing to join, they're put on the call once the caller has said who's joining; to listen, they listen in. */
   private async personAnswered(): Promise<void> {
     if (!this.personLeg || this.ended) return;
-    if (this.personMode === 'join') return this.personJoin();
+    if (this.personMode === 'join') return this.joinWhenBriefed(this.personLeg, Date.now());
     this.note(`${this.setup?.person?.name ?? 'the person'} is listening in`);
+  }
+
+  /**
+   * They picked up a ring to join and hear the call, listen-only, until the caller has finished
+   * telling the other side who they are: joining clears whatever the caller still has to say
+   * (person.ts joinDelay). Pressing 1 meanwhile puts them on at once (personKey).
+   */
+  private async joinWhenBriefed(leg: string, answeredAt: number): Promise<void> {
+    if (this.personLeg !== leg || this.personOn || this.ended) return;
+    const now = Date.now();
+    const spokeSinceRing = this.transcript.some((l) => l.role === 'caller' && l.at > this.ringingAt);
+    const wait = joinDelay({ now, ringingAt: this.ringingAt, answeredAt, speechEndsAt: this.speechEndsAt, spokeSinceRing });
+    if (wait > 0) {
+      setTimeout(() => void this.joinWhenBriefed(leg, answeredAt), Math.min(wait, JOIN_CHECK_MS));
+      return;
+    }
+    if (now > answeredAt) this.mark(`put ${this.setup?.person?.name ?? 'the person'} on ${now - answeredAt}ms after they picked up (the caller ${spokeSinceRing ? 'spoke' : 'said nothing'} after the ring)`);
+    await this.personJoin();
   }
 
   /**
