@@ -61,10 +61,16 @@ Being findable by an agent that is told "you can make phone calls" is half of th
 | Official MCP registry | listed and active: `io.github.skeptrunedev/call4me`, published 2026-10-01 |
 | Glama | listed: `glama.ai/mcp/servers/skeptrunedev/call4me` |
 | mcp.so | listed: `mcp.so/server/call4me` |
-| punkpeye/awesome-mcp-servers (feeds mcpservers.org and several AI indexes) | **not listed.** PR #17525 has been open since October 24; it was rebased onto current `main` on November 30 and is mergeable. It adds one line to `communication`. |
+| punkpeye/awesome-mcp-servers (feeds mcpservers.org and several AI indexes) | PR #17525 adds one line to `communication`. It was stuck for five weeks because the branch had been force-pushed while the PR still pointed at the dead commit, and because the push went to `skeptrunedev/awesome-mcp-servers` when the PR's head fork is `skeptrunedev/awesome-mcp-servers-2`. Both fixed on November 30: rebased onto `main`, pushed to the head fork, entry correct, checks pass, MERGEABLE/CLEAN, and reopened. The repo README now links back to the Glama listing, which is what the maintainer prioritizes. |
+| punkpeye/awesome-remote-mcp-servers | PR #2843 was conflicted and had landed in `aggregators`; rebased and moved into `communication` next to the other phone-calling servers. MERGEABLE/CLEAN, reopened. |
+| cline/marketplace | PR #258 is correct and MERGEABLE, waiting on human review only (`REVIEW_REQUIRED`). |
+| monid-ai/monid | PR #147 was CONFLICTING; rebased onto current `main` with the three call4me ids merged into the current `connectors/ids.lock.json`. MERGEABLE, waiting on review. |
+| superdesigndev/treg | PR #1049 was CONFLICTING and the unit allowlist had moved to `schema/base.py`; rebased, `phone` capability, `minute` unit and the `CALL4ME` provider re-applied to current files. MERGEABLE, waiting on review. |
 | Smithery | **not listed.** `registry.smithery.ai` has no entry, and the publish CLI needs a TTY, so listing means claiming it in a browser. |
 | PulseMCP | not confirmed; their v0beta API is sunsetting and the site blocks plain requests. They crawl GitHub, so the awesome-list PR is the route in. |
 | There's An AI For That, Product Hunt | not checked: both block plain requests (403). Worth an hour in a browser. |
+
+A push only updates a PR when it lands in the fork the PR was opened from, and that fork is not always the one with the obvious name (`-1` and `-2` suffix copies exist). Check `gh pr view <n> --json headRepository` before pushing, or the branch you "fixed" is a different repo from the one the maintainer is looking at.
 
 Anything here that needs a browser is a human job; everything else is done.
 
