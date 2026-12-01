@@ -274,8 +274,18 @@
                     ]
                   },
                   "flexibility": {
-                    "description": "what the caller may accept without asking: \"any time 6:30-8pm\", \"a different day this week is fine\", \"up to $300\". Anything outside this becomes a question to you.",
-                    "type": "string"
+                    "description": "what the caller may accept without asking: \"any time 6:30-8pm\", \"a different day this week is fine\", \"up to $300\", one per line or as a list. Anything outside this becomes a question to you.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ]
                   },
                   "timezone": {
                     "description": "IANA time zone of the business, e.g. \"America/Los_Angeles\", so \"tomorrow\" is unambiguous",
@@ -1934,8 +1944,18 @@
                     ]
                   },
                   "flexibility": {
-                    "description": "what the caller may accept without asking: \"any time 6:30-8pm\", \"a different day this week is fine\", \"up to $300\". Anything outside this becomes a question to you.",
-                    "type": "string"
+                    "description": "what the caller may accept without asking: \"any time 6:30-8pm\", \"a different day this week is fine\", \"up to $300\", one per line or as a list. Anything outside this becomes a question to you.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ]
                   },
                   "timezone": {
                     "description": "IANA time zone of the business, e.g. \"America/Los_Angeles\", so \"tomorrow\" is unambiguous",
@@ -3526,8 +3546,18 @@
                     ]
                   },
                   "flexibility": {
-                    "description": "what the caller may accept without asking: \"any time 6:30-8pm\", \"a different day this week is fine\", \"up to $300\". Anything outside this becomes a question to you.",
-                    "type": "string"
+                    "description": "what the caller may accept without asking: \"any time 6:30-8pm\", \"a different day this week is fine\", \"up to $300\", one per line or as a list. Anything outside this becomes a question to you.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ]
                   },
                   "timezone": {
                     "description": "IANA time zone of the business, e.g. \"America/Los_Angeles\", so \"tomorrow\" is unambiguous",

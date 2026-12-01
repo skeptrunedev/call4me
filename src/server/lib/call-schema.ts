@@ -17,8 +17,8 @@ function textInput(max: number, agents: boolean) {
 
 /**
  * Text the caller works from that an agent may send as a list of lines: one on the REST API sent
- * facts and details.questions as arrays (Nov 25, 2026) and had each of those calls refused over the
- * shape alone. The general server and the REST API take a list and join it one item per line; the
+ * facts and details.questions as arrays (Nov 25, 2026), and Soma Insurance's flexibility (Dec 1),
+ * and had each of those calls refused over the shape alone. The general server and the REST API take a list and join it one item per line; the
  * directory servers keep the plain string their listings were reviewed with.
  */
 function linesInput(max: number, agents: boolean) {
@@ -38,7 +38,7 @@ export function placeCallInput(surface: Surface) {
     details: z.record(z.string(), linesInput(1000, agents)).optional().describe(`answers to the category's fields by key${agents ? ' (a list is joined one item per line)' : ''}, e.g. ${health ? '{"reason":"annual physical","patient_status":"existing","availability":"weekday mornings next week"}' : '{"party_size":"4","date":"Sat Oct 3","time_window":"7pm, anything 6:30-8"}'}. Profile fields (${health ? 'name, DOB, phone, insurance' : 'name, phone, address'}...) are filled from the saved profile only when the call is for the profile's owner; for anyone else (on_behalf_of is another name) pass all of their details here, since the owner's are never used.`),
     on_behalf_of: z.string().min(1).max(80).optional().describe('who the call is for, as the caller should say it (default: the profile\'s full_name). The caller calls FOR this person; it never claims to be them.'),
     facts: linesInput(3000, agents).optional().describe(`anything else the caller may share beyond the category's fields, one per line${agents ? ' or as a list' : ''}`),
-    flexibility: textInput(1500, agents).optional().describe('what the caller may accept without asking: "any time 6:30-8pm", "a different day this week is fine", "up to $300". Anything outside this becomes a question to you.'),
+    flexibility: linesInput(1500, agents).optional().describe(`what the caller may accept without asking: "any time 6:30-8pm", "a different day this week is fine", "up to $300"${agents ? ', one per line or as a list' : ''}. Anything outside this becomes a question to you.`),
     timezone: z.string().max(60).optional().describe('IANA time zone of the business, e.g. "America/Los_Angeles", so "tomorrow" is unambiguous'),
     connect_when: z.string().max(300).optional().describe('when to ring the user and patch them into the call without being asked, e.g. "as soon as a person picks up" (skip the hold) or "if they need to speak to me". Rings their own phone: details.phone when given, else the one in their profile; a call with neither is refused. The caller goes quiet while they are on, and takes over again when they press * or hang up.'),
     listen_in: z.boolean().optional().describe('ring the user as soon as the business answers so they can listen in: nobody on the call hears them and the caller keeps working. They press 1 anytime to join (the caller then goes quiet until they leave), or hang up to stop listening. Rings their own phone: details.phone when given, else the one in their profile; a call with neither is refused.'),

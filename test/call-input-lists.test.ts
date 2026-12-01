@@ -3,14 +3,16 @@ import test from 'node:test';
 import { z } from 'zod';
 import { placeCallInput, scheduleCallInput, x402CallInput } from '../src/server/lib/call-schema';
 
-// An agent on the REST API sent facts and details.questions as arrays of lines (Nov 25, 2026) and
-// each of those calls was refused: "expected string, received array".
+// An agent on the REST API sent facts and details.questions as arrays of lines (Nov 25, 2026), and
+// Soma Insurance's flexibility (Dec 1), and each of those calls was refused: "expected string,
+// received array".
 const call = {
   to: '+14155550123',
   business: 'Example Insurance',
   goal: 'Ask whether policy renewals can be paid by phone.',
   category: 'general',
   facts: ['the policy is under the client\'s business name', 'renewal is due next month'],
+  flexibility: ['a callback later today is fine', 'email instead of phone is fine'],
   details: { questions: ['can renewals be paid by phone?', 'is there a fee?'] },
 };
 
@@ -19,6 +21,7 @@ test('the REST API and general server take facts and details as lists, joined on
     const parsed = schema.safeParse(call);
     assert.ok(parsed.success, parsed.success ? '' : z.prettifyError(parsed.error));
     assert.equal(parsed.data.facts, 'the policy is under the client\'s business name\nrenewal is due next month');
+    assert.equal(parsed.data.flexibility, 'a callback later today is fine\nemail instead of phone is fine');
     assert.deepEqual(parsed.data.details, { questions: 'can renewals be paid by phone?\nis there a fee?' });
   }
   const plain = placeCallInput('agents').parse({ ...call, facts: 'one fact', details: { questions: 'one question' } });
@@ -45,6 +48,7 @@ test('the general server advertises the list; the directory servers keep the pla
   const props = (schema: z.ZodType) => (z.toJSONSchema(schema, { io: 'input' }) as { properties: Record<string, Record<string, unknown>> }).properties;
   const agents = props(placeCallInput('agents'));
   assert.deepEqual(agents.facts.anyOf, [{ type: 'string' }, { type: 'array', items: { type: 'string' } }]);
+  assert.deepEqual(agents.flexibility.anyOf, [{ type: 'string' }, { type: 'array', items: { type: 'string' } }]);
   assert.match(String(agents.facts.description), /one per line or as a list/);
   for (const surface of ['chatgpt', 'claude'] as const) {
     const p = props(placeCallInput(surface));
