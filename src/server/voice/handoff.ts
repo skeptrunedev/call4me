@@ -252,6 +252,20 @@ export function sameMenu(a: string, b: string): boolean {
   return shared / shorter.size >= 0.8;
 }
 
+/**
+ * The menu has offered its keys and started over: an offer has come round again, in nearly the same
+ * words (sameMenu, which also tells "press 1" from "press 2"). Any offer, not only the first, whose
+ * transcript can be garbled where it began mid-sentence. A greeting that loops
+ * without resting never gives the pause a menu's choice waits for: Costco Terrebonne's "pour
+ * poursuivre en français, appuyez sur le 1. For English message, press two" played every 7.5s with
+ * no gap over 0.6s, and three calls to Quebec Costcos heard it for two minutes without pressing a
+ * key (call_fmu3tfyie2qr0w8g, 2026-11-28).
+ */
+export function menuStartedOver(text: string): boolean {
+  const offers = text.split(SENTENCE_END).filter(isPhoneMenu);
+  return offers.some((offer, i) => offers.slice(i + 1).some((later) => sameMenu(offer, later)));
+}
+
 /** Fresh IVR input is tracked separately: a transcript line can span several menus. */
 export class MenuRecovery {
   private input = '';

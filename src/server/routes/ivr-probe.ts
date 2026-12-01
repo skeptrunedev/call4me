@@ -253,3 +253,44 @@ ivrProbe.all('/probe/ivr/transfer', async (c) => {
   if (step === 'bye') return respond(`${dana('Okay, thanks for calling Brookside. Bye now.')}<Hangup/>`);
   return respond(menu(1));
 });
+
+/**
+ * `costco` copies Costco Terrebonne's greeting as recorded on call_fmu3tfyie2qr0w8g (2026-11-28): a
+ * bilingual "pour poursuivre en français, appuyez sur le 1. For English message, press two" that
+ * loops every 7.5s and never pauses for more than 0.6s. Three of four calls to Quebec Costcos that
+ * morning heard it loop for their whole two minutes and never pressed a key. Pressing 1 (or 2)
+ * reaches an employee in that language who answers the question; getting the PlayStation answer is
+ * the pass.
+ */
+type CostcoStep = 'start' | 'menu' | 'julie' | 'bye';
+
+ivrProbe.all('/probe/ivr/costco', async (c) => {
+  const form = c.req.method === 'POST' ? await c.req.parseBody() : {};
+  const digits = typeof form.Digits === 'string' ? form.Digits : '';
+  const heard = typeof form.SpeechResult === 'string' ? form.SpeechResult : '';
+  const step = (c.req.query('step') ?? 'start') as CostcoStep;
+  const n = Number(c.req.query('n') ?? '1');
+  const silent = c.req.query('silent') === '1';
+  // The key picks the employee's language; later steps carry it.
+  const lang = step === 'menu' ? (digits === '2' ? 'en' : 'fr') : c.req.query('lang') === 'en' ? 'en' : 'fr';
+  console.log('ivr probe', JSON.stringify({ scenario: 'costco', call: form.CallSid ?? null, step, n, digits, heard, silent, lang }));
+
+  const url = (s: CostcoStep, k = 1, extra = '') => new URL(`/probe/ivr/costco?step=${s}&n=${k}&lang=${lang}${extra}`, c.req.url).toString().replace(/&/g, '&amp;');
+  const fr = (text: string) => `<Say voice="Polly.Gabrielle-Neural">${text}</Say>`;
+  const en = (text: string) => `<Say voice="Polly.Joanna-Neural">${text}</Say>`;
+  const julie = (french: string, english: string) => (lang === 'fr' ? fr(french) : en(english));
+  const respond = (body: string) => c.body(texml(body), 200, { 'content-type': 'application/xml', 'cache-control': 'no-store' });
+  // One loop is about 7.5s; sixteen run two minutes, and then it starts over, as the real line does.
+  const loop = `${fr("Merci d'appeler l'entrepôt Costco de Terrebonne. Pour poursuivre en français, appuyez sur le 1.")}${en('For English message, press two.')}`;
+  const greeting = `<Gather action="${url('menu')}" numDigits="1" timeout="1">${loop.repeat(16)}</Gather><Redirect>${url('start')}</Redirect>`;
+  const turn = (s: CostcoStep, line: string, k = 1) =>
+    `${line}<Gather input="speech" action="${url(s)}" language="${lang === 'fr' ? 'fr-CA' : 'en-US'}" speechTimeout="auto" timeout="8"></Gather><Redirect>${url('julie', k, '&silent=1')}</Redirect>`;
+
+  if (step === 'start') return respond(greeting);
+  if (step === 'menu') return respond(digits === '1' || digits === '2' ? turn('julie', julie("Bonjour, entrepôt Costco de Terrebonne, Julie à l'appareil. Comment puis-je vous aider?", 'Costco Terrebonne, this is Julie. How can I help you?')) : greeting);
+  if (step === 'julie' && silent) return respond(n >= 3 ? `${julie('Allô? Bon, au revoir.', 'Hello? Okay, bye.')}<Hangup/>` : turn('julie', julie('Allô? Vous êtes là?', 'Hello? Are you there?'), n + 1));
+  if (step === 'julie')
+    return respond(turn('bye', julie("Oui, il nous en reste trois en magasin, l'édition standard, à cinq cent quarante-neuf dollars. Autre chose?", 'Yes, we have three in stock, the standard edition, at five hundred forty nine dollars. Anything else?')));
+  if (step === 'bye') return respond(`${julie('Parfait, bonne journée!', 'Great, have a good day!')}<Hangup/>`);
+  return respond(greeting);
+});

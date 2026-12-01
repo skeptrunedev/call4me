@@ -6,7 +6,7 @@ import { beepFrames, dtmfFrames, FRAME_MS, pcmuAudible, pcmuMs } from './dtmf';
 import { FillerGate, type GateOut } from './filler-gate';
 import { InputPace } from './input-pace';
 import { Playout } from './playout';
-import { asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, holdingLineMessage, isPhoneMenu, MenuRecovery, messageAfterGreeting, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress } from './handoff';
+import { asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress } from './handoff';
 import { alreadyUnreachable, callerHoldsFor, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
 import { HoldMeter, type HoldChange } from './hold';
 import { correction, NumberGuard, type Misread } from './number-guard';
@@ -1595,7 +1595,7 @@ export class VoiceSession extends DurableObject<Env> {
     if (this.handoffTimer) clearTimeout(this.handoffTimer);
     const menu = this.menuRecovery.pending();
     // Only new menu input extends its deadline. Caller filler must not delay keypad recovery.
-    const due = menu ? this.menuQuietAt(menu.snapshot.at) : this.lastTranscriptAt + HANDOFF_QUIET_MS;
+    const due = menu ? this.menuDueAt(menu.snapshot) : this.lastTranscriptAt + HANDOFF_QUIET_MS;
     this.handoffTimer = setTimeout(() => this.checkMissedHandoff(), Math.max(0, due - Date.now()));
   }
 
@@ -1605,6 +1605,11 @@ export class VoiceSession extends DurableObject<Env> {
       this.unansweredTimer = null;
       this.checkMissedHandoff();
     }, wait + 500);
+  }
+
+  /** When a menu's choice is due: at its next pause, or right away once it has started over, since a looping greeting never pauses. */
+  private menuDueAt(menu: { text: string; at: number }): number {
+    return menuStartedOver(menu.text) ? 0 : this.menuQuietAt(menu.at);
   }
 
   /** When the menu has paused: its transcript settled and the phone's audio quiet, or its transcript long settled. */
@@ -1620,7 +1625,7 @@ export class VoiceSession extends DurableObject<Env> {
     if (this.toolsRunning || (this.backOfficeBusy && Date.now() - this.lastHandoffAt < BACK_OFFICE_STALE_MS)) return;
     let menu = this.menuRecovery.pending();
     // The recording kept playing after this check was scheduled: wait for its next pause.
-    if (menu && this.menuQuietAt(menu.snapshot.at) > Date.now()) return this.scheduleHandoffCheck();
+    if (menu && this.menuDueAt(menu.snapshot) > Date.now()) return this.scheduleHandoffCheck();
     if (menu && this.forcedMenus >= MAX_MENU_CHECKS) menu = null;
     // A message left on voicemail ends the call even when the caller never says goodbye.
     // Only once the carrier has taken the line for automated: a person can ask us to leave a message too.

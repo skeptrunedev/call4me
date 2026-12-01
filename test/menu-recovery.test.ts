@@ -419,3 +419,45 @@ test("one menu transcribed twice is the same menu; a submenu sharing its phrasin
   assert.equal(sameMenu('For reception, press 1. For reservations, press 2. For the spa, press 3.', 'For reservations, press 1. For cancellations, press 2.'), false);
   assert.equal(sameMenu('Press 1.', 'Press 1.'), false, 'too short to tell');
 });
+
+test('a greeting that loops without pausing gets its key once it starts over', async (t) => {
+  // call_fmu3tfyie2qr0w8g (Nov 28): Costco Terrebonne's bilingual greeting played every 7.5s with
+  // no gap over 0.6s, so the menu's pause never came, and the call heard it for its whole two
+  // minutes without a key. Its transcript never rests 3s and its audio never rests 700ms.
+  const h = harness(t);
+  const tone = JSON.stringify({ event: 'media', media: { payload: dtmfFrames('4')[0] } });
+  const loop = ["Merci d'appeler l'entrepôt", ' Costco de Terrebonne.', ' Pour poursuivre en', ' français, appuyez sur le 1.', ' For English message,', ' press two.'];
+  let first = -1;
+  for (let ms = 0, i = 0; ms < 60_000 && first < 0; ms += 50) {
+    // A piece every 1.25s, so a loop takes 7.5s; audio on, except half a second in each 1.25s.
+    if (ms % 1_250 === 0) await h.input(loop[i++ % loop.length]);
+    if (ms % 1_250 >= 500) h.session.onPhoneFrame(tone);
+    t.mock.timers.tick(50);
+    if (h.forced().length) first = ms;
+  }
+  assert.ok(first >= 0, 'no key was ever chosen in a minute of the looping greeting');
+  // Once it has offered both keys and started over (the second "appuyez sur le 1", 11.25s in), not before.
+  assert.ok(first >= 11_000 && first <= 12_000, `chosen at ${first}ms`);
+});
+
+test('a menu has started over when one of its offers comes round again, and not before', async () => {
+  const { menuStartedOver } = await import('../src/server/voice/handoff');
+  // The three Quebec Costco greetings of Nov 28, as transcribed: one pass is not a replay, two are.
+  for (const pass of [
+    "L'entrepôt Costco de Terrebonne. Pour poursuivre en français, appuyer sur le 1. For English message, press two. Merci d'appeler l'entrepôt Costco de Terrebonne.",
+    "Costco Wholesale de Marché Central. Pour poursuivre en français, appuyez sur le 1. For English messages, press 2. Merci d'avoir appelé l'entrepôt Costco Wholesale de Marché Central.",
+    "Costco Wholesale de Boisbriand, pour poursuivre en français, appuyez sur le 1. To hear this message in English, press 2. Merci d'appeler l'entrepôt Costco Wholesale de Boisbriand.",
+  ]) {
+    assert.equal(menuStartedOver(pass), false, pass);
+    assert.equal(menuStartedOver(`${pass} ${pass}`), true, pass);
+  }
+  // Its start garbled where the transcript began mid-sentence: the next two offers still match.
+  assert.equal(menuStartedOver('Boisbriand, pourpoursuivre enfrançais, appuyez sur le 1. To hear this message in English, press 2. Pour poursuivre en français, appuyez sur le 1. To hear this message in English, press 2.'), true);
+  // One pass of a long menu, and options worded alike, are not a replay.
+  for (const menu of [
+    'For our Brooklyn location, press one. For our Lakewood location, press two. For our Muncie location, press three. For our Five Towns location, press four. To repeat this menu, press nine.',
+    'If you are calling about a new prescription, please press 1. If you are calling about an existing prescription, please press 2. If you are calling about a prescription transfer, please press 3.',
+    'For the pharmacy at our Main Street location, press 1. For the pharmacy at our Oak Street location, press 2.',
+    'For English message, press two. For French message, press one.',
+  ]) assert.equal(menuStartedOver(menu), false, menu);
+});

@@ -14,40 +14,19 @@
  * Passes when a hold started on the ringing, the call ran past its limit, and our caller got Dana's
  * answer (aisle twelve) instead of being cut off. The TeXML app's URL is put back after the run.
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { loadEnvFile } from 'node:process';
 import { parseArgs } from 'node:util';
 import { at, call, db, lines, printSides, sleep, untilAnswered, verdict, type Row } from './staging-api';
+import { pointProbe } from './staging-probe';
 
 const { values } = parseArgs({ options: { ring: { type: 'string', default: '120' } } });
 const RING_S = Number(values.ring);
 const MAX_MINUTES = 2;
 
-if (!process.env.TELNYX_API_KEY && existsSync('.dev.vars')) loadEnvFile('.dev.vars');
-const telnyxKey = process.env.TELNYX_API_KEY;
-if (!telnyxKey) throw new Error('TELNYX_API_KEY is not set (nor in .dev.vars)');
-async function telnyx(method: string, path: string, body?: unknown): Promise<any> {
-  const res = await fetch(`https://api.telnyx.com/v2${path}`, { method, headers: { authorization: `Bearer ${telnyxKey}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-  const json = (await res.json().catch(() => ({}))) as any;
-  if (!res.ok) throw new Error(`Telnyx ${method} ${path}: ${res.status} ${JSON.stringify(json.errors ?? json).slice(0, 300)}`);
-  return json.data;
-}
-
-const host = readFileSync('wrangler.staging.jsonc', 'utf8').match(/"CANONICAL_HOST":\s*"([^"]+)"/)?.[1];
-const apps = (await telnyx('GET', '/texml_applications?page[size]=50')) as { id: string; friendly_name: string; voice_url: string }[];
-const app = apps.find((a) => /ivr probe/i.test(a.friendly_name));
-if (!app) throw new Error('no TeXML application named "ivr probe" on the Telnyx account');
-const probe = ((await telnyx('GET', `/phone_numbers?filter[connection_id]=${app.id}`)) as { phone_number: string }[])[0]?.phone_number;
-if (!probe) throw new Error(`the ivr probe app (${app.friendly_name}) has no number`);
-
-const original = app.voice_url;
-await telnyx('PATCH', `/texml_applications/${app.id}`, { friendly_name: app.friendly_name, voice_url: `https://${host}/probe/ivr/transfer?ring=${RING_S}` });
-console.log(`probe ${probe} now plays staging's transfer replica (${RING_S}s of ringback after 8); it was ${original}`);
-
+const probe = await pointProbe(`/probe/ivr/transfer?ring=${RING_S}`);
 let row: (Row & { hold_seconds: number; outcome: string | null }) | null = null;
 try {
   const placed = await call('POST', '/calls', {
-    to: probe,
+    to: probe.number,
     business: 'Brookside Wholesale',
     goal: 'Ask customer service whether they have nine inch aluminum pans in stock, and in which aisle.',
     category: 'general',
@@ -73,8 +52,7 @@ try {
   await sleep(5_000);
   row = await db.prepare('SELECT id, account_id, direction, status, end_reason, answered_at, ended_at, transcript, hold_seconds, outcome FROM calls WHERE id = ?').bind(callId).first();
 } finally {
-  await telnyx('PATCH', `/texml_applications/${app.id}`, { friendly_name: app.friendly_name, voice_url: original });
-  console.log(`probe app put back to ${original}`);
+  await probe.restore();
 }
 
 printSides([['our caller', row ?? undefined]]);
