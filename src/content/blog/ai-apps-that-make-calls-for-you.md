@@ -140,6 +140,16 @@ Calls cost **$0.25 a minute** from pickup, including phone menus and hold time, 
 
 call4me has no standalone app. If you do not already use an AI assistant, an app from the list above is the simpler choice.
 
+## alternatives to Google Duplex for consumers
+
+Duplex was the first mainstream version of this: Assistant phoned a restaurant and booked a table, announced in 2018 and rolled out to Pixel owners in 2019. Google no longer sells it as its own thing, so people searching for a Duplex alternative today land on one of these:
+
+- **Gemini Call for Me** is Duplex's successor inside Google's own app: business hours, stock and quotes, bookings and reservations, phone menus and hold. It needs a Pixel 11, a US SIM and a Google AI subscription, calls US numbers from your own number, and lets you listen or take over.
+- **Google Search calling** asks a business the one thing you searched for, without an account beyond a signed-in Google one, and the result can take up to 30 minutes.
+- **Callio** is the closest thing to an app: you pick the business, often from Google Maps, approve the questions, and get the summary afterward without hearing the call.
+- **Voyp** is a free pay-as-you-go alternative that runs in its own apps, WhatsApp and ChatGPT, and can transfer the call to your phone.
+- **call4me** is the alternative if you already work inside ChatGPT, Claude or Codex: ask that assistant to make the call, and it comes back with the outcome and transcript, or rings you when a person answers.
+
 ## If you want an app like Pine AI
 
 People searching for an app like Pine are usually after one of two things, and the split decides the answer. Pine is a subscription "life admin" agent: it calls, emails, negotiates bills, chases refunds and keeps working on its own, so it is the better fit if you want one assistant to own a pile of ongoing tasks. call4me is not that: it is the phone line for the assistant you already use, priced by the minute at $0.25 from pickup with no subscription, and it does not email, monitor or follow up unless your agent asks it to. If your list is "make these specific calls", call4me is the cheaper and more direct tool; if your list is "handle my life admin", Pine or Rocket Money is the closer match.

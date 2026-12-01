@@ -32,7 +32,9 @@ const APP_SAME_AS = [
   CHATGPT_PLUGIN_URL,
   'https://registry.modelcontextprotocol.io/v0.1/servers/io.github.skeptrunedev%2Fcall4me/versions/latest',
   'https://glama.ai/mcp/servers/skeptrunedev/call4me',
+  'https://glama.ai/mcp/connectors/io.github.skeptrunedev/call4me',
   'https://mcp.so/servers/call4me',
+  'https://aiteamguide.com/agents/call4me/',
 ];
 
 export const personId = (author: Author) => `${SITE}/about#${author.key}`;

@@ -783,5 +783,12 @@ curl "${origin}/api/calls/<id>?wait_seconds=30" -H "Authorization: Bearer $CALL4
     <p>
       tested guides for agent frameworks: <a href="/blog/openai-agents-sdk-phone-calls">OpenAI Agents SDK</a>, <a href="/blog/claude-agent-sdk-phone-calls">Claude Agent SDK</a>, <a href="/blog/vercel-ai-sdk-phone-calls">Vercel AI SDK</a>, <a href="/blog/langchain-mcp-phone-calls">LangChain</a> and <a href="/blog/mastra-mcp-phone-calls">Mastra</a>. to compare calling MCP servers, read the <a href="/blog/phone-calling-mcp-comparison">phone calling MCP comparison</a>.
     </p>
+    <h2>where call4me is listed</h2>
+    <p>
+      outside this site, call4me is in the <a href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.skeptrunedev%2Fcall4me/versions/latest">official MCP registry</a>,
+      on <a href="https://glama.ai/mcp/connectors/io.github.skeptrunedev/call4me">Glama</a>, on <a href="https://mcp.so/servers/call4me">mcp.so</a>, in <a href="https://aiteamguide.com/agents/call4me/">AITeamGuide</a>'s AI agent directory,
+      in <a href={CHATGPT_PLUGIN_URL}>ChatGPT's plugin directory</a>, and in <a href="https://github.com/skeptrunedev/call4me">this repo</a>. the source is MIT, and the tools are the same tools the REST API
+      uses, so an agent that finds us in any of those can place a call.
+    </p>
   </Layout>
 );
