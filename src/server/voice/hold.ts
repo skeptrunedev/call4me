@@ -68,6 +68,30 @@ const ACKNOWLEDGMENT = /^(?:(?:\[[^\]]*\]?|[^\s[\]]*\]|sure|okay|ok|alright|all 
 const PERSON_BACK = /\b(?:my name is|how (?:can|may) i (?:help|assist)|(?:are you )?still there|mi nombre es|le habla|en qu[eé] (?:le|lo|la) (?:puedo|podemos) (?:ayudar|servir)|meu nome|com quem (?:eu )?falo|(?:como|em que) (?:posso|podemos) (?:te |lhe )?(?:ajudar|ajud[aá]-l[oa]|ser [uú]til)|je m'appelle|mon nom est|(?:comment|en quoi) (?:puis-je|je peux|est-ce que je peux|pourrais-je) vous aider|que puis-je faire pour vous)\b|と申します/i;
 
 /**
+ * Greek, matched with its accents dropped and in lower case (el), since a transcript spells
+ * "περιμένετε" with or without them. \b sees no Greek letters, so a word is bounded by any letter
+ * instead. Every phrase here was heard on our calls. Plaisio's queue ("Παρακαλώ περιμένετε. Σας
+ * ενημερώνουμε πως ο μέγιστος χρόνος αναμονής είναι 3 λεπτά") counted as no hold at all: seven
+ * minutes of queue were billed at full price, and the 10-minute limit hung up on the second queue
+ * instead of extending it (call_aiqsp9r55q0utex6, Dec 1). Not one of the 113 Greek calls an account
+ * placed in the month before had counted a second of hold.
+ */
+const el = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const EL_WAIT =
+  /(?<!\p{L})(?:παρακαλω(?: πολυ)? περιμενετε|περιμενετε (?:λιγο|για να|να συνδεθ)|περιμενε|μισο λεπτο|(?:ενα|μια) (?:λεπτο|λεπτακι|στιγμη|στιγμουλα)|δωστε μου (?:ενα|μια|λιγο)|(?:θα |να )?σας (?:συνδεσω|συνδεω|συνδεουμε|μεταφερω|μεταφερουμε|προωθω|προωθησω)|για να συνδεθειτε|χρονος αναμονης|παραμεινετε στη γραμμη|(?:εκπροσωποι|συνεργατες|τηλεφωνητες) μας (?:ειναι )?(?:ολοι )?(?:απασχολημενοι|κατειλημμενοι)|η κληση σας (?:ειναι )?(?:πολυ )?σημαντικη|(?:συνομιλια|κληση|συνδιαλεξη) (?:σας )?(?:καταγραφεται|ηχογραφειται)|ευχαριστουμε (?:για την|που) (?:αναμονη|υπομονη|περιμενετε|περιμενατε)|θα εξυπηρετηθειτε)(?!\p{L})/u;
+/** A Greek recording offering keys ("Για κρατήσεις πιέστε το ένα"). */
+const EL_KEYPAD = /(?<!\p{L})(?:πατηστε|πιεστε)(?!\p{L})/u;
+/** A Greek agent back: "Ονομάζομαι Χριστίνα, πώς θα μπορούσα να σας εξυπηρετήσω", "Eurobank παρακαλώ, πώς μπορώ να εξυπηρετήσω". */
+const EL_PERSON_BACK =
+  /(?<!\p{L})(?:ονομαζομαι|με λενε|πως (?:μπορω|θα μπορουσα|μπορουμε|θα μπορουσαμε) να (?:σας )?(?:βοηθησω|βοηθησουμε|εξυπηρετησω|εξυπηρετησουμε)|ειστε (?:ακομα|ακομη) (?:εκει|στη γραμμη))(?!\p{L})/u;
+/** Our caller only acknowledging in Greek: "Α, ναι, ναι, ευχαριστώ." to Plaisio's "μια στιγμή" kept the hold going. */
+const EL_ACKNOWLEDGMENT =
+  /^(?:(?:ναι|μαλιστα|βεβαιως|βεβαια|ενταξει|(?:σας )?ευχαριστω(?: πολυ)?|ευχαριστουμε|οκ|οκει|ωραια|τελεια|καλα|σωστα|φυσικα|κανενα προβλημα|δεν υπαρχει προβλημα|θα περιμενω|περιμενω|(?:ειμαι |ειμαστε )?(?:ακομα )?(?:εδω|στη γραμμη)|α|ε|μμ+)[\s,.!;·…-]*)+$/u;
+
+const personBack = (sentence: string) => PERSON_BACK.test(sentence) || EL_PERSON_BACK.test(el(sentence));
+const acknowledges = (turn: string) => ACKNOWLEDGMENT.test(turn) || EL_ACKNOWLEDGMENT.test(el(turn));
+
+/**
  * Their words after this long a silence start over, punctuated or not. Buck Mason's clerk said
  * "Okay. Alright", went to check the stockroom for five minutes, and came back with "Hello, still
  * there": transcribed as one sentence, the return was back-dated to "Alright" and the five minutes
@@ -84,7 +108,7 @@ const KEY_WAIT_MS = 15_000;
 
 /** A line from the other side that is part of the wait: a hold request or a queue recording. */
 function isHoldLine(text: string): boolean {
-  return QUEUE_RECORDING.test(text) || WAIT_REQUEST.test(text) || JA_WAIT.test(text) || asksUsToWait(text);
+  return QUEUE_RECORDING.test(text) || WAIT_REQUEST.test(text) || JA_WAIT.test(text) || EL_WAIT.test(el(text)) || asksUsToWait(text);
 }
 
 export type HoldChange = { type: 'start'; at: number } | { type: 'end'; at: number; seconds: number };
@@ -188,8 +212,8 @@ export class HoldMeter {
   /** One sentence of theirs, heard by `at`; `finished` when more followed it. */
   private judge(sentence: string, finished: boolean, at: number): HoldChange | null {
     // A person greeting us outranks hold words in the same breath ("thanks for holding, how can I help?").
-    if (this.since === null) return isHoldLine(sentence) && !PERSON_BACK.test(sentence) && !asksForMessage(sentence) ? this.start(at) : null;
-    if (PERSON_BACK.test(sentence)) return this.end(this.speechAt ?? at);
+    if (this.since === null) return isHoldLine(sentence) && !personBack(sentence) && !asksForMessage(sentence) ? this.start(at) : null;
+    if (personBack(sentence)) return this.end(this.speechAt ?? at);
     // Judged once the sentence is finished: "To leave a message," may still end "press two".
     if ((finished || /[.?!]\s*$/.test(sentence)) && asksForMessage(sentence)) return this.end(this.sentenceAt);
     // Nor is a recording turning us away ("we can't take your call right now. Please give us a call
@@ -202,7 +226,7 @@ export class HoldMeter {
       this.speechAt = null;
       return null;
     }
-    if (isPhoneMenu(sentence) || JA_KEYPAD.test(sentence)) {
+    if (isPhoneMenu(sentence) || JA_KEYPAD.test(sentence) || EL_KEYPAD.test(el(sentence))) {
       // What rang after the key was the next menu loading, not a queue: the hold ends where it spoke.
       if (this.keyWait) return this.end(this.speechAt ?? this.sentenceAt);
       // A phone menu inside the queue ("press two for general inquiries") is part of the wait, not a person.
@@ -238,7 +262,7 @@ export class HoldMeter {
   private settleCaller(): HoldChange | null {
     const mine = this.mine.trim();
     this.mine = '';
-    if (!mine || ACKNOWLEDGMENT.test(mine) || judgeFiller(mine, true) === 'filler') return null;
+    if (!mine || acknowledges(mine) || judgeFiller(mine, true) === 'filler') return null;
     this.theirs = '';
     this.sentences = 0;
     if (this.since !== null && this.speechAt !== null) return this.end(this.speechAt);

@@ -392,3 +392,40 @@ test('a line that only rings or plays music after a key is a hold, from when the
   assert.equal(held.afterKey(s(5), s(30)), null);
   assert.equal(held.keyWaitFor(s(900)), 0);
 });
+
+test("a Greek queue is a hold, through the agent's own \"give me a minute\", until she is back", async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // Plaisio Computers, Dec 1 (call_aiqsp9r55q0utex6): two queues in Greek counted as no hold at all,
+  // so seven minutes of them were billed at full price and the 10-minute limit hung up on the second
+  // one instead of extending it. The lines as they came in.
+  const plaisio = new HoldMeter();
+  assert.equal(plaisio.them('Για νέα παραγγελία και πληροφορίες προϊόντων, πατήστε 1.', s(9)), null);
+  assert.equal(plaisio.them('Καλώς ήρθατε στο Τμήμα Εξυπηρέτησης Πελατών', s(49)), null);
+  plaisio.caller('Ευχαριστώ.');
+  assert.equal(plaisio.them('. Παρακαλώ περιμένετε. Σας ενημερώνουμε πως ο μέγιστος χρόνος αναμονής είναι 3 λεπτά. Παρακαλώ περιμένετε', s(52))?.type, 'start');
+  plaisio.caller('Καλημέρα.');
+  assert.equal(plaisio.them('Καλημέρα σας, με Δήμητρα', s(340)), null);
+  plaisio.caller('Α, καλημέρα σας, θέλω να ρωτήσω κάτι για το κατάστημά σας στη Μεσογείων.');
+  const back = plaisio.them('Ναι', s(352));
+  assert.deepEqual(back && { type: back.type, at: back.at }, { type: 'end', at: s(340) });
+  assert.equal(plaisio.them('δώστε μου ένα λεπτό', s(368))?.type, 'start');
+  plaisio.caller('Ναι βεβαίως.');
+  assert.equal(plaisio.them('παρακαλώ να σας συνδέσω λιγάκι με πωλητή μια στιγμή', s(369)), null);
+  plaisio.caller('Α, ναι, ναι, ευχαριστώ.');
+  assert.equal(plaisio.them('Καλώς ήρθατε στο τμήμα εξυπηρέτησης plaisio τελεία gr. Παρακαλώ περιμένετε.', s(379)), null);
+  assert.ok(plaisio.holding(), 'still waiting in the second queue at the time limit');
+
+  // Other Greek lines from that account's calls: written without accents, a transfer, a busy agent's
+  // "half a minute", and an agent back by name.
+  assert.equal(new HoldMeter().them('Παρακαλω περιμενετε', s(0))?.type, 'start');
+  assert.equal(new HoldMeter().them('Θα σας συνδέσω με έναν εκπρόσωπο μου για να σας βοηθήσει με την κάρτα σας.', s(0))?.type, 'start');
+  assert.equal(new HoldMeter().them('Μισό λεπτό παρακαλώ', s(0))?.type, 'start');
+  const named = new HoldMeter();
+  named.them('Σας συνδέω.', s(0));
+  assert.equal(named.them('Ονομάζομαι Χριστίνα, πώς θα μπορούσα να σας εξυπηρετήσω', s(90))?.type, 'end');
+  // A greeting in the same breath as the wait is a person, not a queue.
+  assert.equal(new HoldMeter().them('Παρακαλώ περιμένετε για να συνδεθείτε με εκπρόσωπό μας Eurobank παρακαλώ, πώς μπορώ να εξυπηρετήσω', s(0)), null);
+  // Ordinary Greek talk is no wait.
+  assert.equal(new HoldMeter().them('Τίποτα δε σκέφτομαι αυτή τη στιγμή.', s(0)), null);
+  assert.equal(new HoldMeter().them('Το Starlink Mini Kit το έχουμε στο κατάστημα.', s(0)), null);
+});
