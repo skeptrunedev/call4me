@@ -83,6 +83,17 @@ test('mail search and full body reads preserve mailbox and read state', async ()
   await assert.rejects(client.read([]), /email ids/);
 });
 
+test('marking read sets only $seen and reports emails the server did not update', async () => {
+  const { client, calls } = mock({ 'Email/set': [
+    methodResult('Email/set', { updated: { a: null, b: null } }),
+    methodResult('Email/set', { updated: { a: null }, notUpdated: { b: { type: 'notFound' } } }),
+  ] });
+  assert.deepEqual(await client.markRead(['a', 'b']), ['a', 'b']);
+  assert.deepEqual(calls.at(-1)!.body.methodCalls[0][1], { accountId: 'account', update: { a: { 'keywords/$seen': true }, b: { 'keywords/$seen': true } } });
+  await assert.rejects(client.markRead(['a', 'b']), /failed for emails b: notFound/);
+  await assert.rejects(client.markRead([]), /email ids/);
+});
+
 test('replies preserve references and reject recipient or thread mismatches before submitting', async () => {
   const source = { id: 'incoming', threadId: 'thread', from: [{ email: message.to }], subject: 'Re: hello', messageId: ['parent@example.com'], references: ['root@example.com'] };
   const overrides = {

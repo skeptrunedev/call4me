@@ -458,6 +458,14 @@ export function fastmail({ token = process.env.FASTMAIL_JMAP_TOKEN, fetchImpl = 
         fetchTextBodyValues: true, fetchHTMLBodyValues: true,
       });
     },
+    /** Mark up to 100 emails read ($seen), changing nothing else about them. */
+    async markRead(ids) {
+      if (!Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some((id) => typeof id !== 'string' || !id)) throw new Error('Provide 1 to 100 email ids');
+      const result = await call(await discover(), 'Email/set', { update: Object.fromEntries(ids.map((id) => [id, { 'keywords/$seen': true }])) });
+      const failed = ids.filter((id) => !(id in (result.updated ?? {})));
+      if (failed.length) throw new Error(`Marking read failed for emails ${failed.join(', ')}: ${result.notUpdated?.[failed[0]]?.type ?? 'missing confirmation'}`);
+      return ids;
+    },
     downloadAttachment,
     createDraft,
     replaceDraft,

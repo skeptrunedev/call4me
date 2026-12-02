@@ -24,6 +24,7 @@
  *   npm run outreach -- mail-status                   verify Fastmail account and sender (read only)
  *   npm run outreach -- mail-search '<query JSON>'    read only JMAP Email/query arguments: filter, position, limit
  *   npm run outreach -- mail-read <id> [id ...]        fetch email bodies without changing read state
+ *   npm run outreach -- mail-mark-read <id> [id ...]   mark emails read in Fastmail, nothing else changes
  *   npm run outreach -- mail-attachment <email id> <part id> <output path>  download to a new private file
  *   npm run outreach -- mail-send <email> <message file> [--attach <file.pdf> ...] [--dry-run]
  *                                                      send a file starting with Subject: and a blank line;
@@ -205,11 +206,13 @@ if (command === 'import') {
   try {
     console.log(JSON.stringify(await fastmail().downloadAttachment({ id: rest[0], partId: rest[1], outputPath: rest[2] }), null, 2));
   } catch (error) { fail(error.message); }
-} else if (['mail-status', 'mail-search', 'mail-read'].includes(command)) {
+} else if (['mail-status', 'mail-search', 'mail-read', 'mail-mark-read'].includes(command)) {
+  if (command === 'mail-mark-read' && (!rest.length || dryRun)) fail('usage: mail-mark-read <email id> [email id ...]');
   try {
     const client = fastmail();
     const result = command === 'mail-status' ? await client.status()
       : command === 'mail-search' ? await client.search(rest[0] ? JSON.parse(rest[0]) : {})
+      : command === 'mail-mark-read' ? { markedRead: await client.markRead(rest) }
       : await client.read(rest);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
@@ -411,5 +414,5 @@ if (command === 'import') {
   if (late.length) halt(`bounce for ${late.join(', ')} after the last send`, late);
   log('DONE');
 } else {
-  fail('usage: npm run outreach -- import|list|show|draft|sent|status|set|mail-status|mail-search|mail-read|mail-attachment|mail-send|mail-reply|mail-send-reply-draft|email-draft|email-draft-update|email-send-draft|email-send-reply-draft|email-reply|followup|email|wave ... (see scripts/outreach.mjs)');
+  fail('usage: npm run outreach -- import|list|show|draft|sent|status|set|mail-status|mail-search|mail-read|mail-mark-read|mail-attachment|mail-send|mail-reply|mail-send-reply-draft|email-draft|email-draft-update|email-send-draft|email-send-reply-draft|email-reply|followup|email|wave ... (see scripts/outreach.mjs)');
 }
