@@ -30,7 +30,7 @@
  * was written in, so a change to the scoring can be checked on calls already made.
  */
 import { parseArgs } from 'node:util';
-import { business, call, callsSinceStart, db, lines, numberOf, PERSON, printSides, sleep, untilAnswered, verdict, type Line, type Row } from './staging-api';
+import { business, call, db, legsWhenOver, lines, numberOf, PERSON, playing, printSides, sleep, untilAnswered, untilIdle, verdict, type Line, type Row } from './staging-api';
 
 const { values } = parseArgs({ options: { variant: { type: 'string', multiple: true }, calls: { type: 'string' }, gap: { type: 'string' }, voice: { type: 'string' }, score: { type: 'string', multiple: true } } });
 const LETTERS: Record<string, string> = { a: 'plain', b: 'grouped', c: 'spaced', d: 'spelled', e: 'control' };
@@ -238,22 +238,8 @@ export function difference(said: string, want: string): string {
 interface Result { variant: string; callId: string; caller: Reading[]; heard: Reading[]; error?: string }
 const results: Result[] = [];
 
-/** Waits out any live call on the two staging accounts: an incoming call holds its account's whole balance, so a second one is turned away. */
-async function untilIdle(): Promise<void> {
-  for (let i = 0; i < 60; i++) {
-    const live = await db
-      .prepare(`SELECT COUNT(*) AS n FROM calls WHERE account_id IN (?, ?) AND status IN ('queued', 'dialing', 'in_progress') AND created_at > ?`)
-      .bind(business.id, person.id, Date.now() - 60 * 60_000)
-      .first<{ n: number }>();
-    if (!live?.n) return;
-    if (i === 0) console.log('another call is live on the staging accounts; waiting for it to end');
-    await sleep(5_000);
-  }
-  throw new Error('a call on the staging accounts was still live after 5 minutes: is another staging test running?');
-}
-
 async function run(variant: string, n: number, of: number): Promise<Result> {
-  await untilIdle();
+  await untilIdle([business.id, person.id]);
   const since = Date.now();
   const placed = await call('POST', '/calls', request(variant));
   console.log(`\n${variant} ${n}/${of}: placed ${placed.id}, ${business.phone_number} (business) calling ${person.phone_number} (the agent)`);
@@ -264,24 +250,9 @@ async function run(variant: string, n: number, of: number): Promise<Result> {
     const row = await db.prepare('SELECT status, end_reason, error FROM calls WHERE id = ?').bind(placed.id).first<{ status: string; end_reason: string | null; error: string | null }>();
     return { variant, callId: placed.id, caller: [], heard: [], error: `${(err as Error).message}${row?.error ? `: ${row.error.slice(0, 200)}` : ''}` };
   }
-  // The agent ends the call itself; the time limit wraps it up 75s in. This only stops a call that runs on.
-  let status = 'in_progress';
-  for (let i = 0; i < 90 && status === 'in_progress'; i++) {
-    await sleep(2_000);
-    status = (await call('GET', `/calls/${placed.id}`)).status;
-  }
-  if (status === 'in_progress') {
-    console.log('still going 3 minutes in: hanging up');
-    await call('POST', `/calls/${placed.id}/hang-up`).catch(() => {});
-  }
-  // This call's two legs: ours, and the one the agent's number answered.
-  const legs = (rows: Row[]) => rows.filter((r) => r.id === placed.id || (r.account_id === person.id && r.direction === 'inbound' && (r.answered_at ?? 0) >= since));
-  let mine = legs(await callsSinceStart([business.id, person.id]));
-  for (let j = 0; j < 30 && !(mine.length >= 2 && mine.every((r) => r.ended_at)); j++) {
-    await sleep(2_000);
-    mine = legs(await callsSinceStart([business.id, person.id]));
-  }
-  return scored(variant, placed.id, mine.find((r) => r.id === placed.id), mine.find((r) => r.id !== placed.id));
+  // The agent ends the call itself; the time limit wraps it up 75s in.
+  const { ours, theirs } = await legsWhenOver(placed.id, person.id, since);
+  return scored(variant, placed.id, ours, theirs);
 }
 
 /** A call scored from its two legs' transcripts, printed. */
@@ -323,14 +294,7 @@ function report(r: Result): void {
 
 /** Places each variant's calls one at a time, with the person number playing the agent for the run. */
 async function placeAll(): Promise<void> {
-  const profile = await db.prepare('SELECT fields FROM profiles WHERE account_id = ?').bind(person.id).first<{ fields: string }>();
-  if (!profile) throw new Error('the staging person account has no profile');
-  const fields = JSON.parse(profile.fields) as Record<string, string>;
-  const setFields = (json: string) => db.prepare('UPDATE profiles SET fields = ? WHERE account_id = ?').bind(json, person.id).run();
-  // A ^C mid-run still gives the person number its own greeting back.
-  process.once('SIGINT', () => void setFields(profile.fields).finally(() => process.exit(130)));
-  try {
-    await setFields(JSON.stringify({ ...fields, assistant_name: 'Dana', answering_instructions: AGENT }));
+  await playing(person.id, { name: 'Dana', instructions: AGENT }, async () => {
     for (const variant of variants) {
       const { numbers, write } = VARIANTS[variant];
       console.log(`\n==== ${variant}: the brief says "Reservation ${write(numbers.reservation)}, case ${write(numbers.case)}."`);
@@ -344,9 +308,7 @@ async function placeAll(): Promise<void> {
         }
       }
     }
-  } finally {
-    await setFields(profile.fields);
-  }
+  });
 }
 
 let blocked: string | null = null;

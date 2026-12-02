@@ -33,6 +33,7 @@
     "staging:announce-test": "tsx scripts/staging-announce-test.ts",
     "staging:goodbye-test": "tsx scripts/staging-goodbye-test.ts",
     "staging:number-readback-test": "tsx scripts/staging-number-readback-test.ts",
+    "staging:scripted-line-test": "tsx scripts/staging-scripted-line-test.ts",
     "staging:key-wait-test": "tsx scripts/staging-key-wait-test.ts",
     "staging:looping-menu-test": "tsx scripts/staging-looping-menu-test.ts",
     "staging:handoff-briefing-test": "tsx scripts/staging-handoff-briefing-test.ts",

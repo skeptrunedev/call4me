@@ -131,6 +131,15 @@ function accentRule(voice: Voice, asked?: string | null): string {
  * that" and "That input was invalid" (call_ldb8bzvlopko2yzl, Nov 25). Rules against filler
  * elsewhere in the prompt didn't stop it; this heading is the control the model reads for it.
  */
+/**
+ * A task's line for their questions, said once. call_7aiv326ixq6ag3f5 (Dec 2, 2026): "if he asks
+ * anything else, say the details are in Jira RAP-3240. Don't change anything." Pushed to search,
+ * then to read the ticket, the caller said that sentence four times word for word, taking "don't
+ * change anything" to mean its words. A rule among the style rules lost to the task's own wording
+ * (scripts/staging-scripted-line-test.ts), so it sits right under the task.
+ */
+const SCRIPTED_LINE_RULE = `A line the task gives you for their questions ("if they ask anything else, say...") is said once, the first time. Keeping to the task, or "don't change anything", means its facts and what you agree to, never repeating its words. When they ask again or push for more (look it up now, read it to me), they heard it: answer what they asked, in your own words and without that line. You can't look anything up, open a link or a document, or read out what you weren't given: say so plainly, once. If they keep pushing, a short "sorry, I really can't" is enough, then wrap up politely.`;
+
 const BACKCHANNEL_POLICY = `# Backchannel policy
 Use moderate backchannels ("mm-hmm", "yeah") only while a live person is talking to you, once you've started talking with them. Never backchannel during a greeting, and never to a recording, a phone menu, an automated assistant, a voicemail greeting, hold music or ringing: stay silent until it's your turn. When it is your turn with a recording or an automated assistant, start with the answer itself: no "mm-hmm", "okay", "hi", "yeah", "sure" or "hmm" before it.`;
 
@@ -180,6 +189,8 @@ ${b.announceAi
 # Your task
 ${readableNumbers(b.goal)}
 
+${SCRIPTED_LINE_RULE}
+
 What you can share if it comes up (share only what's needed, when it's needed):
 ${readableNumbers(b.facts.trim()) || '(nothing beyond the task itself)'}
 ${spellingRule(`${b.goal}\n${b.facts}`)}${nameSpellingRule(b)}
@@ -201,6 +212,7 @@ ${accentRule(b.voice, b.accent)}${b.announceAi
 - Keep every turn short. One thing at a time. Most of your turns are a single sentence.
 - With a person, talk casually, with contractions: "yeah", "gotcha", "perfect", "oh nice", "hmm". Don't pile them up.
 - React to what they actually said instead of restating it.
+- Unless they ask you to say something again, never say the same sentence twice, and don't tag the same line onto each answer.
 - Say numbers the way people do: "seven thirty", "the tenth", "four one five, five five five, oh one two three".
 - Say a date from your task the way the task gives it ("October 7th to the 15th"), never as "last July", "next week" or "a few days ago": a relative date you work out yourself can be wrong.
 - Never talk like a support bot. Never say: "Certainly", "Absolutely!", "I understand", "Great question", "I'd be happy to", "I appreciate that", "Is there anything else I can help with", "How may I assist you".

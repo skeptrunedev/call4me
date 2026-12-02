@@ -10,6 +10,7 @@ import { asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoff
 import { alreadyUnreachable, callerHoldsFor, joinDelay, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, ringingMessage, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
 import { HoldMeter, type HoldChange } from './hold';
 import { correction, NumberGuard, type Misread } from './number-guard';
+import { heardTwice, RepeatGuard } from './repeat-guard';
 import { midConversation } from './time-limit';
 import { BACK_OFFICE_TOOLS } from './prompt';
 import { EDGE_COLO_HEADER } from './stub';
@@ -395,6 +396,7 @@ export class VoiceSession extends DurableObject<Env> {
   private hold = new HoldMeter();
   /** The caller's readings of the numbers in its task, checked as it says them. */
   private numberGuard = new NumberGuard([]);
+  private repeatGuard = new RepeatGuard();
   /** Why their leg was rung: to join (on the call once they answer) or to listen in for as long as they like. */
   private personMode: PersonMode = 'join';
   /** When the ring to join began, and the caller was asked to say who's joining (ringingMessage). */
@@ -1171,6 +1173,7 @@ export class VoiceSession extends DurableObject<Env> {
           if (!offLine) {
             this.trackHold(this.hold.caller(delta));
             this.sayAgain(this.numberGuard.caller(delta));
+            this.heardTwice(this.repeatGuard.caller(delta));
           }
           this.scheduleHandoffCheck();
           this.scheduleUnansweredCheck();
@@ -2387,6 +2390,18 @@ export class VoiceSession extends DurableObject<Env> {
       this.mark('caller misread a number from its task; asked to say it again');
       this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: correction(number) });
     }
+  }
+
+  /**
+   * A sentence the caller just said a second time (repeat-guard.ts) goes back to it as quiet context
+   * for its next turn, as a time note does: it may still be talking. Not while the user is on, and
+   * not once the call is ending.
+   */
+  private heardTwice(line: string | null): void {
+    if (!line || this.personOn || this.endingCall || this.ended) return;
+    // No words here: zero data retention keeps call content out of the logs.
+    this.mark('caller said a sentence a second time; told it they heard it');
+    this.sendLive({ type: 'session.thinking.append', delegation_id: null, content: heardTwice(line) });
   }
 
   /** Record a hold starting or ending on the call, where the bill at hangup reads it. */

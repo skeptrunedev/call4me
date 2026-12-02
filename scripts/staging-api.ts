@@ -88,6 +88,63 @@ export async function callsSinceStart(accountIds: string[]): Promise<Row[]> {
   return results;
 }
 
+/** Waits out any live call on these accounts: an incoming call holds its account's whole balance, so a second one would be turned away. */
+export async function untilIdle(accountIds: string[]): Promise<void> {
+  for (let i = 0; i < 60; i++) {
+    const live = await db
+      .prepare(`SELECT COUNT(*) AS n FROM calls WHERE account_id IN (${accountIds.map(() => '?').join(', ')}) AND status IN ('queued', 'dialing', 'in_progress') AND created_at > ?`)
+      .bind(...accountIds, Date.now() - 60 * 60_000)
+      .first<{ n: number }>();
+    if (!live?.n) return;
+    if (i === 0) console.log('another call is live on the staging accounts; waiting for it to end');
+    await sleep(5_000);
+  }
+  throw new Error('a call on the staging accounts was still live after 5 minutes: is another staging test running?');
+}
+
+/**
+ * Runs `fn` with an account's answering assistant playing a part: its name and answering
+ * instructions are the part's for the run, and its own are put back after, on a ^C too.
+ */
+export async function playing<T>(accountId: string, part: { name: string; instructions: string }, fn: () => Promise<T>): Promise<T> {
+  const profile = await db.prepare('SELECT fields FROM profiles WHERE account_id = ?').bind(accountId).first<{ fields: string }>();
+  if (!profile) throw new Error(`staging account ${accountId} has no profile`);
+  const setFields = (json: string) => db.prepare('UPDATE profiles SET fields = ? WHERE account_id = ?').bind(json, accountId).run();
+  const restore = () => void setFields(profile.fields).finally(() => process.exit(130));
+  process.once('SIGINT', restore);
+  try {
+    await setFields(JSON.stringify({ ...(JSON.parse(profile.fields) as Record<string, string>), assistant_name: part.name, answering_instructions: part.instructions }));
+    return await fn();
+  } finally {
+    process.off('SIGINT', restore);
+    await setFields(profile.fields);
+  }
+}
+
+/**
+ * A call from the business account to another staging account's number, once it is over: our leg
+ * and the one that number answered. The assistants end it themselves; one still going after
+ * `limitS` seconds is hung up.
+ */
+export async function legsWhenOver(callId: string, answeredBy: string, since: number, limitS = 180): Promise<{ ours?: Row; theirs?: Row }> {
+  let status = 'in_progress';
+  for (let i = 0; i < limitS / 2 && status === 'in_progress'; i++) {
+    await sleep(2_000);
+    status = (await call('GET', `/calls/${callId}`)).status;
+  }
+  if (status === 'in_progress') {
+    console.log(`still going ${limitS}s in: hanging up`);
+    await call('POST', `/calls/${callId}/hang-up`).catch(() => {});
+  }
+  const legs = (rows: Row[]) => rows.filter((r) => r.id === callId || (r.account_id === answeredBy && r.direction === 'inbound' && (r.answered_at ?? 0) >= since));
+  let mine = legs(await callsSinceStart([business.id, answeredBy]));
+  for (let j = 0; j < 30 && !(mine.length >= 2 && mine.every((r) => r.ended_at)); j++) {
+    await sleep(2_000);
+    mine = legs(await callsSinceStart([business.id, answeredBy]));
+  }
+  return { ours: mine.find((r) => r.id === callId), theirs: mine.find((r) => r.id !== callId) };
+}
+
 export const lines = (r?: Row): Line[] => (r?.transcript ? (JSON.parse(r.transcript) as Line[]) : []);
 
 export function printSides(sides: [string, Row | undefined][]): void {
