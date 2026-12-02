@@ -115,6 +115,29 @@ test('a balance under a minute is refused before any hold or row, and the socket
   assert.equal(await h.balanceCents(), 20);
 });
 
+test('a call turned away for the balance is recorded for the add-credits email, unless a call in progress holds the credits', async () => {
+  // yshrestha88's number was called twice at $0.21 (Dec 2): the callers heard ringing, and nothing
+  // reached the owner until their ChatGPT tried a call of its own 48 minutes later.
+  const refusal = async (h: Awaited<ReturnType<typeof harness>>) => ({
+    ...(await h.db.prepare(`SELECT low_balance_refused_at AS refused, low_balance_inbound_at AS inbound FROM accounts WHERE id = 'acct_alice'`).first<{ refused: number | null; inbound: number | null }>()),
+  });
+  const broke = await harness(20);
+  const before = Date.now();
+  await broke.answer();
+  const r = await refusal(broke);
+  assert.ok(r.refused! >= before && r.inbound === r.refused, 'recorded as an incoming call refused for the balance');
+  // Credits held by a call still going come back when it ends: nothing to top up.
+  const busy = await harness(20);
+  await busy.run(`INSERT INTO calls (id, account_id, direction, to_number, business, goal, brief, status, hold_cents, created_at) VALUES ('call_live', 'acct_alice', 'outbound', '+14155550199', 'Kaiser', 'refill', '{}', 'in_progress', 500, 0)`);
+  await busy.answer();
+  assert.deepEqual(await refusal(busy), { refused: null, inbound: null });
+  // A caller turned away for another reason is not the balance's doing.
+  const off = await harness(1000);
+  await off.run(`UPDATE accounts SET answer_calls = 0 WHERE id = 'acct_alice'`);
+  await off.answer();
+  assert.deepEqual(await refusal(off), { refused: null, inbound: null });
+});
+
 test('a hold another call won between the reads and the hold is refused, with no row', async () => {
   const h = await harness(30);
   // A second call holds the credits in the moment between this one reading the balance and holding it.

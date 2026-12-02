@@ -40,6 +40,19 @@ test('an account refused a call for its balance gets one email with its add-cred
   assert.deepEqual(await account(), { low_balance_refused_at: at - MIN, low_balance_email_at: at, low_balance_email_claim_until: null });
 });
 
+test('an incoming call turned away for the balance gets the email too, saying the number could not answer', async () => {
+  await env.DB.prepare(`UPDATE accounts SET low_balance_inbound_at = ? WHERE id = 'acct_alice'`).bind(at - MIN).run();
+  assert.equal(await emailLowBalanceRefusals(env, messenger, at), 1);
+  const link = `https://call4.me${await addCreditsPath('test', 'acct_alice')}`;
+  assert.equal(sent[0].subject, "Your call4me number couldn't answer a call");
+  assert.equal(sent[0].text, `Someone called your call4me number, and call4me couldn't answer: your balance is $0.12, less than a minute of calling.\n\nAdd credits so it can answer the next one: ${link}`);
+  assert.match(sent[0].html!, new RegExp(`<a href="${link}">add credits</a>`));
+  // An incoming call turned away over an hour before a refused outgoing one is old news.
+  await env.DB.prepare(`UPDATE accounts SET low_balance_email_at = NULL, low_balance_inbound_at = ? WHERE id = 'acct_alice'`).bind(at - 2 * 60 * MIN).run();
+  await emailLowBalanceRefusals(env, messenger, at + MIN);
+  assert.equal(sent[1].subject, 'Add credits to keep making calls');
+});
+
 test('an agent retrying all day gets the user one email a day', async () => {
   await emailLowBalanceRefusals(env, messenger, at);
   await refuse(at + 30 * MIN);

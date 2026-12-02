@@ -8,12 +8,15 @@ import { addCreditsPath } from './drip';
 /**
  * The email for a call refused because the balance can't pay for its first minute. The refusal
  * tells the agent to add credits, and the user may never see that: chloem0910's ChatGPT was
- * refused at $0.12 and nothing reached them (Nov 22, 2026). services/calls.ts records the refusal
- * on the account; the every-minute cron sends this with the add-credits link that goes straight to
- * Stripe Checkout (routes/public.tsx /add), at most once a day per account.
+ * refused at $0.12 and nothing reached them (Nov 22, 2026). An incoming call turned away for the
+ * same reason tells nobody at all: its caller hears ringing. services/calls.ts and
+ * services/dialer.ts record the refusal on the account; the every-minute cron sends this with the
+ * add-credits link that goes straight to Stripe Checkout (routes/public.tsx /add), at most once a
+ * day per account.
  */
 
 const SUBJECT = 'Add credits to keep making calls';
+const INBOUND_SUBJECT = "Your call4me number couldn't answer a call";
 
 /** A refusal older than this is stale: the user has moved on, and the email would read as spam. */
 const FRESH_MS = 60 * 60_000;
@@ -31,10 +34,14 @@ const DUE = `low_balance_refused_at > ?1 - ${FRESH_MS}
 
 const esc = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export function lowBalanceEmail(balanceCents: number, link: string): { text: string; html: string } {
-  const text = `call4me couldn't place your last call: your balance is $${(Math.max(0, balanceCents) / 100).toFixed(2)}, less than a minute of calling.\n\nAdd credits, then ask your assistant to try again: ${link}`;
+/** `inbound`: an incoming call was the one turned away, which the user has heard nothing about. */
+export function lowBalanceEmail(balanceCents: number, link: string, inbound = false): { subject: string; text: string; html: string } {
+  const balance = `your balance is $${(Math.max(0, balanceCents) / 100).toFixed(2)}, less than a minute of calling`;
+  const text = inbound
+    ? `Someone called your call4me number, and call4me couldn't answer: ${balance}.\n\nAdd credits so it can answer the next one: ${link}`
+    : `call4me couldn't place your last call: ${balance}.\n\nAdd credits, then ask your assistant to try again: ${link}`;
   const html = text.split('\n\n').map((p) => `<p>${esc(p).replace(esc(link), `<a href="${esc(link)}">add credits</a>`)}</p>`).join('\n');
-  return { text, html };
+  return { subject: inbound ? INBOUND_SUBJECT : SUBJECT, text, html };
 }
 
 /**
@@ -45,9 +52,9 @@ export function lowBalanceEmail(balanceCents: number, link: string): { text: str
  */
 export async function emailLowBalanceRefusals(env: Env, messenger: Messenger = makeMessenger(env), at = now()): Promise<number> {
   const db = env.DB;
-  const { results } = await db.prepare(`SELECT id, email FROM accounts WHERE ${DUE}`).bind(at).all<{ id: string; email: string }>();
+  const { results } = await db.prepare(`SELECT id, email, low_balance_inbound_at FROM accounts WHERE ${DUE}`).bind(at).all<{ id: string; email: string; low_balance_inbound_at: number | null }>();
   let sent = 0;
-  for (const { id, email } of results) {
+  for (const { id, email, low_balance_inbound_at: inboundAt } of results) {
     const until = at + CLAIM_MS;
     const claim = await db.prepare(`UPDATE accounts SET low_balance_email_claim_until = ?2 WHERE id = ?3 AND ${DUE}`).bind(at, until, id).run();
     if (!claim.meta.changes) continue;
@@ -60,8 +67,9 @@ export async function emailLowBalanceRefusals(env: Env, messenger: Messenger = m
         continue;
       }
       const link = `https://${env.CANONICAL_HOST}${await addCreditsPath(env.BETTER_AUTH_SECRET, id)}`;
-      const { text, html } = lowBalanceEmail(await accounts(db).balanceCents(id), link);
-      await messenger.sendEmail(email, SUBJECT, text, html);
+      // A caller turned away within the hour is the news, whatever else was refused since.
+      const { subject, text, html } = lowBalanceEmail(await accounts(db).balanceCents(id), link, (inboundAt ?? 0) > at - FRESH_MS);
+      await messenger.sendEmail(email, subject, text, html);
       await release(at);
       console.log('low balance email sent', id);
       sent++;
