@@ -1832,7 +1832,8 @@ export class VoiceSession extends DurableObject<Env> {
       setTimeout(() => void this.joinWhenBriefed(leg, answeredAt), Math.min(wait, JOIN_CHECK_MS));
       return;
     }
-    if (now > answeredAt) this.mark(`put ${this.setup?.person?.name ?? 'the person'} on ${now - answeredAt}ms after they picked up (the caller ${spokeSinceRing ? 'spoke' : 'said nothing'} after the ring)`);
+    // Logs carry no names: a zero-data-retention call keeps none.
+    if (now > answeredAt) this.mark(`put the person on ${now - answeredAt}ms after they picked up (the caller ${spokeSinceRing ? 'spoke' : 'said nothing'} after the ring)`);
     await this.personJoin();
   }
 
