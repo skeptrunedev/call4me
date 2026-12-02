@@ -312,6 +312,30 @@ test("a rep checking in mid-hold, and our caller's \"that's no problem\", keep t
   }
 });
 
+test("a rep talking over our caller's \"sure, no problem\" is not answered by it: the hold runs on until she is back", async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // Walmart, Dec 2 (call_49kpacpefgjinuuk): the rep asked to put us on a brief hold "while I get my
+  // supervisor regarding it", still talking over our caller's "Sure, no problem.". The transcript came
+  // in as "Sure," / "regarding" / "no" / "it" / "problem.", the bare "no" was taken for an answer to
+  // "regarding", and the hold ended after 9s: the 2 minutes 20 she was away were billed at full price.
+  const rep = new HoldMeter();
+  assert.equal(rep.them('Sure, I can do that. Just give me a moment. I would put you on a brief hold, would that be okay while I get my supervisor', s(0))?.type, 'start');
+  rep.caller('Sure,');
+  assert.equal(rep.them(' regarding', s(10), true), null);
+  rep.caller(' no');
+  assert.equal(rep.them(' it', s(11), true), null);
+  rep.caller(' problem.');
+  assert.equal(rep.them(' Thank you', s(14)), null);
+  assert.ok(rep.holding(), 'still on hold while she gets her supervisor');
+  assert.deepEqual(rep.them(" Hi, hi Alex. I'm really sorry it took me too long.", s(157)), { type: 'end', at: s(157), seconds: 157 });
+  // Their words once our caller's reply has finished playing still answer it, as before.
+  const after = new HoldMeter();
+  after.them('Let me check in the back.', s(0));
+  after.them(' so we do have the black one in small', s(300));
+  after.caller('Great, can you hold it for me?');
+  assert.deepEqual(after.them(' Sure', s(310)), { type: 'end', at: s(300), seconds: 300 });
+});
+
 test("our caller's hum over hold music is not an answer: the hold runs on until a person is back", async () => {
   const { HoldMeter } = await import('../src/server/voice/hold');
   // Amtrak Customer Relations, Nov 30 (call_g6i3d5xx6h2vss6m): 39 minutes of a queue playing songs,

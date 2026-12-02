@@ -65,7 +65,8 @@ const ACKNOWLEDGMENT = /^(?:(?:\[[^\]]*\]?|[^\s[\]]*\]|sure|okay|ok|alright|all 
 // "Thank you for holding" and "sorry for the wait" are queue recordings as often as people, so they don't count.
 // Japanese has no \b, so its "my name is" (赤間と申します) sits outside it. Portuguese and French too
 // ("Assistência técnica, bom dia, sou a Érica, com quem eu falo?", "Costco Saint-Jérôme bonjour, comment je peux vous aider").
-const PERSON_BACK = /\b(?:my name is|how (?:can|may) i (?:help|assist)|(?:are you )?still there|mi nombre es|le habla|en qu[eé] (?:le|lo|la) (?:puedo|podemos) (?:ayudar|servir)|meu nome|com quem (?:eu )?falo|(?:como|em que) (?:posso|podemos) (?:te |lhe )?(?:ajudar|ajud[aá]-l[oa]|ser [uú]til)|je m'appelle|mon nom est|(?:comment|en quoi) (?:puis-je|je peux|est-ce que je peux|pourrais-je) vous aider|que puis-je faire pour vous)\b|と申します/i;
+// Only a person is sorry "it took me too long" (Walmart's rep back from her supervisor); a recording is sorry for "the wait".
+const PERSON_BACK = /\b(?:my name is|how (?:can|may) i (?:help|assist)|(?:are you )?still there|sorry it took (?:me |us )?(?:so|too|this|that) long|mi nombre es|le habla|en qu[eé] (?:le|lo|la) (?:puedo|podemos) (?:ayudar|servir)|meu nome|com quem (?:eu )?falo|(?:como|em que) (?:posso|podemos) (?:te |lhe )?(?:ajudar|ajud[aá]-l[oa]|ser [uú]til)|je m'appelle|mon nom est|(?:comment|en quoi) (?:puis-je|je peux|est-ce que je peux|pourrais-je) vous aider|que puis-je faire pour vous)\b|と申します/i;
 
 /**
  * Greek, matched with its accents dropped and in lower case (el), since a transcript spells
@@ -170,13 +171,21 @@ export class HoldMeter {
     return this.since !== null && this.keyWait && this.theirsAt <= this.since ? now - this.since : 0;
   }
 
-  /** Words from the other side. Returns the change in hold state, if any. Judged one sentence at a time. */
-  them(delta: string, at: number): HoldChange | null {
+  /**
+   * Words from the other side. Returns the change in hold state, if any. Judged one sentence at a time.
+   * `callerSpeaking`: our caller's reply is still playing on the line, so these words were said over
+   * it. Walmart's rep finished "while I get my supervisor regarding it" over our caller's "Sure, no
+   * problem.", the reply came in as "Sure," / "no" / "problem." between her words, and the bare "no"
+   * was taken for an answer: the hold ended at 9s and her 2 minutes away were billed at full price
+   * (call_49kpacpefgjinuuk, Dec 2).
+   */
+  them(delta: string, at: number, callerSpeaking = false): HoldChange | null {
     if (!delta) return null;
     const pausedFor = at - this.theirsAt;
     this.theirsAt = at;
-    // Our caller's turn is over once they speak again: judge it whole.
-    const answered = this.settleCaller();
+    // Our caller's turn is over once they speak again after it: judge it whole. Words said over it
+    // while it still plays are not that, so it waits for the whole of it.
+    const answered = callerSpeaking ? null : this.settleCaller();
     if (answered) {
       this.theirs = delta;
       this.sentences = 0;

@@ -1141,7 +1141,7 @@ export class VoiceSession extends DurableObject<Env> {
         if (delta) this.menuRecovery.observe(delta, Date.now());
         if (delta && Date.now() - this.keySentAt >= KEY_TRANSCRIPT_LAG_MS) this.keyReplyBy = 0;
         if (this.pendingMachineGuidance === 'screening') void this.queueMachineUpdate(() => this.sendMachineGuidance());
-        this.trackHold(this.hold.them(delta, Date.now()));
+        this.trackHold(this.hold.them(delta, Date.now(), Date.now() < this.speechEndsAt));
         this.numberGuard.them(delta);
         this.scheduleHandoffCheck();
         this.scheduleUnansweredCheck();
