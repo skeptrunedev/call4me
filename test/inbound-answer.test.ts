@@ -263,3 +263,21 @@ test("a callback without zero data retention hears nothing of a call made with i
   assert.equal((await open.inbound())!.business, 'Northside Clinic');
   assert.match(String(open.setup()!.instructions), /Northside Clinic/);
 });
+
+test("an owner with no phone to ring is never offered: the line says they can't join, and the back office never rings", async () => {
+  // call_fs6ise7lblkcs2xo (Dec 2, 2026): a dealer insisted on the owner, who had no phone saved. The
+  // line said "I'm getting William Mitchell now", connect_person found no number to ring, and it
+  // stalled on "still waiting" for two minutes. Placed calls already knew (ownerReachable).
+  const h = await harness();
+  await h.answer();
+  const setup = h.setup()!;
+  assert.match(String(setup.instructions), /Never delegate to bring Alice onto the call: there is no phone to ring them on\./);
+  assert.doesNotMatch(String(setup.instructions), /ring Alice and patch them into this call/);
+  assert.match(String(setup.backOffice), /Never use connect_person: there is no phone to ring Alice on\./);
+
+  const reachable = await harness();
+  await reachable.run(`INSERT INTO profiles (account_id, fields, updated_at) VALUES ('acct_alice', ?, 0)`, JSON.stringify({ phone: '+1 415 555 0199' }));
+  await reachable.answer();
+  assert.match(String(reachable.setup()!.instructions), /ring Alice and patch them into this call/);
+  assert.doesNotMatch(String(reachable.setup()!.backOffice), /Never use connect_person/);
+});

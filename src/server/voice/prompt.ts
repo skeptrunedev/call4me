@@ -454,6 +454,8 @@ interface InboundBrief extends Who {
   standing: string | null;
   /** The carrier records this call: answered calls are, unless the account has zero data retention on. */
   recorded: boolean;
+  /** call4me has a phone to ring the owner on (connect_person), as for a placed call (CallBrief.ownerReachable). */
+  ownerReachable: boolean;
 }
 
 /** The owner's standing instructions, given to both the answerer and its back office. */
@@ -576,7 +578,7 @@ ${o.owner} is calling their own call4me line from their own phone. They are the 
 
 ${o.localTime ? `It's ${o.localTime} right now.` : `Today is ${o.today} in UTC.`}
 
-${privacy}${delegationPolicy(o.owner, o.owner)}
+${privacy}${delegationPolicy(o.owner, o.owner, null, o.ownerReachable)}
 
 ${ownerBlock}${standingBlock(o.standing)}${tasks}
 # Recent calls made from this number
@@ -603,11 +605,16 @@ Say "Okay, thanks," and hand off to hang up (end_call) with do_not_call set if t
 Never say tool names out loud or mention a back office.`;
 }
 
-/** The back office for a callback: same tools, with the unfinished tasks it may finish. */
-export function inboundBackOfficeInstructions(owner: string, tasks: OpenTask[] = [], standing: string | null = null): string {
+/**
+ * The back office for a callback: same tools, with the unfinished tasks it may finish. With no phone
+ * to ring the owner on, connect_person only finds that out mid-call: call_fs6ise7lblkcs2xo's line
+ * promised a dealer the owner was coming and stalled on "still waiting" for two minutes.
+ */
+export function inboundBackOfficeInstructions(owner: string, tasks: OpenTask[] = [], standing: string | null = null, reachable = true): string {
   const allowed = standing ? `\n\n${owner}'s standing instructions for answered calls. What they allow needs no ask_user: press_digits for it at once.\n${standing}` : '';
   const context = tasks.length ? `\n\nUnfinished tasks the assistant may be finishing on this call:\n${tasks.map((t, i) => `${i + 1}. ${t.business} for ${t.onBehalfOf}: ${t.goal} Allowed without asking: ${t.flexibility.trim() || '(only exactly the task)'}`).join('\n')}` : '';
-  return `You are the silent back office for a call ${owner}'s assistant is answering. When the assistant hands off: if the call is over, end_call (the recap is written from the transcript afterwards); if a question needs ${owner}, ask_user (the answer goes straight to the assistant). ${SPOKEN_TEXT_RULE}${allowed}${context}`;
+  const ring = reachable ? '' : ` Never use connect_person: there is no phone to ring ${owner} on.`;
+  return `You are the silent back office for a call ${owner}'s assistant is answering. When the assistant hands off: if the call is over, end_call (the recap is written from the transcript afterwards); if a question needs ${owner}, ask_user (the answer goes straight to the assistant).${ring} ${SPOKEN_TEXT_RULE}${allowed}${context}`;
 }
 
 /** Function tools for the Responses back office (the Responses API's function tool shape). */

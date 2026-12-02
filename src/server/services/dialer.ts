@@ -451,6 +451,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
       instructions: inboundInstructions({
         owner,
         recorded,
+        ownerReachable: Boolean(ringable),
         assistantName: identity.caller_name || assistantNameOf(profile),
         accent: identity.accent || accentOf(profile),
         ownerPronunciation: namePronunciationOf(profile),
@@ -470,7 +471,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
           theirs: Boolean(r.theirs),
         })),
       }),
-      backOffice: inboundBackOfficeInstructions(owner, open, answeringInstructionsOf(profile)),
+      backOffice: inboundBackOfficeInstructions(owner, open, answeringInstructionsOf(profile), Boolean(ringable)),
       inbandKeys: inbandKeysFor(opts.from),
       // Whoever called hears the key go in (a collect call's "press 1 to accept"): send_dtmf alone is silent to a person.
       keyBeep: true,
