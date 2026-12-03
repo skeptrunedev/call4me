@@ -21,7 +21,13 @@ async function setup(monthly: boolean, total = 1500) {
       id: 'sub_reload', status: 'active', items: { data: [{ current_period_end: 1800000000, price: { unit_amount: 1000 }, quantity: 3 }] },
     } : null,
   } as unknown as Stripe.Checkout.Session;
-  const stripe = { checkout: { sessions: { retrieve: async () => session } } } as unknown as Stripe;
+  // A one-time purchase's PaymentIntent is on its Checkout session; a monthly reload's is on its invoice.
+  const invoiceOf: Record<string, string> = { pi_initial: 'in_initial', pi_renewal: 'in_renewal' };
+  const stripe = {
+    checkout: { sessions: { retrieve: async () => session, list: async ({ payment_intent }: { payment_intent: string }) => ({ data: !monthly && payment_intent === 'pi_one_time' ? [session] : [] }) } },
+    invoicePayments: { list: async ({ payment }: { payment: { payment_intent: string } }) => ({ data: invoiceOf[payment.payment_intent] ? [{ invoice: invoiceOf[payment.payment_intent] }] : [] }) },
+    paymentIntents: { retrieve: async (id: string) => ({ id, metadata: {} }) },
+  } as unknown as Stripe;
   // Quantity was raised from one unit to three in Checkout, then discounted by 50%.
   await db.prepare(`INSERT INTO topups (id, account_id, email, amount_cents, monthly, stripe_session_id, created_at)
     VALUES ('topup_discount', 'acct_alice', 'alice@example.com', 1000, ?, 'cs_discount', 0)`).bind(monthly ? 1 : 0).run();
@@ -70,4 +76,26 @@ test('an account can hold two monthly reloads: each renewal lands on it and the 
   const merged = { id: 'in_merged', status: 'paid', subtotal: 2000, amount_paid: 2000, billing_reason: 'subscription_cycle', parent: { subscription_details: { subscription: 'sub_merged' } } } as Stripe.Invoice;
   assert.deepEqual(await service.invoicePaid(merged), { accountId: 'acct_alice', cents: 2000 });
   assert.equal(await ledger.balanceCents('acct_alice'), 5000);
+});
+
+// Dec 2, 2026: a customer asked for his $10 monthly reload back. Refunding it took nothing back out:
+// refunded() looked only for a Checkout session, and a subscription's invoices are paid without one.
+test('a refunded monthly reload takes back the credits it added, once', async () => {
+  const { service, ledger, invoice } = await setup(true);
+  await service.fulfill('cs_discount');
+  await service.invoicePaid({ ...invoice, id: 'in_renewal', billing_reason: 'subscription_cycle' } as Stripe.Invoice);
+  assert.equal(await ledger.balanceCents('acct_alice'), 6000);
+  await service.refunded('pi_renewal');
+  await service.refunded('pi_renewal');
+  assert.equal(await ledger.balanceCents('acct_alice'), 3000, 'the renewal credited 3000, and only that comes back out');
+  await service.refunded('pi_initial');
+  assert.equal(await ledger.balanceCents('acct_alice'), 0, 'the first invoice, credited at checkout, comes back out too');
+});
+
+test('a refunded one-time top-up still takes its credits back out, once', async () => {
+  const { service, ledger } = await setup(false);
+  await service.fulfill('cs_discount');
+  await service.refunded('pi_one_time');
+  await service.refunded('pi_one_time');
+  assert.equal(await ledger.balanceCents('acct_alice'), 0);
 });

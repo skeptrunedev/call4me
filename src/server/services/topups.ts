@@ -319,10 +319,21 @@ export function topups(db: D1Database, stripe: Stripe) {
     /** Stop every monthly reload now. Credits already loaded stay. */
     stopReload: (accountId: string) => cancelReloads(accountId, null, true),
 
-    /** A refunded one-time top-up (card, or USDC over x402) takes its credits back out. */
+    /**
+     * A refunded payment takes its credits back out: a one-time top-up (card, or USDC over x402), or
+     * a monthly reload's invoice, the first one included, which is paid without a Checkout session.
+     */
     async refunded(paymentIntentId: string): Promise<void> {
       const s = (await stripe.checkout.sessions.list({ payment_intent: paymentIntentId, limit: 1 })).data[0];
       if (!s) {
+        const paid = (await stripe.invoicePayments.list({ payment: { type: 'payment_intent', payment_intent: paymentIntentId }, limit: 1 })).data[0];
+        if (paid) {
+          // The ledger knows where the invoice's credits went and how many (fulfill and invoicePaid post them under its id).
+          const invoiceId = typeof paid.invoice === 'string' ? paid.invoice : paid.invoice.id;
+          const credit = await db.prepare(`SELECT account_id, amount_cents FROM ledger WHERE ref = ?`).bind(`invoice:${invoiceId}`).first<{ account_id: string; amount_cents: number }>();
+          if (credit) await ledger.post(credit.account_id, -credit.amount_cents, 'refund', `refund:invoice:${invoiceId}`, 'card refund, monthly reload');
+          return;
+        }
         // x402 purchases have no Checkout session; their PaymentIntent names the account and transaction (services/x402.ts).
         const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
         const m = pi.metadata ?? {};
