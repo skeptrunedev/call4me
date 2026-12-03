@@ -1,7 +1,7 @@
 import { newId, now } from '../lib/ids';
 import type { Idempotency } from '../lib/idempotency';
 import { hmacHex } from '../lib/keys';
-import { checkDialable } from '../lib/phone';
+import { checkDialable, type PhoneCheck } from '../lib/phone';
 import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { telnyx, TelnyxError } from '../lib/telnyx';
 import { backOfficeInstructions, callInstructions, inboundBackOfficeInstructions, inboundInstructions, type OpenTask } from '../voice/prompt';
@@ -22,6 +22,19 @@ export { VOICES, type Voice } from '../voice/voices';
 
 /** The carrier refusing an own number as caller ID: a 503 (international spoofing), no route for it, or an invalid or unverified origination number. */
 const ownNumberRefused = (err: unknown) => err instanceof TelnyxError && (err.status === 503 || /\b(?:PE5|D35|D51)\b|no routes found|origination number/i.test(err.detail));
+
+/**
+ * Countries whose operators drop a call from abroad that shows one of the country's own numbers,
+ * after it rings out, where no fallback sees it: Sweden, mobile numbers since March 2025 unless the
+ * phone is roaming abroad and fixed numbers since November 2024 (PTS, PTSFS 2024:2). Hugo's calls
+ * from his verified Swedish mobile to a Swedish mobile ended at once, SIP 403 (2026-12-03). A call
+ * there goes out from a call4me number instead; elsewhere the user's own number still shows.
+ */
+const DROPS_OWN_NUMBERS_FROM_ABROAD = new Set(['SE']);
+const droppedFromAbroad = (own: string, to: Extract<PhoneCheck, { ok: true }>) => {
+  const p = checkDialable(own);
+  return DROPS_OWN_NUMBERS_FROM_ABROAD.has(to.country) && p.ok && p.country === to.country;
+};
 
 export const pricePerMinute = (env: Env) => Number(env.PRICE_PER_MINUTE_CENTS || 25);
 
@@ -231,7 +244,11 @@ export async function placeCall(
       await session.fetch('https://session/control', { method: 'POST', body: JSON.stringify({ controlId: placed }) });
       return placed;
     };
-    const requested = await n.callerId(account, to, input.from);
+    let requested = await n.callerId(account, to, input.from);
+    if (requested.own && droppedFromAbroad(requested.number, to)) {
+      console.warn('own number would be dropped from abroad; calling from a call4me number', call.id, to.country);
+      requested = await n.callerId(account, to);
+    }
     try {
       controlId = await dialFrom(requested);
     } catch (err) {
