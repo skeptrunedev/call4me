@@ -1786,6 +1786,24 @@ test('a French voicemail message ending "Je raccroche." is handed off once the l
   assert.equal(promiseHandoffs(live).length, 1);
 });
 
+test("a promise is judged once the caller has finished saying it, not when its transcript lands ahead of its audio", async (t) => {
+  // call_jhxh2ohnntx04d22, 2026-12-03 (names changed): "One sec. Sorry, Sam can't" was judged 1.5s after its
+  // transcript landed while its audio still played, and the back office rang the patient in on half a sentence.
+  const { live, play, words } = await outboundPickup(t);
+  await words('caller', "Hi, I'm calling for Sam about his lab results.");
+  await play(1_000);
+  await words('them', 'And is Sam able to get on the phone');
+  await play(3_000);
+  await words('caller', 'One sec, let me check with Sam.');
+  // Its transcript is all in at once; its audio plays on to 5.4s.
+  await play(5_400, (ms) => ({ caller: ms >= 3_000 }));
+  assert.deepEqual(promiseHandoffs(live), [], 'still being said');
+  await play(6_850);
+  assert.deepEqual(promiseHandoffs(live), [], 'said, but not yet 1.5s ago');
+  await play(7_000);
+  assert.equal(promiseHandoffs(live).length, 1, 'handed off once the caller has been quiet 1.5s');
+});
+
 test('a question that goes unanswered reaches the voice session that replaced the one asking, and any opened later', async (t) => {
   const h = harness(t);
   await h.session.env.DB.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at) VALUES ('recovery_test', 'acct_alice', '+14155550100', 'Example Apartments', 'Studio rent', '{}', 'in_progress', 0)`).run();

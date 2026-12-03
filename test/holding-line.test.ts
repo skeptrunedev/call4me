@@ -24,6 +24,24 @@ test("their closing after our goodbye, thanking us for calling, still hangs up",
   assert.equal(missedHandoff([...lines.slice(0, 4), { role: 'them' as const, text: 'Yeah, wait, what was his date of birth again?', at: t + 11000 }], 0, new Set()), null);
 });
 
+test('a stall the caller follows with a question for them is no unkept promise', async () => {
+  // call_jhxh2ohnntx04d22, 2026-12-03 (names changed): asked whether the patient could come to the phone, the
+  // caller said "One sec. Sorry, Sam can't come to the phone, but can you confirm...?", and its "One sec" was
+  // taken for an unkept promise. The back office rang in the patient the task said not to bring on the line.
+  const { missedHandoff } = await import('../src/server/voice/handoff');
+  const said = (text: string) => [
+    { role: 'them' as const, text: 'And is Sam able to get on the phone', at: 1_000 },
+    { role: 'caller' as const, text, at: 4_000 },
+  ];
+  for (const text of [
+    "One sec. Sorry, Sam can't come to the phone, but can you confirm whether there's an order on file?",
+    'Thanks so much, bye! Oh wait, what time do you close?',
+  ]) assert.equal(missedHandoff(said(text), 0, new Set()), null, text);
+  // A question before the promise, or one closing the promise's own sentence, leaves it unkept.
+  for (const text of ['One sec, let me check with Sam.', 'Let me check on that, okay?', 'Is that everything? Great, thanks, bye!', 'Sure. Let me check. One moment.'])
+    assert.equal(missedHandoff(said(text), 0, new Set())?.reason, 'promise', text);
+});
+
 test('Greek goodbyes after our goodbye still hang up', async () => {
   const { missedHandoff } = await import('../src/server/voice/handoff');
   const t = 1_000_000;

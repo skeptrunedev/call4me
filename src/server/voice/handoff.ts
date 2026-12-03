@@ -151,9 +151,24 @@ const CLOSING_WORDS = [
 ];
 const CLOSING = new RegExp(String.raw`^[\s,.!]*(?:(?:${CLOSING_WORDS.join('|')})[\s,.!]*)+$`, 'i');
 
-/** The caller said it would go do something (look something up, hang up) that needs the back office. */
+const PROMISES_ALL = PROMISES.map((re) => new RegExp(re.source, `${re.flags}g`));
+/** A question mark: Latin, full-width, or the Greek one (U+037E; an ASCII ";" is a semicolon too often to count). */
+const QUESTION_MARK = /[?？;]/;
+
+/**
+ * The caller said it would go do something (look something up, hang up) that needs the back office,
+ * and asked them nothing after it. A question in a later sentence hands the turn to them: "One sec.
+ * Sorry, Sam can't come to the phone, but can you confirm...?" waits on their answer, not on us
+ * (call_jhxh2ohnntx04d22, whose back office rang in the patient the task said not to bring on).
+ * One closing the promise's own sentence ("Let me check on that, okay?") asks nothing new.
+ */
 export function promisesAction(text: string): boolean {
-  return PROMISES.some((re) => re.test(text));
+  let end = -1;
+  for (const re of PROMISES_ALL) for (const m of text.matchAll(re)) end = Math.max(end, m.index + m[0].length);
+  if (end < 0) return false;
+  const rest = text.slice(end);
+  const sentenceEnd = SENTENCE_END.exec(rest);
+  return !sentenceEnd || !QUESTION_MARK.test(rest.slice(sentenceEnd.index + sentenceEnd[0].length));
 }
 
 const MENU_FAILURE = [

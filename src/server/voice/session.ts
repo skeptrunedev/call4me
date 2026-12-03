@@ -1684,6 +1684,15 @@ export class VoiceSession extends DurableObject<Env> {
     // check's; on a line taken for a person, there is no such check and the promise is handed off.
     let promise = this.forcedHandoffs.size < MAX_FORCED_HANDOFFS ? missedHandoff(this.transcript, this.lastHandoffAt, this.forcedHandoffs) : null;
     if (promise && promise.line.at === settlingMessage) promise = null;
+    // The caller's transcript lands ahead of its audio, so its line may still be being said: judged
+    // 1.5s after "One sec. Sorry, Sam can't" landed, half a sentence rang in a patient the task said
+    // not to bring on (call_jhxh2ohnntx04d22). A promise waits until the caller has been quiet as long.
+    const callerDoneAt = Math.max(this.lastTranscriptAt, this.speechEndsAt) + HANDOFF_QUIET_MS;
+    if (promise && !(menu ?? voicemail ?? unanswered ?? greeting) && callerDoneAt > Date.now()) {
+      if (this.handoffTimer) clearTimeout(this.handoffTimer);
+      this.handoffTimer = setTimeout(() => this.checkMissedHandoff(), callerDoneAt - Date.now());
+      return;
+    }
     const miss = menu ?? voicemail ?? unanswered ?? greeting ?? promise;
     if (!miss) {
       this.checkConnectCondition();
