@@ -789,10 +789,10 @@ test('a screener none of whose words were transcribed still gets an introduction
   const before = live.sent.length;
   await h.session.machineDetected('screening_prompt_ended', '2026-11-13T23:22:48Z');
   const introduced = () => live.sent.slice(before).some((m: any) => /call screener is ready/.test(m.content ?? ''));
-  // The line carries audio the whole time (the untranscribed prompt), a second at a time.
+  // The line carries audible audio the whole time (the untranscribed prompt), a second at a time.
   const wait = async (seconds: number) => {
     for (let i = 0; i < seconds; i++) {
-      h.phone.message({ event: 'media', media: { payload: 'prompt-audio' } });
+      h.phone.message({ event: 'media', media: { payload: LOUD } });
       t.mock.timers.tick(1_000);
       await new Promise((r) => setImmediate(r));
       for (let j = 0; j < 20; j++) await Promise.resolve();
@@ -801,7 +801,35 @@ test('a screener none of whose words were transcribed still gets an introduction
   await wait(7);
   assert.equal(introduced(), false, 'a prompt may still be playing untranscribed');
   await wait(9);
-  assert.ok(introduced(), 'introduces once it has had time to finish');
+  assert.ok(introduced(), 'introduces once it has had time to finish, though the line never went quiet');
+});
+
+test('a person who picks up and says nothing, taken for a screener, hears the caller once their line goes quiet', async (t) => {
+  // call_6925nhe8ysqrqcpw, 2026-12-03: a friend's Swedish mobile was picked up by the friend, who
+  // waited for the caller to speak. Her phone's background sound (no words) kept the hello waiting,
+  // the carrier then called it a screening prompt that had ended, and the caller sat silent waiting
+  // 15s for a screener question nobody asked. She hung up 18s in.
+  const h = harness(t);
+  h.session.live = new Socket();
+  await h.session.onLive(JSON.stringify({ type: 'session.started', session: { id: 'silent-pickup' } }));
+  const live = h.session.live;
+  const before = live.sent.length;
+  const introduced = () => live.sent.slice(before).some((m: any) => /call screener is ready/.test(m.content ?? ''));
+  const frames = async (ms: number, payload: string) => {
+    for (let at = 0; at < ms; at += 20) {
+      h.phone.message({ event: 'media', media: { payload } });
+      t.mock.timers.tick(20);
+    }
+    await new Promise((r) => setImmediate(r));
+    for (let j = 0; j < 20; j++) await Promise.resolve();
+  };
+  await h.session.machineDetected('screening_prompt_ended', new Date(Date.now()).toISOString());
+  await frames(500, LOUD);
+  assert.equal(introduced(), false, 'their side is still making sound');
+  await frames(1_900, QUIET);
+  assert.equal(introduced(), false, 'not yet quiet for 2s');
+  await frames(200, QUIET);
+  assert.ok(introduced(), 'introduces once their line has been quiet 2s, not 15s later');
 });
 
 test("a voice session that expires while the phone rings doesn't hang up the call; pickup opens a fresh one", async (t) => {

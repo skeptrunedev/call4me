@@ -195,6 +195,13 @@ const SCREENER_QUIET_MS = 6_000;
  * silent 75s until it spoke up on its own.
  */
 const UNHEARD_SCREENER_MS = 15_000;
+/**
+ * Before that, how long the line must be quiet after a prompt the carrier says has ended but none of
+ * whose words we heard. A person who picked up and waits for the caller is taken for a screener too:
+ * a friend's phone, its background sound but no words, waited on call_6925nhe8ysqrqcpw until she hung
+ * up 18s in. A prompt still playing is audible, so it is still waited out.
+ */
+const UNHEARD_SCREENER_QUIET_MS = 2_000;
 const MACHINE_NOTE = 'carrier detected an automated greeting';
 
 export interface SessionSetup {
@@ -1995,10 +2002,12 @@ export class VoiceSession extends DurableObject<Env> {
     // to Google Call Assist waited 10 minutes).
     if (this.pendingMachineGuidance === 'screening' && !this.screenerAsked()) {
       if (this.ended || this.endingCall) return;
-      // Quiet counts from the screener's last words; one we never heard gets longer, from when we started waiting.
+      // Quiet counts from the screener's last words. One we never heard is waited on until its line
+      // goes quiet, and at most UNHEARD_SCREENER_MS from when we started waiting.
       this.screenerWaitSince ||= Date.now();
       const spokeAt = this.lastTranscriptAt;
-      const due = spokeAt ? Math.max(spokeAt, this.speechEndsAt) + SCREENER_QUIET_MS : this.screenerWaitSince + UNHEARD_SCREENER_MS;
+      const unheardQuietAt = Math.max(this.screenerWaitSince, this.themAudibleAt) + UNHEARD_SCREENER_QUIET_MS;
+      const due = spokeAt ? Math.max(spokeAt, this.speechEndsAt) + SCREENER_QUIET_MS : Math.min(unheardQuietAt, this.screenerWaitSince + UNHEARD_SCREENER_MS);
       if (Date.now() < due) {
         setTimeout(() => void this.sendMachineGuidance(), due - Date.now() + 100);
         return;
