@@ -14,7 +14,7 @@
  * Replayed over two weeks of November calls, it caught a callback number left on a voicemail one
  * digit off, Delta claim and Medallion case numbers, a zip code, and the Amtrak reservation.
  */
-import { phoneDigitForms } from '../lib/phone';
+import { phoneDigitForms, phonesIn } from '../lib/phone';
 
 /** A number as it was said or written: its digits, and whether it is finished (anything but more of it came after). */
 export interface SpokenNumber {
@@ -134,8 +134,8 @@ export function spokenNumbers(text: string): SpokenNumber[] {
 
 /**
  * The numbers a call's caller may read out: those in its task and facts, as numerals ("774722"),
- * spaced or grouped ("(415) 555-0123") or in words, and each phone number it was given, with and
- * without its country code.
+ * spaced or grouped ("(415) 555-0123") or in words, and each phone number it was given or that is
+ * written there with its country code, with and without the code.
  */
 export function numbersToRead(texts: (string | null | undefined)[], phones: string[]): string[] {
   const found = new Set<string>();
@@ -144,6 +144,9 @@ export function numbersToRead(texts: (string | null | undefined)[], phones: stri
     for (const run of readNumbers(text, 'split')) for (const digits of hearings(run)) if (digits.length >= MIN_NUMBER) found.add(digits);
     // Two numbers written side by side ("774722 08141703") read as one; each still counts alone.
     for (const digits of text.match(/\d+/g) ?? []) if (digits.length >= MIN_NUMBER) found.add(digits);
+    // A phone number written with its country code is read at home without it: "+1914…" goes out
+    // as "nine one four…", which is right, not the eleven digits with one missing.
+    for (const phone of phonesIn(text)) for (const digits of phoneDigitForms(phone)) found.add(digits);
   }
   for (const phone of phones) for (const digits of phoneDigitForms(phone)) found.add(digits);
   return [...found];

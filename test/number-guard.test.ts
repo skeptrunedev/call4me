@@ -133,3 +133,19 @@ test('phone numbers count with and without their country code', () => {
   assert.ok(known.includes('442071234567') && known.includes('02071234567'), known.join());
   assert.deepEqual(said(new NumberGuard(known), 'Call me back on zero two zero, seven one two three, four five six seven. '), []);
 });
+
+test('a phone number written into the task with its country code may be read without it', () => {
+  // call_tqrakm2fja3cihok, Dec 4: the facts said "phone number: +1914…" and our caller read it the
+  // way a US number is read, ten digits. Judged against the eleven, that was "a digit missing": it
+  // was told to say it again twice, "one nine one four…", and said the sorry line twice over.
+  const known = numbersToRead(['DOB 04/27/2000\nphone number: +12482625256\nnew patient'], []);
+  assert.ok(known.includes('12482625256') && known.includes('2482625256'), known.join());
+  const guard = new NumberGuard(known);
+  assert.deepEqual(said(guard, 'Phone number two four eight, two six two, five two five six. '), []);
+  assert.deepEqual(said(guard, 'That is one, two four eight, two six two, five two five six. '), []);
+  // Spaced or dashed after the plus, it is still a phone number.
+  assert.ok(numbersToRead(['call back on +44 20 7123 4567'], []).includes('02071234567'));
+  assert.ok(numbersToRead(['cell +1-248-262-5256'], []).includes('2482625256'));
+  // Its national reading a digit short is still a misread.
+  assert.deepEqual(said(new NumberGuard(known), 'Phone number two four eight, two six two, five two five. '), [{ said: '248262525', number: '2482625256' }]);
+});

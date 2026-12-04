@@ -1,4 +1,4 @@
-import { parsePhoneNumberFromString, type NumberType } from 'libphonenumber-js/max';
+import { findPhoneNumbersInText, parsePhoneNumberFromString, type NumberType } from 'libphonenumber-js/max';
 
 /**
  * Which numbers call4me will dial. At home: US and Canadian numbers (+1, excluding the
@@ -66,6 +66,11 @@ function checkAbroad(plus: string): PhoneCheck {
 export function phoneDigitForms(e164: string): string[] {
   const national = parsePhoneNumberFromString(e164)?.formatNational().replace(/\D/g, '');
   return [...new Set([e164.replace(/\D/g, ''), ...(national ? [national] : [])])];
+}
+
+/** The phone numbers written in `text` with their country code ("+1 248 262 5256", "+442071234567"), as E.164. A number without one could be anything: a claim number, a policy, a date. */
+export function phonesIn(text: string): string[] {
+  return findPhoneNumbersInText(text).map((found) => found.number.number);
 }
 
 /** +14155550123 -> (415) 555-0123; +31201234567 -> +31 20 123 4567 */
