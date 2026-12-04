@@ -5,6 +5,7 @@ import { callEnded, telnyx } from '../lib/telnyx';
 import { beepFrames, dtmfFrames, FRAME_MS, pcmuAudible, pcmuMs } from './dtmf';
 import { FillerGate, type GateOut } from './filler-gate';
 import { InputPace } from './input-pace';
+import { kind, Tally } from './tally';
 import { Playout } from './playout';
 import { asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress } from './handoff';
 import { alreadyUnreachable, callerHoldsFor, joinDelay, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, ringingMessage, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
@@ -332,6 +333,10 @@ export class VoiceSession extends DurableObject<Env> {
   private playout = new Playout();
   /** The phone audio sent into the current voice session, against GPT-Live's input pace. */
   private inputPace = new InputPace();
+  /** What this session did over the last stretch, logged as counts and sizes (tally.ts). */
+  private tally = new Tally();
+  /** A reattach of the phone stream under way here (recoverStream). */
+  private reattaching = false;
   /** When the caller's last audible words finish playing; GPT-Live streams silence nonstop, so playback alone never goes quiet. */
   private speechEndsAt = 0;
   /** Until when keypad tones are playing; the caller's audio is held off the line until then. */
@@ -432,6 +437,7 @@ export class VoiceSession extends DurableObject<Env> {
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
+    this.count(kind('route', url.pathname.slice(1)));
     switch (url.pathname) {
       case '/setup': {
         this.setup = (await req.json()) as Stored;
@@ -457,6 +463,11 @@ export class VoiceSession extends DurableObject<Env> {
         return new Response(this.liveReady ? 'ready' : this.live ? 'starting' : 'not open');
       case '/stream':
         return this.acceptStream(req);
+      case '/reset':
+        // Staging only (worker.ts /voice/reset): this instance is reset as when it runs over its CPU limit.
+        if (!this.env.SESSION_RESET_SECRET) return new Response('not found', { status: 404 });
+        this.ctx.abort('reset by a staging test');
+        return new Response('reset');
       case '/answered': {
         this.answered = true;
         this.answeredAt = Date.now();
@@ -761,8 +772,10 @@ export class VoiceSession extends DurableObject<Env> {
     try {
       frame = JSON.parse(raw) as TelnyxFrame;
     } catch {
+      this.count('phone unreadable', raw.length);
       return;
     }
+    this.count(kind('phone', frame.event), raw.length);
     this.phoneHeardAt = Date.now();
     this.phoneProbe = null;
     if (frame.event === 'media') {
@@ -778,6 +791,8 @@ export class VoiceSession extends DurableObject<Env> {
       else if (this.pendingAudio.length < 250) this.pendingAudio.push(payload); // ~5s at 20ms frames
       if (this.standby && this.standby.frames.push({ audio: payload, at: Date.now() }) > STANDBY_FRAMES) this.standby.frames.shift();
       if (pcmuAudible(payload)) {
+        // Telnyx sends frames all along, silence too: these are the ones with sound in them.
+        this.count('phone audible');
         this.themAudibleAt = Date.now();
         // Ringback or music after a key, with nothing said: a transfer waiting on someone (HoldMeter.afterKey).
         if (this.keySentAt && !this.personOn) this.trackHold(this.hold.afterKey(this.keySentAt, this.themAudibleAt));
@@ -789,9 +804,12 @@ export class VoiceSession extends DurableObject<Env> {
 
   /** Once a second while `socket` is the phone: frames stopped, ask with a mark; no mark back, the stream is gone. */
   private watchPhone(socket: WebSocket): void {
+    const due = Date.now() + 1_000;
     setTimeout(() => {
       if (this.ended || this.phone !== socket) return;
       const now = Date.now();
+      this.tally.late(Math.max(0, now - due));
+      this.count('phone check');
       if (this.phoneProbe && now >= this.phoneProbe.dueAt) return void this.phoneLost(socket, 'the media stream stopped answering');
       if (!this.phoneProbe && this.answered && now - this.phoneHeardAt >= PHONE_QUIET_MS) {
         this.phoneProbe = { name: `alive-${now}`, dueAt: Math.max(now, this.playbackEndsAt) + MARK_REPLY_MS };
@@ -801,8 +819,11 @@ export class VoiceSession extends DurableObject<Env> {
     }, 1_000);
   }
 
-  private sendPhone(msg: unknown): void {
-    if (this.phone?.readyState === WebSocket.OPEN) this.phone.send(JSON.stringify(msg));
+  private sendPhone(msg: { event: string; [field: string]: unknown }): void {
+    if (this.phone?.readyState !== WebSocket.OPEN) return;
+    const body = JSON.stringify(msg);
+    this.phone.send(body);
+    this.count(kind('to phone', msg.event), body.length);
   }
 
   // ---- GPT-Live side
@@ -1093,7 +1114,10 @@ export class VoiceSession extends DurableObject<Env> {
    */
   private sendLive(msg: { type: string; [field: string]: unknown }): void {
     if (this.standby?.seen && msg.type !== 'session.input_audio.append') this.dropStandby(`the live session was told something while it started (${msg.type})`);
-    if (this.live?.readyState === WebSocket.OPEN) this.live.send(JSON.stringify(msg));
+    if (this.live?.readyState !== WebSocket.OPEN) return;
+    const body = JSON.stringify(msg);
+    this.live.send(body);
+    this.count(kind('to live', msg.type), body.length);
   }
 
   private async onLive(raw: string): Promise<void> {
@@ -1101,8 +1125,10 @@ export class VoiceSession extends DurableObject<Env> {
     try {
       ev = JSON.parse(raw) as LiveEvent;
     } catch {
+      this.count('live unreadable', raw.length);
       return;
     }
+    this.count(kind('live', ev.type), raw.length);
     switch (ev.type) {
       case 'session.started': {
         const live = this.live;
@@ -1282,6 +1308,7 @@ export class VoiceSession extends DurableObject<Env> {
   /** Serialize telemetry only; model messages and tools never await this queue. */
   private observe(operation: () => void): void {
     if (this.monitoringClosed || !this.monitoringReady) return;
+    this.count('raindrop');
     this.monitoringQueue = this.monitoringQueue.then(() => this.monitoringReady).then(() => {
       if (!this.monitoringClosed) operation();
     }).catch(() => console.warn('raindrop tracking failed', this.setup?.callId));
@@ -1326,6 +1353,7 @@ export class VoiceSession extends DurableObject<Env> {
    * every ROLL_CHECK_MS once due; a session that expires anyway is replaced then (liveEnded).
    */
   private maybeRollLive(now: number): void {
+    this.count('roll check');
     if (this.standby && now - this.standby.since >= STANDBY_START_LIMIT_MS) this.dropStandby(`it hadn't started ${STANDBY_START_LIMIT_MS / 1000}s after it was dialed`);
     // Its history comes from the whole transcript, which an instance reset mid-call has until its first flush only in D1.
     if (this.standby || !this.live || !this.liveReady || !this.liveEndsAt || !this.answered || this.ended || this.endingCall || !this.transcriptComplete || this.rollovers >= MAX_ROLLOVERS) return;
@@ -1407,8 +1435,10 @@ export class VoiceSession extends DurableObject<Env> {
     try {
       ev = JSON.parse(raw) as LiveEvent;
     } catch {
+      this.count('standby unreadable', raw.length);
       return;
     }
+    this.count(kind('standby', ev.type), raw.length);
     if (!standby) return;
     if (ev.type === 'session.started') {
       const session = (ev as { session: { id: string; expires_at?: number } }).session;
@@ -1540,6 +1570,12 @@ export class VoiceSession extends DurableObject<Env> {
     console.log(`call ${this.setup?.callId ?? '?'}: ${step} (${since})`);
   }
 
+  /** One `what` toward this stretch's tally (tally.ts), which is logged once the stretch is over, with the transcript's length then. */
+  private count(what: string, bytes = 0): void {
+    const line = this.tally.add(what, Date.now(), bytes);
+    if (line) this.mark(`${line}; transcript ${this.transcript.length} lines`);
+  }
+
   /**
    * A call must never sit silent on someone's line. If the voice session hasn't started soon
    * after pickup, or nothing has been said in either direction a while later, hang up and mark
@@ -1633,6 +1669,7 @@ export class VoiceSession extends DurableObject<Env> {
   }
 
   private checkMissedHandoff(): void {
+    this.count('handoff check');
     this.handoffTimer = null;
     if (this.ended || this.endingCall || this.personHolds()) return;
     // A running function still owes the back office its output; GPT-Live rejects a new response until then.
@@ -1725,6 +1762,7 @@ export class VoiceSession extends DurableObject<Env> {
     // Audio deltas carry no timing, so how long they play comes from their length.
     const ms = pcmuMs(payload);
     const audible = pcmuAudible(payload);
+    if (audible) this.count('to phone audible');
     const late = this.playout.sent(now, ms, audible, this.playbackEndsAt);
     if (late) this.mark(`caller audio ran dry ${late.gaps} times (${late.gapMs}ms of speech lost): ${late.receivedMs}ms of audio arrived in ${late.wallMs}ms, longest wait between phone frames ${late.longestPhoneGapMs}ms`);
     this.playbackEndsAt = Math.max(this.playbackEndsAt, now) + ms;
@@ -1843,6 +1881,7 @@ export class VoiceSession extends DurableObject<Env> {
    * (person.ts joinDelay). Pressing 1 meanwhile puts them on at once (personKey).
    */
   private async joinWhenBriefed(leg: string, answeredAt: number): Promise<void> {
+    this.count('join check');
     if (this.personLeg !== leg || this.personOn || this.ended) return;
     const now = Date.now();
     const spokeSinceRing = this.transcript.some((l) => l.role === 'caller' && l.at > this.ringingAt);
@@ -1976,6 +2015,7 @@ export class VoiceSession extends DurableObject<Env> {
   }
 
   private async sendMachineGuidance(): Promise<void> {
+    this.count('machine guidance');
     await this.loadMachineState();
     if (this.pendingMachineGuidance === 'screening' && this.menuRecovery.heardMenu()) {
       this.mark('screening detection was a phone menu; no introduction');
@@ -2033,6 +2073,7 @@ export class VoiceSession extends DurableObject<Env> {
   // ---- back-office functions
 
   private async runTool(item: { call_id: string; name: string; arguments: string }): Promise<void> {
+    this.count(kind('tool', item.name));
     const live = this.live;
     const s = await this.load();
     if (!s || this.live !== live || this.ended) return;
@@ -2215,6 +2256,7 @@ export class VoiceSession extends DurableObject<Env> {
    * New words reschedule this; nothing fires during a hold, transfer or phone menu.
    */
   private holdingLine(): void {
+    this.count('holding line check');
     this.holdingTimer = null;
     const h = this.holding;
     if (!h || !this.waiting.size || this.ended || this.endingCall || this.personHolds() || h.lines >= MAX_HOLDING_LINES) return;
@@ -2232,6 +2274,7 @@ export class VoiceSession extends DurableObject<Env> {
 
   private appendTranscript(role: TranscriptLine['role'], delta: string): void {
     if (!delta) return;
+    this.count(`transcript ${role}`, delta.length);
     this.lastTranscriptAt = Date.now();
     if (role === 'them' || role === 'caller') this.lastSpokeAt[role] = this.lastTranscriptAt;
     const last = this.transcript[this.transcript.length - 1];
@@ -2241,6 +2284,7 @@ export class VoiceSession extends DurableObject<Env> {
   }
 
   private async flushTranscript(): Promise<void> {
+    this.count('transcript flush');
     if (this.flushTimer) clearTimeout(this.flushTimer);
     this.flushTimer = null;
     const s = await this.load();
@@ -2296,27 +2340,37 @@ export class VoiceSession extends DurableObject<Env> {
     // Billed only if the audio comes back (audioArrived clears it): the business may hang up on the silence first.
     await callStore(this.env.DB).audioLost(s.callId, since);
     const reattachedAt = await this.ctx.storage.get<number>('reattached');
+    // The heartbeat and Telnyx's streaming.failed can both get here: one reattach at a time.
+    if (this.reattaching) return;
     if (!reattachedAt && s.controlId && s.streamUrl) {
-      await this.ctx.storage.put('reattached', now);
-      // A call has one slot for a bidirectional stream, and a stream that went dead can still
-      // hold it: Telnyx refused the reattach of SoMa Square Apartments' silent stream with "Limit
-      // of maximum concurrent bidirectional RTP streaming session reached (1)", and the call
-      // failed (call_ysgg915yqhzdoimc). Stopping every stream on the call frees the slot; with
-      // none left to stop, Telnyx's refusal of that changes nothing.
-      const hungUp = await telnyx(this.env).stopStreaming(s.controlId).then(() => false, (err) => {
-        if (callEnded(err)) return true;
-        console.warn('stopping the dead stream failed', s.callId, String(err));
-        return false;
-      });
-      // The stream closed because the call ended, and its hang-up hasn't reached the call's row
-      // yet (an alarm ran 1.2s after Telnyx's hang-up on call_3tai2urataie5tve, 2026-11-18).
-      // Nothing to reattach; the next alarm finds it ended.
-      if (hungUp) this.mark('the call ended with its stream; not reattaching');
-      else {
-        console.warn('reattaching the media stream', s.callId);
-        await telnyx(this.env).startStreaming(s.controlId, s.streamUrl).catch((err) => console.warn('reattach failed', s.callId, String(err)));
+      this.reattaching = true;
+      try {
+        // A call has one slot for a bidirectional stream, and a stream that went dead can still
+        // hold it: Telnyx refused the reattach of SoMa Square Apartments' silent stream with "Limit
+        // of maximum concurrent bidirectional RTP streaming session reached (1)", and the call
+        // failed (call_ysgg915yqhzdoimc). Stopping every stream on the call frees the slot; with
+        // none left to stop, Telnyx's refusal of that changes nothing.
+        const hungUp = await telnyx(this.env).stopStreaming(s.controlId).then(() => false, (err) => {
+          if (callEnded(err)) return true;
+          console.warn('stopping the dead stream failed', s.callId, String(err));
+          return false;
+        });
+        // The stream closed because the call ended, and its hang-up hasn't reached the call's row
+        // yet (an alarm ran 1.2s after Telnyx's hang-up on call_3tai2urataie5tve, 2026-11-18).
+        // Nothing to reattach; the next alarm finds it ended.
+        if (hungUp) this.mark('the call ended with its stream; not reattaching');
+        else {
+          console.warn('reattaching the media stream', s.callId);
+          await telnyx(this.env).startStreaming(s.controlId, s.streamUrl).catch((err) => console.warn('reattach failed', s.callId, String(err)));
+        }
+        // Recorded once Telnyx has been asked, not before: an instance reset between the stop and the
+        // start (an overloaded one is) left "reattached" recorded with no stream asked for, and the next
+        // instance waited out REATTACH_WAIT_MS and failed the call. Asked twice, the stop frees the slot.
+        await this.ctx.storage.put('reattached', Date.now());
+      } finally {
+        this.reattaching = false;
       }
-      await this.ctx.storage.setAlarm(now + REATTACH_WAIT_MS);
+      await this.ctx.storage.setAlarm(Date.now() + REATTACH_WAIT_MS);
       return;
     }
     const giveUpAt = Math.max(since, reattachedAt ?? 0) + REATTACH_WAIT_MS;
@@ -2328,6 +2382,7 @@ export class VoiceSession extends DurableObject<Env> {
   }
 
   async alarm(): Promise<void> {
+    this.count('alarm');
     const s = await this.load();
     if (!s || this.ended) return;
     const now = Date.now();

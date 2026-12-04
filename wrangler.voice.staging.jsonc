@@ -20,7 +20,9 @@
     { "tag": "v2", "renamed_classes": [{ "from": "CallSession", "to": "VoiceSession" }] }
   ],
   // Secrets: OPENAI_API_KEY, TELNYX_API_KEY, TELNYX_CONNECTION_ID, RAINDROP_WRITE_KEY, and
-  // STREAM_SECRET (the same value as the site's, which signs the stream URLs).
+  // STREAM_SECRET (the same value as the site's, which signs the stream URLs). Staging only:
+  // SESSION_RESET_SECRET, with which a test resets a call's session the way Cloudflare resets one
+  // that runs over its CPU limit (worker.ts /voice/reset, npm run staging:reset-test).
   "vars": {
     "VOICE_MODEL": "gpt-live-1.1",
     "BACK_OFFICE_MODEL": "gpt-5.5",

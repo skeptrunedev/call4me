@@ -22,6 +22,18 @@ export default {
     // Cloudflare can still reset a session mid-call ("This script has been upgraded"); Telnyx then
     // reconnects the stream once, and a reconnect that lands on the instance being reset is retried
     // on a fresh stub, which resumes the call (VoiceSession.acceptStream).
+    // Staging only (SESSION_RESET_SECRET): a test resets a call's session the way Cloudflare resets
+    // one that runs over its CPU limit (npm run staging:reset-test).
+    const reset = url.pathname.match(/^\/voice\/reset\/([^/]+)$/);
+    if (reset && req.method === 'POST' && env.SESSION_RESET_SECRET) {
+      if (!safeEqual(req.headers.get('authorization') ?? '', `Bearer ${env.SESSION_RESET_SECRET}`)) return new Response('forbidden', { status: 403 });
+      // The session never answers: it is reset mid-request, and its stub's fetch fails with the reason.
+      const how = await sessionFor(env, reset[1]).fetch(new Request('https://session/reset', { method: 'POST' })).then(
+        (res) => `not reset (${res.status})`,
+        (err) => `reset: ${String(err).slice(0, 200)}`,
+      );
+      return new Response(how);
+    }
     const m = url.pathname.match(/^\/voice\/stream\/([^/]+)\/([^/]+)$/);
     if (!m || req.method !== 'GET') return new Response('not found', { status: 404 });
     const [, callId, sig] = m;

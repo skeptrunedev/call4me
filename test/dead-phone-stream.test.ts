@@ -248,3 +248,100 @@ test("a failed stream's report changes nothing while another stream carries the 
   assert.equal(h.session.phone, h.phone);
   assert.equal(h.values.has('orphanSince'), false);
 });
+
+// Brady's AT&T call (call_m6wmc7qnh26u51v7) and a WEX call (call_ohvdr5sboeplfb14), Dec 4: each
+// session was reset 17 and 27 minutes into a hold for running over its CPU limit, with nothing in
+// the log on what it was doing, and the stream reattached after the reset brought no audio. Each
+// stretch of a call is now logged as counts (tally.ts), so both show.
+const tallies = (t: TestContext) => {
+  const lines: string[] = [];
+  t.mock.method(console, 'log', (line: string) => { if (line.includes('tally over')) lines.push(line); });
+  return lines;
+};
+
+test('each ten seconds of a call is logged as counts of what came and went, never the audio', async (t) => {
+  const lines = tallies(t);
+  const h = harness(t);
+  await h.frames(10_100);
+  assert.equal(lines.length, 1, lines.join('\n'));
+  assert.match(lines[0], /^call dead_stream_test: tally over 10\.0s, timers up to \d+ms late: phone media 50\d \([\d.]+KB\), to live session\.input_audio\.append 50\d \([\d.]+KB\), phone check 10/);
+  assert.match(lines[0], /; transcript 0 lines \(\+\d+ms after answer\)$/);
+  assert.ok(!lines[0].includes('/w=='), 'no audio in the log');
+});
+
+test('a reattached stream that brings no audio shows in the tally', async (t) => {
+  const lines = tallies(t);
+  const h = harness(t);
+  await h.frames(10_100);
+  const again = new Socket();
+  h.session.attachPhone(again);
+  again.message({ event: 'connected' });
+  again.message({ event: 'start', start: {} });
+  // It answers every mark, so it is kept as the phone, but no media comes.
+  for (let at = 0; at < 20_000; at += 100) {
+    t.mock.timers.tick(100);
+    await flush();
+    for (const m of again.sent.splice(0)) if (m.event === 'mark') again.message({ event: 'mark', mark: { name: m.mark.name } });
+  }
+  assert.equal(h.session.phone, again);
+  assert.equal(lines.length, 3, lines.join('\n'));
+  assert.match(lines[1], /phone connected 1 .*phone start 1 /);
+  // A whole stretch on the new stream: it is checked on and answers, and no audio comes.
+  assert.match(lines[2], /phone check 10, to phone mark \d+ \(\d+B\), phone mark \d+ \(\d+B\); transcript/);
+  assert.doesNotMatch(lines[2], /media|input_audio/);
+});
+
+// Seen on staging (npm run staging:reset-test -- --keep-resetting 15): Telnyx gave up on the stream
+// while the session kept being reset, and the reset that landed between the reattach's stop and its
+// start left "reattached" recorded with no stream asked for. The next instance waited out the 15s and
+// failed the call ("lost the call audio and could not reconnect it"). A session overloaded enough to
+// turn away Telnyx's own reconnects (Dec 4) is one Cloudflare resets.
+test('a reset between the reattach asking Telnyx to stop the stream and to start it again still reattaches it', async (t) => {
+  const h = harness(t);
+  const db = h.session.env.DB;
+  await db.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at, answered_at) VALUES ('dead_stream_test', 'acct_alice', '+14155550100', 'Test store', 'Ask', '{}', 'in_progress', 0, ?)`).bind(Date.now()).run();
+  Object.assign(h.session.setup, { controlId: 'v3:control', streamUrl: 'wss://voice.call4.me/voice/stream/dead_stream_test/token' });
+  await h.session.ctx.storage.put('setup', h.session.setup);
+  const telnyx: string[] = [];
+  let reset = true;
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    const action = new URL(String(input)).pathname.replace('/v2/calls/v3%3Acontrol/actions/', '');
+    telnyx.push(action);
+    // The instance asking is reset before Telnyx's answer reaches it: the start never comes back.
+    if (action === 'streaming_start' && reset) return new Promise<Response>(() => {});
+    return new Response('{}', { status: 200 });
+  });
+  await h.frames(3_000);
+  h.phone.close();
+  await flush();
+  void h.session.alarm();
+  await flush();
+  assert.deepEqual(telnyx, ['streaming_stop', 'streaming_start']);
+
+  // The instance after the reset: the same storage, nothing in memory.
+  reset = false;
+  const { VoiceSession } = await import('../src/server/voice/session');
+  const next = new VoiceSession(h.session.ctx, h.session.env) as any;
+  t.mock.timers.tick(1_000);
+  await next.alarm();
+  assert.deepEqual(telnyx, ['streaming_stop', 'streaming_start', 'streaming_stop', 'streaming_start'], 'the next instance asks again');
+  const row = await db.prepare(`SELECT status FROM calls WHERE id = 'dead_stream_test'`).first();
+  assert.equal(row.status, 'in_progress');
+  // Once Telnyx took the start, the call waits for the stream rather than asking again.
+  await next.alarm();
+  assert.equal(telnyx.length, 4);
+});
+
+test('the tally tells frames with sound in them from the silence Telnyx sends all along', async (t) => {
+  const lines = tallies(t);
+  const h = harness(t);
+  // µ-law 0xFF is silence; 0x00 is as loud as it gets.
+  const loud = Buffer.alloc(160, 0x00).toString('base64');
+  for (let at = 0; at < 10_100; at += 20) {
+    h.phone.message({ event: 'media', media: { payload: at < 2_000 ? loud : '/w==' } });
+    t.mock.timers.tick(20);
+    await flush();
+  }
+  assert.equal(lines.length, 1, lines.join('\n'));
+  assert.match(lines[0], /phone audible 100\b/);
+});

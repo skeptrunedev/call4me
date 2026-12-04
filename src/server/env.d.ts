@@ -33,6 +33,8 @@ interface Env {
   VOICE_CONTRACT?: string;
   /** Voice Worker, staging only: a voice session's length to plan rollovers around, in place of GPT-Live's (session.ts maybeRollLive). Unset in production. */
   VOICE_SESSION_SECONDS?: string;
+  /** Voice Worker, staging only: the bearer token a test resets a call's session with, as Cloudflare resets one over its CPU limit (worker.ts /voice/reset). Unset in production, where the route doesn't exist. */
+  SESSION_RESET_SECRET?: string;
   BETTER_AUTH_SECRET: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
