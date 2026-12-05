@@ -247,7 +247,9 @@ test('the same key twice with nothing heard in between goes in once', async (t) 
   t.mock.timers.tick(3_000); // the menu's reply comes after the key, past the transcript's lag
   await h.input(' To accept this call, press 1.');
   await h.keypress('1');
-  assert.equal(presses(), 2);
+  // The menu played again for its key, so this one goes the other way: tones in our audio.
+  assert.equal(presses(), 1);
+  assert.equal(h.session.phone.sent.filter((m: any) => m.event === 'media').length, dtmfFrames('1').length);
 });
 
 test('an answered call sends the key to the network once and beeps so the caller hears it', async (t) => {
@@ -397,7 +399,7 @@ test('a key abroad that moved the menu on keeps going as tones, even when the ne
   assert.equal(h.session.phone.sent.filter((m: any) => m.event === 'media').length, 2 * dtmfFrames('1').length);
 });
 
-test('a +1 menu that plays again for its key keeps getting Telnyx key events', async (t) => {
+test('a +1 menu that plays again for its key gets it as tones next', async (t) => {
   const h = harness(t);
   const keys = telnyxKeys(t);
   await h.input('For billing, press 1. For technical support, press 2. For anything else, press 3.');
@@ -407,8 +409,8 @@ test('a +1 menu that plays again for its key keeps getting Telnyx key events', a
   await h.input(' For billing, press 1. For technical support, press 2. For anything else, press 3.');
   await h.keypress('1');
   await h.response('response.completed');
-  assert.deepEqual(keys, ['1', '1']);
-  assert.equal(h.session.phone.sent.filter((m: any) => m.event === 'media').length, 0);
+  assert.deepEqual(keys, ['1']);
+  assert.equal(h.session.phone.sent.filter((m: any) => m.event === 'media').length, dtmfFrames('1').length);
 });
 
 test("one menu transcribed twice is the same menu; a submenu sharing its phrasing isn't", async () => {

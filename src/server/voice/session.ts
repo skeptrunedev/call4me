@@ -357,8 +357,10 @@ export class VoiceSession extends DurableObject<Env> {
    * routes there drop Telnyx's RFC 2833 key events: UAE menus never heard them. Others carry the
    * events and not the tones: September Hotel Thessaloniki's phone system played its menu on through
    * both tones of its "press 1", each in the call's recording at normal level (call_ghv3jeflp0erg8il,
-   * Nov 18). So once a menu plays again and gets the key it was just sent, keys go the other way,
-   * until a menu comes back for its key again.
+   * Nov 18). US menus can miss the events too: AIT Seattle's after-hours line answered every "press 1"
+   * with "You've made an invalid selection" (call_4nsxcw9h2bciewjt, Dec 5). So on any call, once a
+   * menu plays again and gets the key it was just sent, keys go the other way, until a menu comes back
+   * for its key again.
    */
   private keysSwapped = false;
   private forcedMenus = 0;
@@ -2109,7 +2111,7 @@ export class VoiceSession extends DurableObject<Env> {
         // A second press before the other side says anything lands in whatever menu comes next.
         else if (digits && this.menuRecovery.repeats(digits)) output = `${digits} was already submitted and nothing new has been heard since; do not press it again, wait for the next prompt`;
         else if (digits && s.controlId) {
-          if (s.inbandKeys && this.menuRecovery.sameKeyAgain(digits)) {
+          if (this.menuRecovery.sameKeyAgain(digits)) {
             this.keysSwapped = !this.keysSwapped;
             void this.ctx.storage.put('keysSwapped', this.keysSwapped);
             this.mark(`the menu played again for ${digits}: keys go as ${this.keysAsTones(s) ? 'tones in our audio' : 'Telnyx key events'} now`);
@@ -2142,15 +2144,15 @@ export class VoiceSession extends DurableObject<Env> {
     }
   }
 
-  /** Whether keys go as tones in our own audio, not as Telnyx's RFC 2833 events (keysSwapped). */
+  /** Whether keys go as tones in our own audio, not as Telnyx's RFC 2833 events (keysSwapped flips the call's default). */
   private keysAsTones(s: Stored): boolean {
-    return Boolean(s.inbandKeys) && !this.keysSwapped;
+    return Boolean(s.inbandKeys) !== this.keysSwapped;
   }
 
   /**
    * Press keys on the other side's phone menu: RFC 2833 events through Telnyx for +1 numbers,
-   * tones in our own audio elsewhere until a menu didn't hear them (keysSwapped). Only one of the
-   * two at a time, so no menu hears a key twice.
+   * tones in our own audio elsewhere, each until a menu didn't hear them (keysSwapped). Only one of
+   * the two at a time, so no menu hears a key twice.
    * Any of the caller's speech still queued at Telnyx is cleared first so it doesn't mask the tones.
    */
   private async pressKeys(s: Stored, controlId: string, digits: string): Promise<void> {
