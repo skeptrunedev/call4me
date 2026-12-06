@@ -6,6 +6,7 @@ import { sha256Hex } from '../src/server/lib/keys';
 import { mcpAtRestApi } from '../src/server/routes/mcp';
 import { callRoutes } from '../src/server/routes/calls';
 import { d1 } from './sqlite-d1';
+import { executionCtx } from './edge-cache';
 
 // A claude.ai connector set up with https://call4.me/api/calls signed in, then failed every MCP
 // handshake for days (Nov 22-24, 2026): claude.ai showed its user a failed connection, never the
@@ -25,7 +26,7 @@ async function setup(t: TestContext) {
   t.mock.method(console, 'warn', () => {});
   // Every real request names its host, which the MCP server's DNS-rebinding guard checks.
   const request = (path: string, init: RequestInit = {}) =>
-    app.request(`https://call4.me${path}`, { ...init, headers: { host: 'call4.me', ...(init.headers as Record<string, string>) } }, { DB: db, CANONICAL_HOST: 'call4.me' } as Env);
+    app.request(`https://call4.me${path}`, { ...init, headers: { host: 'call4.me', ...(init.headers as Record<string, string>) } }, { DB: db, CANONICAL_HOST: 'call4.me' } as Env, executionCtx);
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
     request(path, { method: 'POST', headers: { 'content-type': 'application/json', accept: MCP_ACCEPT, ...headers }, body: JSON.stringify(body) });
   return { request, post, lines };

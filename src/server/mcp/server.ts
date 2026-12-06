@@ -18,6 +18,7 @@ import { NumberError, numbers, type NumberView, type OwnNumberView, type Pending
 import { getCallRecordings } from '../services/recordings';
 import { scheduledCalls, scheduledText, scheduledView, type ScheduledInput } from '../services/scheduled';
 import { errorText } from '../lib/errors';
+import { outlive } from '../lib/outlive';
 
 /**
  * The call4me MCP server: the handful of tools a coding agent needs to make a phone call
@@ -66,6 +67,8 @@ export async function withCurrentToolNames(req: Request): Promise<Request> {
 
 export interface McpDeps {
   env: Env;
+  /** The request's: a number change is carried on through waitUntil when the agent's client gives up waiting (lib/outlive.ts). */
+  ctx: Pick<ExecutionContext, 'waitUntil'>;
   origin: string;
   account: Account;
   /** Built on first use: only the credit tools need Stripe. */
@@ -486,7 +489,7 @@ function registerPurchaseTools(server: McpServer, deps: McpDeps, guard: (fn: () 
     titled({ title: 'Buy a phone number', description: buyNumberDescription, inputSchema: buyNumberInput, annotations: OPEN }),
     (async (args: { country: string; area_code?: string }) =>
       guard(async () => {
-        const bought = await numbers(env).buy(account, { country: args.country, areaCode: args.area_code });
+        const bought = await outlive(deps.ctx, numbers(env).buy(account, { country: args.country, areaCode: args.area_code }));
         const balance = await accounts(env.DB).balanceCents(account.id);
         if (bought.pending) {
           return ok(
@@ -503,7 +506,7 @@ function registerPurchaseTools(server: McpServer, deps: McpDeps, guard: (fn: () 
     titled({ title: 'Release a phone number', description: releaseNumberDescription, inputSchema: releaseNumberInput, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } }),
     (async (args: { number: string }) =>
       guard(async () => {
-        const released = await numbers(env).release(account, args.number);
+        const released = await outlive(deps.ctx, numbers(env).release(account, args.number));
         if (released.replaced_by === undefined) return ok(`released ${released.number}; its monthly charge has stopped.`, { released });
         const swapped = released.replaced_by
           ? `the account's new free number is ${released.replaced_by.number}. Ask the user to save it as their call4me contact in place of the old one`

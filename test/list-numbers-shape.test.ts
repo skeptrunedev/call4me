@@ -6,6 +6,7 @@ import { DESTINATION_PRICE_CENTS } from '../src/server/lib/rates';
 import type { Surface } from '../src/server/services/intake';
 import type { Account } from '../src/server/services/accounts';
 import { d1 } from './sqlite-d1';
+import { executionCtx } from './edge-cache';
 
 // The server imports the voice session, whose base class only exists on Workers.
 const workerModule = `export class DurableObject {
@@ -30,7 +31,7 @@ const db = d1();
 await db.prepare(`INSERT INTO numbers (id, account_id, phone_number, country, number_type, included, monthly_cents, status, created_at) VALUES ('n1', 'acct_alice', '+12025550111', 'US', 'local', 1, 0, 'active', 0)`).run();
 await db.prepare(`INSERT INTO number_offers (country, available, reason, upfront_cents, monthly_cents, checked_at) VALUES ('GB', 1, NULL, 100, 100, 0)`).run();
 const handler = (account: Account, surface: Surface = 'agents') =>
-  createMcpHandler(() => createCall4meServer({ env: { DB: db, PRICE_PER_MINUTE_CENTS: '25' } as unknown as Env, surface, origin: 'https://call4.me', account, stripe: () => { throw new Error('no stripe in tests'); } }), { legacy: 'stateless' });
+  createMcpHandler(() => createCall4meServer({ ctx: executionCtx, env: { DB: db, PRICE_PER_MINUTE_CENTS: '25' } as unknown as Env, surface, origin: 'https://call4.me', account, stripe: () => { throw new Error('no stripe in tests'); } }), { legacy: 'stateless' });
 
 async function rpc(account: Account, method: string, params: Record<string, unknown> = {}, surface: Surface = 'agents'): Promise<Record<string, unknown>> {
   const res = await handler(account, surface).fetch(

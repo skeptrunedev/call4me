@@ -10,6 +10,7 @@ import { pricePerMinute } from '../services/dialer';
 import { zdrPrice } from '../lib/rates';
 import { PROFILE_FIELDS, type ProfileKey } from '../services/intake';
 import { NumberError, numbers } from '../services/numbers';
+import { outlive } from '../lib/outlive';
 import { ProfileError, profiles } from '../services/profiles';
 import { MIN_TOPUP_CENTS, parseAmountCents, reloadOf, topups, TopupError } from '../services/topups';
 import { addCreditsAccount, addCreditsPath, validUnsubscribe } from '../services/drip';
@@ -194,7 +195,7 @@ pub.post('/account/numbers', async (c) => {
   if (!account) return c.redirect('/login?next=/account', 302);
   const form = await c.req.formData();
   try {
-    await numbers(c.env).buy(account, { country: field(form, 'country', 2) });
+    await outlive(c.executionCtx, numbers(c.env).buy(account, { country: field(form, 'country', 2) }));
     return c.redirect('/account', 303);
   } catch (err) {
     if (err instanceof NumberError) return accountPage(c, account, { numberError: err.message });
@@ -207,7 +208,7 @@ pub.post('/account/numbers/release', async (c) => {
   if (!account) return c.redirect('/login?next=/account', 302);
   const form = await c.req.formData();
   try {
-    await numbers(c.env).release(account, field(form, 'number', 40));
+    await outlive(c.executionCtx, numbers(c.env).release(account, field(form, 'number', 40)));
     return c.redirect('/account', 303);
   } catch (err) {
     if (err instanceof NumberError) return accountPage(c, account, { numberError: err.message });

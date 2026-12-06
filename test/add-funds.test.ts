@@ -3,6 +3,7 @@ import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import type { Account } from '../src/server/services/accounts';
+import { executionCtx } from './edge-cache';
 
 // The server imports the voice session, whose base class only exists on Workers.
 const workerModule = `export class DurableObject {
@@ -40,7 +41,7 @@ const stripe = {
 type LineItem = { price_data: { product: string } };
 
 const account = { id: 'acct_test', email: 'test@example.com' } as Account;
-const handler = createMcpHandler(() => createCall4meServer({ env: { DB: db } as unknown as Env, origin: 'https://call4.me', account, stripe: () => stripe as never }), { legacy: 'stateless' });
+const handler = createMcpHandler(() => createCall4meServer({ ctx: executionCtx, env: { DB: db } as unknown as Env, origin: 'https://call4.me', account, stripe: () => stripe as never }), { legacy: 'stateless' });
 
 async function rpc(method: string, params: Record<string, unknown> = {}): Promise<{ result?: Record<string, unknown>; error?: { message: string } }> {
   const res = await handler.fetch(

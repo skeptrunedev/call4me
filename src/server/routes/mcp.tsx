@@ -25,7 +25,7 @@ const allowedHosts = (c: AppContext) => [c.env.CANONICAL_HOST, ...legacyHosts(c.
 async function serve(c: AppContext, account: Account, surface: Surface = 'agents'): Promise<Response> {
   const rejected = hostHeaderValidationResponse(c.req.raw, allowedHosts(c));
   if (rejected) return rejected;
-  const handler = createMcpHandler(() => createCall4meServer({ env: c.env, origin: origin(c), account, stripe: () => stripeFor(c), surface }), {
+  const handler = createMcpHandler(() => createCall4meServer({ env: c.env, ctx: c.executionCtx, origin: origin(c), account, stripe: () => stripeFor(c), surface }), {
     legacy: 'stateless',
     onerror: (err) => console.warn('mcp', String(err)),
   });

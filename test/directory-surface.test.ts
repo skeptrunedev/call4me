@@ -3,6 +3,7 @@ import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import type { Account } from '../src/server/services/accounts';
+import { executionCtx } from './edge-cache';
 
 // The server imports the voice session, whose base class only exists on Workers.
 const workerModule = `export class DurableObject {
@@ -21,7 +22,7 @@ const { catalog } = await import('../src/server/services/intake');
 const account = { id: 'acct_test', email: 'test@example.com' } as Account;
 
 async function rpc(surface: 'agents' | 'chatgpt' | 'claude', method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
-  const handler = createMcpHandler(() => createCall4meServer({ env: {} as Env, origin: 'https://call4.me', account, stripe: () => { throw new Error('no stripe in tests'); }, surface }), { legacy: 'stateless' });
+  const handler = createMcpHandler(() => createCall4meServer({ ctx: executionCtx, env: {} as Env, origin: 'https://call4.me', account, stripe: () => { throw new Error('no stripe in tests'); }, surface }), { legacy: 'stateless' });
   const res = await handler.fetch(
     new Request('https://call4.me/chatgpt/mcp', {
       method: 'POST',
@@ -90,7 +91,7 @@ test('relaying an answer to the business is open-world, and saving the profile c
 });
 
 test('the ChatGPT instructions ask only for what a call needs', async () => {
-  const handler = (await import('@modelcontextprotocol/server')).createMcpHandler(() => createCall4meServer({ env: {} as Env, origin: 'https://call4.me', account, stripe: () => { throw new Error('no stripe'); }, surface: 'chatgpt' }), { legacy: 'stateless' });
+  const handler = (await import('@modelcontextprotocol/server')).createMcpHandler(() => createCall4meServer({ ctx: executionCtx, env: {} as Env, origin: 'https://call4.me', account, stripe: () => { throw new Error('no stripe'); }, surface: 'chatgpt' }), { legacy: 'stateless' });
   const res = await handler.fetch(new Request('https://call4.me/chatgpt/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }) }));
   const text = await res.text();
   const json = JSON.parse(text.startsWith('{') ? text : text.split('\n').find((l) => l.startsWith('data: '))!.slice(6)) as { result: { instructions: string } };
@@ -135,7 +136,7 @@ test('the Claude server books doctor and dentist appointments, with the insuranc
 
 test('only accounts approved for sales calls are told they may pitch businesses', async () => {
   const instructionsFor = async (who: Account) => {
-    const handler = (await import('@modelcontextprotocol/server')).createMcpHandler(() => createCall4meServer({ env: {} as Env, origin: 'https://call4.me', account: who, stripe: () => { throw new Error('no stripe'); } }), { legacy: 'stateless' });
+    const handler = (await import('@modelcontextprotocol/server')).createMcpHandler(() => createCall4meServer({ ctx: executionCtx, env: {} as Env, origin: 'https://call4.me', account: who, stripe: () => { throw new Error('no stripe'); } }), { legacy: 'stateless' });
     const res = await handler.fetch(new Request('https://call4.me/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }) }));
     const text = await res.text();
     return (JSON.parse(text.startsWith('{') ? text : text.split('\n').find((l) => l.startsWith('data: '))!.slice(6)) as { result: { instructions: string } }).result.instructions;

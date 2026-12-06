@@ -7,6 +7,7 @@ import type { AppEnv } from '../src/server/lib/context';
 import { sha256Hex } from '../src/server/lib/keys';
 import type { Account } from '../src/server/services/accounts';
 import { d1 } from './sqlite-d1';
+import { executionCtx } from './edge-cache';
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -80,7 +81,7 @@ test("before has to be one of the account's own calls", async () => {
 test('call4me_list_calls pages the same way and says how to see older calls', async () => {
   const account = (await db.prepare(`SELECT * FROM accounts WHERE id = 'acct_alice'`).first()) as Account;
   const rpc = async (args: Record<string, unknown>) => {
-    const handler = createMcpHandler(() => createCall4meServer({ env: { DB: db, PRICE_PER_MINUTE_CENTS: '25' } as unknown as Env, surface: 'agents', origin: 'https://call4.me', account, stripe: () => { throw new Error('no stripe'); } }), { legacy: 'stateless' });
+    const handler = createMcpHandler(() => createCall4meServer({ ctx: executionCtx, env: { DB: db, PRICE_PER_MINUTE_CENTS: '25' } as unknown as Env, surface: 'agents', origin: 'https://call4.me', account, stripe: () => { throw new Error('no stripe'); } }), { legacy: 'stateless' });
     const res = await handler.fetch(new Request('https://call4.me/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'call4me_list_calls', arguments: args } }) }));
     const text = await res.text();
     const json = text.startsWith('{') ? text : text.split('\n').find((l) => l.startsWith('data: '))!.slice(6);

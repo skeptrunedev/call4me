@@ -3,6 +3,7 @@ import { bearerAccount } from '../lib/auth';
 import { origin, type AppContext, type AppEnv } from '../lib/context';
 import { buyNumberInput, confirmVerificationInput, numberPath, numbersPath, ownNumberInput, ownNumberPath, ownNumbersPath, ownNumberVerifyPath, releaseNumberInput, sendVerificationInput } from '../lib/number-schema';
 import { NumberError, numbers } from '../services/numbers';
+import { outlive } from '../lib/outlive';
 
 /** The account's phone numbers over HTTP: the same operations as the MCP number tools. */
 export const numberRoutes = new Hono<AppEnv>();
@@ -35,7 +36,7 @@ numberRoutes.post(numbersPath, async (c) => {
   const input = buyNumberInput.safeParse(await c.req.json().catch(() => null));
   if (!input.success) return c.json({ error: 'send JSON like {"country": "NL"}, optionally with "area_code"' }, 400);
   try {
-    const bought = await numbers(c.env).buy(account, { country: input.data.country, areaCode: input.data.area_code });
+    const bought = await outlive(c.executionCtx, numbers(c.env).buy(account, { country: input.data.country, areaCode: input.data.area_code }));
     // A number abroad is paid for and then reviewed by the carrier: accepted, not yet created.
     return bought.pending ? c.json({ pending: bought.pending }, 202) : c.json(bought.number, 201);
   } catch (err) {
@@ -49,7 +50,7 @@ numberRoutes.delete(numberPath.replace('{number}', ':number'), async (c) => {
   const input = releaseNumberInput.safeParse({ number: c.req.param('number') });
   if (!input.success) return c.json({ error: 'invalid number' }, 400);
   try {
-    return c.json(await numbers(c.env).release(account, input.data.number));
+    return c.json(await outlive(c.executionCtx, numbers(c.env).release(account, input.data.number)));
   } catch (err) {
     return failure(c, err);
   }
