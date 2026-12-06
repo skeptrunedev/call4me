@@ -102,3 +102,23 @@ test('a number an earlier first call left behind becomes the account\'s free num
   await assert.rejects(numbers(env(db)).adoptIncluded(alice, '+14153903398'), /already has a free number/);
   await assert.rejects(numbers(env(db)).adoptIncluded({ id: 'acct_bob', email: 'bob@example.com' } as Account, '+14153903398'), /already on an account/);
 });
+
+test('a number the account bought becomes its free one when we lost the free one: it stops renewing', async () => {
+  // Dec 6: a free number swap cut off mid-way left an account with no free number, and its owner
+  // bought (302) 412-4923 in its place. Adopting that number makes it the free one.
+  const db = d1();
+  carrier(() => 'success');
+  const at = Date.now();
+  await db
+    .prepare(`INSERT INTO numbers (id, account_id, phone_number, country, number_type, included, monthly_cents, paid_through, status, created_at, renewal_notice_at) VALUES ('n_bought', 'acct_alice', '+13024124923', 'US', 'local', 0, 50, ?, 'active', ?, ?)`)
+    .bind(at + 30 * 86_400_000, at, at)
+    .run();
+  const view = await numbers(env(db)).adoptIncluded(alice, '+13024124923');
+  assert.equal(view.included, true);
+  const row = await db.prepare(`SELECT included, monthly_cents, paid_through, renewal_notice_at, status FROM numbers WHERE id = 'n_bought'`).first();
+  assert.deepEqual({ ...row }, { included: 1, monthly_cents: 0, paid_through: null, renewal_notice_at: null, status: 'active' });
+  assert.equal(await numbers(env(db)).ensureIncluded(alice, '+13025550100'), '+13024124923');
+  // Someone else's bought number is still theirs.
+  await db.prepare(`INSERT INTO numbers (id, account_id, phone_number, country, number_type, included, monthly_cents, paid_through, status, created_at) VALUES ('n_bob', 'acct_bob', '+13024120000', 'US', 'local', 0, 50, ?, 'active', ?)`).bind(at + 30 * 86_400_000, at).run();
+  await assert.rejects(numbers(env(db)).adoptIncluded({ id: 'acct_carol', email: 'carol@example.com' } as Account, '+13024120000'), /already on an account/);
+});

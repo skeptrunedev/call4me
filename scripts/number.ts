@@ -9,7 +9,9 @@
  *
  * adopt makes a US number already on our carrier account and connection the account's free first
  * number: one whose order the carrier finished after the first call that placed it stopped
- * waiting, before services/numbers.ts ensureIncluded recorded orders first.
+ * waiting, before services/numbers.ts ensureIncluded recorded orders first. A US number the account
+ * bought itself becomes its free one too and stops renewing, for an account that lost its free
+ * number to us.
  *
  * release gives numbers no account holds back to the carrier, so they stop billing: ones such an
  * order left behind. It refuses any number an account holds (pending or active), and any the

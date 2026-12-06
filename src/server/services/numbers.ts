@@ -805,12 +805,26 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
      * Make `number`, already on our carrier account and our connection, the account's free number:
      * for an order that completed after its first call stopped waiting (before ensureIncluded
      * recorded orders first). Refuses an account that has a free number, or a number held already.
+     * A US number the account bought itself becomes its free one too, and stops renewing: for an
+     * account that lost its free number to us (on Dec 6 a swap cut off mid-way left one with none,
+     * and its owner bought a number in its place).
      */
     async adoptIncluded(account: Account, number: string): Promise<NumberView> {
       const p = checkDialable(number);
       if (!p.ok || !isHome(p.e164)) throw new NumberError(`${number} is not a US or Canadian number`);
       const current = await includedRow(account.id);
       if (current) throw new NumberError(`${account.email} already has a free number, ${formatPhone(current.phone_number)} (${current.status})`, 409);
+      const bought = await db
+        .prepare(`SELECT id FROM numbers WHERE account_id = ? AND phone_number = ? AND status = 'active' AND included = 0 AND country = 'US' AND number_type = 'local'`)
+        .bind(account.id, p.e164)
+        .first<{ id: string }>();
+      if (bought) {
+        await db
+          .prepare(`UPDATE numbers SET included = 1, monthly_cents = 0, paid_through = NULL, renewal_notice_at = NULL, renewal_email_sent_at = NULL, renewal_email_rejected_at = NULL, renewal_email_claim_until = NULL WHERE id = ?`)
+          .bind(bought.id)
+          .run();
+        return numberView((await db.prepare(`SELECT * FROM numbers WHERE id = ?`).bind(bought.id).first<NumberRow>())!);
+      }
       const held = await db.prepare(`SELECT account_id FROM numbers WHERE phone_number = ? AND status IN ('pending', 'active')`).bind(p.e164).first();
       if (held) throw new NumberError(`${formatPhone(p.e164)} is already on an account`, 409);
       const owned = await provider.ownedNumber(p.e164);
