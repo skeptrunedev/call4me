@@ -4,7 +4,7 @@
  *
  *   npm run number -- buy <email> <country> [--gift] [--local|--staging]
  *   npm run number -- adopt <email> <number> [--local|--staging]
- *   npm run number -- release <number>... [--local|--staging]
+ *   npm run number -- release <number>... [--dry-run] [--local|--staging]
  *   npm run number -- share|unshare <number> [--local|--staging]
  *
  * adopt makes a US number already on our carrier account and connection the account's free first
@@ -13,7 +13,7 @@
  *
  * release gives numbers no account holds back to the carrier, so they stop billing: ones such an
  * order left behind. It refuses any number an account holds (pending or active), and any the
- * carrier doesn't have on this environment's connection.
+ * carrier doesn't have on this environment's connection. --dry-run only says which it would give back.
  *
  * --gift credits the price back, so the number costs them nothing today (its monthly renewal still
  * comes from their balance, as for any bought number). buy needs TELNYX_API_KEY and
@@ -53,7 +53,7 @@ if (command === 'share' || command === 'unshare') {
   process.exit(0);
 }
 
-const usage = 'usage: npm run number -- buy <email> <country> [--gift] [--local|--staging]\n       npm run number -- adopt <email> <number> [--local|--staging]\n       npm run number -- release <number>... [--local|--staging]\n       npm run number -- share|unshare <number> [--local|--staging]';
+const usage = 'usage: npm run number -- buy <email> <country> [--gift] [--local|--staging]\n       npm run number -- adopt <email> <number> [--local|--staging]\n       npm run number -- release <number>... [--dry-run] [--local|--staging]\n       npm run number -- share|unshare <number> [--local|--staging]';
 
 if (command === 'release') {
   const listed = args.filter((a) => !a.startsWith('--')).slice(1);
@@ -72,6 +72,10 @@ if (command === 'release') {
     if (reason) {
       console.error(`kept ${formatPhone(e164)}: ${reason}`);
       refused++;
+      continue;
+    }
+    if (flags.has('--dry-run')) {
+      console.log(`would release ${formatPhone(e164)}: on our carrier account, held by no account`);
       continue;
     }
     await carrier.releaseNumber(e164);
