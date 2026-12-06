@@ -41,9 +41,9 @@ export async function mintKey(accountId: string): Promise<string> {
 }
 const key = await mintKey(business.id);
 
-/** A request to staging's API, as the business account unless `token` is another account's key. */
-export async function call(method: string, path: string, body?: unknown, token = key): Promise<any> {
-  const res = await fetch(`${api}${path}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+/** A request to staging's API, as the business account unless `token` is another account's key; `signal` gives up on it. */
+export async function call(method: string, path: string, body?: unknown, token = key, signal?: AbortSignal): Promise<any> {
+  const res = await fetch(`${api}${path}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal });
   const json = (await res.json().catch(() => ({ error: `HTTP ${res.status}` }))) as any;
   if (!res.ok) throw new Error(`${method} ${path}: ${json.error ?? res.status}`);
   return json;
