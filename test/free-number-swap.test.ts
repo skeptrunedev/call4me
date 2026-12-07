@@ -68,13 +68,25 @@ test('releasing the free number swaps it for a new one in the same area code, ne
 test(`the free number swaps once every ${FREE_NUMBER_SWAP_DAYS} days`, async () => {
   await addNumber('num_free', OLD);
   const at = Date.now();
-  await numbers(env).swapIncluded(alice, at);
+  await numbers(env).swapIncluded(alice, { at });
   forSale = ['+16015550199'];
-  await assert.rejects(numbers(env).swapIncluded(alice, at + (FREE_NUMBER_SWAP_DAYS - 1) * DAY), rejected(429, /swapped again from/));
+  await assert.rejects(numbers(env).swapIncluded(alice, { at: at + (FREE_NUMBER_SWAP_DAYS - 1) * DAY }), rejected(429, /swapped again from/));
   assert.equal((await row(NEW))!.status, 'active');
-  const again = await numbers(env).swapIncluded(alice, at + FREE_NUMBER_SWAP_DAYS * DAY);
+  const again = await numbers(env).swapIncluded(alice, { at: at + FREE_NUMBER_SWAP_DAYS * DAY });
   assert.equal(again.e164, NEW);
   assert.equal(again.replaced_by?.e164, '+16015550199');
+});
+
+test('a swap we make for them does not wait out the days since their last one', async () => {
+  await addNumber('num_free', OLD);
+  const at = Date.now();
+  await numbers(env).swapIncluded(alice, { at });
+  forSale = ['+16015550199'];
+  const again = await numbers(env).swapIncluded(alice, { at: at + DAY, anyTime: true });
+  assert.equal(again.e164, NEW);
+  assert.equal(again.replaced_by?.e164, '+16015550199');
+  assert.equal(searches.at(-1)!.get('filter[national_destination_code]'), '601');
+  assert.deepEqual(deleted, [`carrier:${OLD}`, `carrier:${NEW}`]);
 });
 
 test('a call in progress keeps its number: no swap until it ends', async () => {

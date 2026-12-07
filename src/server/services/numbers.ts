@@ -703,17 +703,19 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
      * called (Dec 1). Like release, the old number goes back to the carrier first, so calls and
      * callbacks to it stop reaching call4me, and the new one is never that same number. Each swap
      * buys a number, so an account swaps once every FREE_NUMBER_SWAP_DAYS, and never during a call,
-     * which would lose the number it goes out from. A new number the carrier is still setting up
-     * activates by itself (settle); when the carrier can't sell one, the next call gets one.
+     * which would lose the number it goes out from. `anyTime` skips that wait for a swap we make for
+     * them (the number CLI): Chandler's second number was labeled too, six days after his first swap.
+     * A new number the carrier is still setting up activates by itself (settle); when the carrier
+     * can't sell one, the next call gets one.
      */
-    async swapIncluded(account: Account, at = now()): Promise<NumberView & { replaced_by: NumberView | null }> {
+    async swapIncluded(account: Account, { at = now(), anyTime = false }: { at?: number; anyTime?: boolean } = {}): Promise<NumberView & { replaced_by: NumberView | null }> {
       const row = await includedRow(account.id);
       if (!row) throw new NumberError('the account has no free number yet; its first call gets one', 404);
       if (row.status === 'pending') throw new NumberError(`${formatPhone(row.phone_number)} is still being set up by the phone carrier; it can be swapped once it's active`, 409);
       if (row.shared) throw new NumberError(`${formatPhone(row.phone_number)} is shared with other accounts and cannot be swapped`, 409);
       const last = (await db.prepare(`SELECT MAX(swapped_at) AS at FROM numbers WHERE account_id = ?`).bind(account.id).first<{ at: number | null }>())?.at;
       const nextSwap = last ? last + FREE_NUMBER_SWAP_DAYS * DAY : 0;
-      if (at < nextSwap) throw new NumberError(`the free number was swapped on ${day(last!)}; it can be swapped again from ${day(nextSwap)}`, 429);
+      if (!anyTime && at < nextSwap) throw new NumberError(`the free number was swapped on ${day(last!)}; it can be swapped again from ${day(nextSwap)}`, 429);
       if (await db.prepare(`SELECT 1 FROM calls WHERE account_id = ? AND status IN ('queued', 'dialing', 'in_progress')`).bind(account.id).first()) {
         throw new NumberError(`a call is in progress from ${formatPhone(row.phone_number)}; swap it once the call ends`, 409);
       }
