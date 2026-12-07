@@ -194,7 +194,7 @@ export function redact(text: string, secrets: string[]): string {
  * What a call costs: every started minute at the call's price, except whole minutes spent on hold,
  * which are half price. `holdSeconds` beyond the call's length are ignored.
  */
-function billedCents(talkSeconds: number, pricePerMinuteCents: number, holdSeconds = 0): number {
+export function billedCents(talkSeconds: number, pricePerMinuteCents: number, holdSeconds = 0): number {
   const minutes = Math.ceil(talkSeconds / 60);
   const holdMinutes = Math.min(minutes, Math.floor(Math.min(holdSeconds, talkSeconds) / 60));
   return (minutes - holdMinutes) * pricePerMinuteCents + Math.ceil((holdMinutes * pricePerMinuteCents) / 2);
