@@ -33,6 +33,11 @@ export function callEnded(err: unknown): boolean {
   return err instanceof TelnyxError && err.status === 422 && /no longer active/i.test(err.detail);
 }
 
+/** Telnyx refused a stream because the call's one slot is taken: "Limit of maximum concurrent bidirectional RTP streaming session reached (1)". */
+export function streamSlotTaken(err: unknown): boolean {
+  return err instanceof TelnyxError && err.status === 422 && /maximum concurrent .*streaming/i.test(err.detail);
+}
+
 async function call<T>(env: TelnyxEnv, method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     method,

@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Raindrop, type Interaction } from 'raindrop-ai';
 import { ACTIVE, callStore, ceilingAt, LIMITS, redact, type CallRow, type TranscriptLine } from '../services/call-store';
-import { callEnded, telnyx } from '../lib/telnyx';
+import { callEnded, streamSlotTaken, telnyx } from '../lib/telnyx';
 import { beepFrames, dtmfFrames, FRAME_MS, pcmuAudible, pcmuMs } from './dtmf';
 import { FillerGate, TALKING_MS, type GateOut, type Line } from './filler-gate';
 import { InputPace } from './input-pace';
@@ -150,6 +150,13 @@ const MAX_HOLDING_LINES = 1;
  */
 const HEARTBEAT_MS = 20_000;
 const REATTACH_WAIT_MS = 15_000;
+/**
+ * Telnyx frees a call's one stream slot a moment after its stop answers, so a start right behind
+ * the stop can still be refused as taken (startStream): asked again this much later, then twice
+ * that, and so on, STREAM_START_ATTEMPTS times in all, well inside REATTACH_WAIT_MS.
+ */
+const STREAM_SLOT_RETRY_MS = 1_000;
+const STREAM_START_ATTEMPTS = 4;
 /**
  * GPT-Live closes every session this long after it starts, as "expired": its docs give the reason
  * but not the length. call_f7ihvt0ubr23hf6e (2026-11-15, American Airlines) held two hours on one
@@ -2381,7 +2388,7 @@ export class VoiceSession extends DurableObject<Env> {
         if (hungUp) this.mark('the call ended with its stream; not reattaching');
         else {
           console.warn('reattaching the media stream', s.callId);
-          await telnyx(this.env).startStreaming(s.controlId, s.streamUrl).catch((err) => console.warn('reattach failed', s.callId, String(err)));
+          await this.startStream(s.callId, s.controlId, s.streamUrl);
         }
         // Recorded once Telnyx has been asked, not before: an instance reset between the stop and the
         // start (an overloaded one is) left "reattached" recorded with no stream asked for, and the next
@@ -2399,6 +2406,27 @@ export class VoiceSession extends DurableObject<Env> {
       return;
     }
     await this.fail('lost the call audio and could not reconnect it');
+  }
+
+  /**
+   * Ask Telnyx to stream the call here again, asking again while it refuses because the stopped
+   * stream still holds the call's one slot: BendBroadband's start, 0.1s after a stop that went
+   * through, was refused that way, and the call failed (call_1ys5e2erdl18dix2, 2026-12-07).
+   */
+  private async startStream(callId: string, controlId: string, streamUrl: string): Promise<void> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await telnyx(this.env).startStreaming(controlId, streamUrl);
+        if (attempt > 1) console.warn('reattached the media stream once its slot was free', callId, `attempt ${attempt}`);
+        return;
+      } catch (err) {
+        if (!streamSlotTaken(err) || attempt === STREAM_START_ATTEMPTS) {
+          console.warn('reattach failed', callId, String(err));
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, STREAM_SLOT_RETRY_MS * attempt));
+      }
+    }
   }
 
   async alarm(): Promise<void> {

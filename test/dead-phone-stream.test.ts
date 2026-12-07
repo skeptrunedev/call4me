@@ -121,6 +121,39 @@ test("a dead stream is stopped before the call's stream is started again", async
   assert.equal(telnyx[1].body.stream_url, 'wss://voice.call4.me/voice/stream/dead_stream_test/token');
 });
 
+// BendBroadband (call_1ys5e2erdl18dix2, 2026-12-07): the stream died 4s after a menu key, the stop
+// went through, and the start 0.1s behind it was still refused with "Limit of maximum concurrent
+// bidirectional RTP streaming session reached (1)": Telnyx frees the slot a moment after the stop
+// answers. That was the call's one reattach, and it failed 15s later.
+test('a start refused because the stopped stream still holds the slot is asked again', async (t) => {
+  const h = harness(t);
+  const db = h.session.env.DB;
+  await db.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at, answered_at) VALUES ('dead_stream_test', 'acct_alice', '+14155550100', 'Test store', 'Ask', '{}', 'in_progress', 0, ?)`).bind(Date.now()).run();
+  Object.assign(h.session.setup, { controlId: 'v3:control', streamUrl: 'wss://voice.call4.me/voice/stream/dead_stream_test/token' });
+  const telnyx: string[] = [];
+  let slotFreeAt = Infinity;
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    const action = new URL(String(input)).pathname.replace('/v2/calls/v3%3Acontrol/actions/', '');
+    telnyx.push(action);
+    if (action === 'streaming_stop') slotFreeAt = Date.now() + 500;
+    if (action === 'streaming_start' && Date.now() < slotFreeAt) {
+      return new Response(JSON.stringify({ errors: [{ title: 'Unprocessable entity', detail: 'Limit of maximum concurrent bidirectional RTP streaming session reached (1)' }] }), { status: 422 });
+    }
+    return new Response('{}', { status: 200 });
+  });
+  await h.frames(3_000);
+  await h.quiet(8_000);
+  const recovering = h.session.alarm();
+  for (let i = 0; i < 100 && telnyx.length < 3; i++) {
+    t.mock.timers.tick(100);
+    await flush();
+  }
+  await recovering;
+  assert.deepEqual(telnyx, ['streaming_stop', 'streaming_start', 'streaming_start'], 'the start is asked again once the slot is free');
+  const row = await db.prepare(`SELECT status FROM calls WHERE id = 'dead_stream_test'`).first();
+  assert.equal(row.status, 'in_progress');
+});
+
 // Gustavo (call_3tai2urataie5tve, 2026-11-18): the call rang out and its stream closed with it, and
 // the heartbeat ran 1.2s after Telnyx's hang-up, before the hang-up had reached the call's row.
 // Telnyx refused the stop and then the start as "no longer active", and the log read "reattach failed".
