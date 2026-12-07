@@ -59,6 +59,7 @@
     "test": "node --import tsx --test test/*.test.ts",
     "test:menu:live": "tsx scripts/eval-menu-recovery.ts",
     "test:speech-menu:live": "tsx scripts/eval-speech-menu.ts",
+    "test:backchannel:live": "tsx scripts/eval-backchannel.ts",
     "build:site": "tsx scripts/build-site.tsx"
   },
   "dependencies": {

@@ -2035,6 +2035,33 @@ test("on an automated line the caller's filler never reaches the phone or the tr
   assert.equal(person.said, 'Okay. Schedule a repair.');
 });
 
+test("to a person, the caller's listening sounds over their sentence stay off the line, and its answer once they've finished plays", async (t) => {
+  // Rebel Fund (Dec 6): "Oh, about five" / "Yeah." / "pounds." GPT-Live says such words in the
+  // pauses people leave mid-sentence, and the person stops for them.
+  const { h, play, words } = await outboundPickup(t);
+  await h.session.machineDetected('human', new Date(Date.now()).toISOString());
+  const media = () => h.session.phone.sent.filter((m: any) => m.event === 'media' && m.media.payload === LOUD).length;
+  await words('caller', ' Hi, do you carry dry ice?');
+  await play(1_000, (ms) => ({ caller: ms < 800 }));
+  assert.equal(media(), 40);
+  // They talk from 1s, pause 200ms at 2s, and go on: the caller's "Yeah." comes in the pause.
+  const theirs = (ms: number) => (ms >= 1_000 && ms < 2_000) || (ms >= 2_200 && ms < 3_200);
+  await play(1_950, (ms) => ({ them: theirs(ms) }));
+  await words('them', 'Oh, about five');
+  await words('caller', ' Yeah.');
+  await play(2_400, (ms) => ({ them: theirs(ms), caller: ms >= 2_050 && ms < 2_250 }));
+  await words('them', ' pounds. Do you want some set aside?');
+  await play(4_000, (ms) => ({ them: theirs(ms) }));
+  assert.equal(media(), 40, '"Yeah." over their sentence never reaches the line');
+  // A smack of the lips on its own, then the answer, once they've finished asking.
+  await words('caller', ' [lip smack]');
+  await play(4_400, (ms) => ({ caller: ms >= 4_000 && ms < 4_100 }));
+  await words('caller', ' Yeah.');
+  await play(5_000, (ms) => ({ caller: ms >= 4_500 && ms < 4_700 }));
+  assert.equal(media(), 50, 'the answer plays, the lone sound does not');
+  assert.equal(h.session.transcript.filter((l: any) => l.role === 'caller').map((l: any) => l.text).join(' '), 'Hi, do you carry dry ice? Yeah.');
+});
+
 test("before the carrier knows who answered, a backchannel over their greeting stays off the line until the caller's first word", async (t) => {
   // call_67h6k5zknkes4ha6: "Mm-hmm" over GE's greeting at +2.8s; the carrier heard a machine at +3.9s.
   const { h, play, words } = await outboundPickup(t);

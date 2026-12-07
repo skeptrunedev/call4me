@@ -271,7 +271,7 @@ export class HoldMeter {
   private settleCaller(): HoldChange | null {
     const mine = this.mine.trim();
     this.mine = '';
-    if (!mine || acknowledges(mine) || judgeFiller(mine, true) === 'filler') return null;
+    if (!mine || acknowledges(mine) || judgeFiller(mine, true, 'automated') === 'filler') return null;
     this.theirs = '';
     this.sentences = 0;
     if (this.since !== null && this.speechAt !== null) return this.end(this.speechAt);

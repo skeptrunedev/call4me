@@ -3,7 +3,7 @@ import { Raindrop, type Interaction } from 'raindrop-ai';
 import { ACTIVE, callStore, ceilingAt, LIMITS, redact, type CallRow, type TranscriptLine } from '../services/call-store';
 import { callEnded, telnyx } from '../lib/telnyx';
 import { beepFrames, dtmfFrames, FRAME_MS, pcmuAudible, pcmuMs } from './dtmf';
-import { FillerGate, type GateOut } from './filler-gate';
+import { FillerGate, TALKING_MS, type GateOut, type Line } from './filler-gate';
 import { InputPace } from './input-pace';
 import { kind, Tally } from './tally';
 import { Playout } from './playout';
@@ -110,6 +110,8 @@ const UNANSWERED_MS = 45_000;
 const VOICEMAIL_QUIET_MS = 6_000;
 /** Quiet after a greeting's "leave a message" before its recording counts as started, beep or not (greetingWaiting). */
 const GREETING_QUIET_MS = 4_000;
+/** Who the filler gate kept the caller's words from, for the call's log. */
+const HEARD_BY: Record<Line, string> = { automated: 'an automated line', talking: 'a person still talking', waiting: 'a person waiting on the caller' };
 /**
  * A menu gets its keypad choice once the recording has paused: its audio quiet this long, and its
  * transcript (which trails the audio by about a second) settled too. Menus take keys while they
@@ -342,7 +344,7 @@ export class VoiceSession extends DurableObject<Env> {
   /** Until when keypad tones are playing; the caller's audio is held off the line until then. */
   private keysPlayingUntil = 0;
   private lastOutputAt = 0;
-  /** On an automated line or over a greeting, the caller's speech waits here until its words show it isn't only "mm-hmm" or "okay" (holdsFiller). */
+  /** The caller's speech that may say nothing to whoever hears it ("mm-hmm" on an automated line or over a person still talking, a lone "[sigh]") waits here until its words are known (hearer). */
   private fillerGate = new FillerGate();
   private endingCall = false;
   /** Back-office bookkeeping for starting it ourselves when the voice model skips a hand-off (handoff.ts). */
@@ -1163,11 +1165,8 @@ export class VoiceSession extends DurableObject<Env> {
         const e = ev as { delta: string };
         // The voice model is speaking, whether or not this reaches the line: barge-in reads this.
         this.lastOutputAt = Date.now();
-        if (this.holdsFiller()) this.gated(this.fillerGate.audio(e.delta, pcmuAudible(e.delta)));
-        else {
-          this.gated(this.fillerGate.flush());
-          this.play(e.delta);
-        }
+        const line = this.hearer();
+        this.gated(this.fillerGate.audio(e.delta, pcmuAudible(e.delta), line), line);
         break;
       }
       case 'session.input_transcript.delta': {
@@ -1199,11 +1198,7 @@ export class VoiceSession extends DurableObject<Env> {
           const delta = (ev as { delta: string }).delta;
           // Kept off a menu's line, a key the caller announces ("pressing 3") still needs pressing.
           const offLine = this.menuHoldsCaller();
-          if (!offLine && this.holdsFiller()) this.appendTranscript('caller', this.fillerGate.hear(delta));
-          else if (!offLine) {
-            this.gated(this.fillerGate.flush());
-            this.appendTranscript('caller', delta);
-          }
+          if (!offLine) this.appendTranscript('caller', this.fillerGate.hear(delta, this.hearer()));
           if (delta) this.menuRecovery.observeCaller(delta, Date.now());
           if (!offLine) {
             this.trackHold(this.hold.caller(delta));
@@ -1771,12 +1766,21 @@ export class VoiceSession extends DurableObject<Env> {
     if (audible) this.speechEndsAt = this.playbackEndsAt;
   }
 
-  /** What the filler gate let through, onto the line and into the transcript. */
-  private gated(out: GateOut): void {
+  /** What the filler gate let through, onto the line and into the transcript, and what it kept off a `line`. */
+  private gated(out: GateOut, line: Line): void {
     for (const payload of out.play) this.play(payload);
     if (out.words) this.appendTranscript('caller', out.words);
     // Its words stay out of the logs, as the transcript's do.
-    if (out.dropped) this.mark(`kept ${out.dropped.trim().split(/\s+/).length} filler word(s) off an automated line`);
+    if (out.dropped) this.mark(`kept ${out.dropped.trim().split(/\s+/).length} filler word(s) off ${HEARD_BY[line]}`);
+  }
+
+  /**
+   * Who hears the caller now (filler-gate.ts Line): an automated line (holdsFiller), else a person,
+   * still talking while their last sound is under TALKING_MS old, and otherwise waiting on the caller.
+   */
+  private hearer(): Line {
+    if (this.holdsFiller()) return 'automated';
+    return Date.now() - this.themAudibleAt < TALKING_MS ? 'talking' : 'waiting';
   }
 
   /**

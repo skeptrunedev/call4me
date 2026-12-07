@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { loadEnvFile } from 'node:process';
 import { BACK_OFFICE_TOOLS, backOfficeInstructions, callInstructions, type CallBrief } from '../src/server/voice/prompt';
 import { pcmuAudible, pcmuMs } from '../src/server/voice/dtmf';
-import { FillerGate, type GateOut } from '../src/server/voice/filler-gate';
+import { FillerGate, TALKING_MS, type GateOut, type Line } from '../src/server/voice/filler-gate';
 import { MenuRecovery } from '../src/server/voice/handoff';
 import { MACHINE_GUIDANCE } from '../src/server/voice/voicemail';
 
@@ -166,6 +166,9 @@ function call(brief: CallBrief, audio: Buffer[][]): Promise<Reply[]> {
     let machine = false;
     let spoke = false;
     const holdsFiller = () => machine || !spoke;
+    /** When the menu last made a sound: before the carrier's verdict, the call hears it as a person still talking. */
+    let theirSoundAt = 0;
+    const hearer = (): Line => (holdsFiller() ? 'automated' : Date.now() - theirSoundAt < TALKING_MS ? 'talking' : 'waiting');
     const onLine = (words: string) => {
       if (turn < 0 || turn >= audio.length || !words) return;
       spoke = true;
@@ -235,7 +238,11 @@ function call(brief: CallBrief, audio: Buffer[][]): Promise<Reply[]> {
         // Five frames every 100ms: the phone's pace, which GPT-Live holds input to.
         feeder = setInterval(() => {
           const now = Date.now();
-          for (let n = 0; n < 5; n++) ws.send(JSON.stringify({ type: 'session.input_audio.append', audio: (queue.shift() ?? SILENCE).toString('base64') }));
+          for (let n = 0; n < 5; n++) {
+            const frame = (queue.shift() ?? SILENCE).toString('base64');
+            if (pcmuAudible(frame)) theirSoundAt = now;
+            ws.send(JSON.stringify({ type: 'session.input_audio.append', audio: frame }));
+          }
           audibleLeft = Math.max(0, audibleLeft - 5);
           if (queue.length) return;
           promptEndedAt ||= now;
@@ -249,11 +256,7 @@ function call(brief: CallBrief, audio: Buffer[][]): Promise<Reply[]> {
         }, 4_000);
       } else if (msg.type === 'session.output_transcript.delta' && turn >= 0 && turn < audio.length) {
         replies[turn].raw += msg.delta;
-        if (holdsFiller()) onLine(gate.hear(msg.delta));
-        else {
-          take(gate.flush());
-          onLine(msg.delta);
-        }
+        onLine(gate.hear(msg.delta, hearer()));
         if (msg.delta.trim()) firstTextAt ||= Date.now();
         if (firstAudioAt || msg.delta.trim()) {
           traceFlush();
@@ -262,7 +265,7 @@ function call(brief: CallBrief, audio: Buffer[][]): Promise<Reply[]> {
       } else if (msg.type === 'session.output_audio.delta') {
         playsUntil = Math.max(playsUntil, Date.now()) + pcmuMs(msg.delta);
         const audible = pcmuAudible(msg.delta);
-        take(holdsFiller() ? gate.audio(msg.delta, audible) : gate.flush());
+        take(gate.audio(msg.delta, audible, hearer()));
         if (audible) {
           lastCallerAt = playsUntil;
           firstAudioAt ||= Date.now();

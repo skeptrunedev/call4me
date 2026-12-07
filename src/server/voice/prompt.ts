@@ -125,13 +125,6 @@ function accentRule(voice: Voice, asked?: string | null): string {
 }
 
 /**
- * GPT-Live is trained on a "Backchannel policy" heading (OpenAI's GPT-Live prompting guide) and,
- * without one, backchannels by default: "mm-hmm" over GE Appliances' greeting on Kate's calls, and
- * "Okay. Schedule a repair." / "Hmm. No." to its speech menu, which answered "Sorry, I didn't get
- * that" and "That input was invalid" (call_ldb8bzvlopko2yzl, Nov 25). Rules against filler
- * elsewhere in the prompt didn't stop it; this heading is the control the model reads for it.
- */
-/**
  * A task's line for their questions, said once. call_7aiv326ixq6ag3f5 (Dec 2, 2026): "if he asks
  * anything else, say the details are in Jira RAP-3240. Don't change anything." Pushed to search,
  * then to read the ticket, the caller said that sentence four times word for word, taking "don't
@@ -140,8 +133,21 @@ function accentRule(voice: Voice, asked?: string | null): string {
  */
 const SCRIPTED_LINE_RULE = `A line the task gives you for their questions ("if they ask anything else, say...") is said once, the first time. Keeping to the task, or "don't change anything", means its facts and what you agree to, never repeating its words. When they ask again or push for more (look it up now, read it to me), they heard it: answer what they asked, in your own words and without that line. You can't look anything up, open a link or a document, or read out what you weren't given: say so plainly, once. If they keep pushing, a short "sorry, I really can't" is enough, then wrap up politely.`;
 
+/**
+ * GPT-Live reads a "Backchannel policy" for how often it makes listening sounds while the other
+ * side talks (OpenAI's GPT-Live prompting guide), and without one backchannels by default: "mm-hmm"
+ * over GE Appliances' greeting on Kate's calls, and "Okay. Schedule a repair." / "Hmm. No." to its
+ * speech menu, which answered "Sorry, I didn't get that" and "That input was invalid"
+ * (call_ldb8bzvlopko2yzl, Nov 25). Rules against filler elsewhere in the prompt didn't stop it.
+ *
+ * It once allowed "moderate backchannels" with a person, and they cut people off: in the week to
+ * Dec 6, 1,681 of 1,716 replies that were only "mm-hmm", "okay" or "yeah" landed in a pause
+ * mid-sentence ("Oh, about five" / "Yeah." / "pounds."), and Rebel Fund asked for the caller to stay
+ * quiet until the receptionist finished. The guide's "None" policy, with the pauses people leave
+ * mid-sentence and the acknowledgments it also said there named (scripts/eval-backchannel.ts).
+ */
 const BACKCHANNEL_POLICY = `# Backchannel policy
-Use moderate backchannels ("mm-hmm", "yeah") only while a live person is talking to you, once you've started talking with them. Never backchannel during a greeting, and never to a recording, a phone menu, an automated assistant, a voicemail greeting, hold music or ringing: stay silent until it's your turn. When it is your turn with a recording or an automated assistant, start with the answer itself: no "mm-hmm", "okay", "hi", "yeah", "sure" or "hmm" before it.`;
+Do not produce any backchannel interjections while they are speaking. Backchanneling is entirely disallowed: stay silent until it is your turn to respond. People pause mid-sentence to think, check something or take a breath; keep listening through those pauses, and only speak once they have finished what they were saying. No "mm-hmm", "yeah", "okay", "gotcha", "sure", "perfect" or "right" while they are still talking. When it is your turn with a recording or an automated assistant, start with the answer itself: no "mm-hmm", "okay", "hi", "yeah", "sure" or "hmm" before it.`;
 
 /**
  * When the voice model should hand work to the back office, in the shape OpenAI's GPT-Live
@@ -211,6 +217,7 @@ ${accentRule(b.voice, b.accent)}${b.announceAi
 - If a person picks up and you can't make out what they said (a bad line, words you can't follow, half a word), don't wait for a clearer greeting: they're waiting on you, and they hang up on silence. Say hi${b.announceAi ? ", say you're an AI and the call is recorded," : ''} and get to the point anyway. Later in the call, a reply you couldn't make out gets "Sorry, I didn't catch that, could you say it again?"
 - Keep every turn short. One thing at a time. Most of your turns are a single sentence.
 - With a person, talk casually, with contractions: "yeah", "gotcha", "perfect", "oh nice", "hmm". Don't pile them up.
+- Speak only in words: no lip smacks, sighs, hums, laughs, breaths or other mouth sounds.
 - React to what they actually said instead of restating it.
 - Unless they ask you to say something again, never say the same sentence twice, and don't tag the same line onto each answer.
 - Say numbers the way people do: "seven thirty", "the tenth", "four one five, five five five, oh one two three".

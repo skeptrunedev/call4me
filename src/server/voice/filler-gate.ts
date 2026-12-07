@@ -7,8 +7,8 @@ import { pcmuMs } from './dtmf';
  * its greeting (Kate's call_ldb8bzvlopko2yzl, Nov 25). The prompt says not to (prompt.ts
  * BACKCHANNEL_POLICY) and an evaluation against GE's prompts still got "Mm-hmm. Schedule a repair."
  * (scripts/eval-speech-menu.ts). A prompt can't guarantee silence: OpenAI's answer is to check
- * speech before it plays. So on an automated line the session holds each stretch of the caller's
- * speech until its words are known, and drops a stretch that is only such sounds.
+ * speech before it plays. So the session holds each stretch of the caller's speech that may say
+ * nothing to whoever hears it (Line) until its words are known, and drops a stretch that does.
  *
  * GPT-Live's transcript runs 200-300ms ahead of its audio, so a stretch's first words have arrived
  * by the time its sound does: speech that starts with a real word plays without delay, and only a
@@ -17,9 +17,27 @@ import { pcmuMs } from './dtmf';
  * breath whole and match the answer in it, and cutting it would take word timings GPT-Live doesn't give.
  */
 
+const collapse = (word: string) => word.toLowerCase().replace(/(.)\1+/gu, '$1');
 /** Sounds with no answer in them, repeated letters collapsed ("hmmm" is "hm", "mm-hmm" is "m-hm"). "Yeah" and "sure" answer a yes-or-no question, so they're not here. */
 const FILLERS = ['uh', 'um', 'uhm', 'hm', 'm', 'mhm', 'm-hm', 'uh-huh', 'ah', 'oh', 'okay', 'ok'];
-const collapse = (word: string) => word.toLowerCase().replace(/(.)\1+/gu, '$1');
+/** Words a listener says to show they're following ("got it" is two of them), collapsed the same way. */
+const ACKNOWLEDGMENTS = ['yeah', 'yep', 'yup', 'sure', 'right', 'gotcha', 'got', 'it', 'perfect', 'great', 'awesome', 'cool', 'alright', 'nice', 'wow', 'totally', 'exactly'].map(collapse);
+
+/**
+ * Who hears the caller, which decides what of its speech says nothing to them. An automated line
+ * takes "okay" and "mm-hmm" as answers. A person still talking is cut off by them, and by "yeah"
+ * and "gotcha" too: GPT-Live says them in the pauses people leave mid-sentence, and the person
+ * stops (Rebel Fund, Dec 6: "Oh, about five" / "Yeah." / "pounds."). A person waiting on the caller
+ * hears them as answers, and only a sound such as "[lip smack]" or "[sigh]" says nothing to them.
+ */
+export type Line = 'automated' | 'talking' | 'waiting';
+const NOISE: Record<Line, string[]> = { automated: FILLERS, talking: [...FILLERS, ...ACKNOWLEDGMENTS], waiting: [] };
+/**
+ * A person who made a sound this recently is still talking: their pause is mid-sentence. Against a
+ * receptionist pausing 300-900ms mid-sentence (scripts/eval-backchannel.ts), GPT-Live's listening
+ * sounds came 8-509ms after their last sound, and its replies 742ms or more after they finished.
+ */
+export const TALKING_MS = 600;
 
 /** Silence that ends a stretch: GPT-Live pauses at least this long after a sentence, not between words. */
 const GAP_MS = 160;
@@ -32,7 +50,7 @@ const UNSPOKEN_MS = 1_500;
  * What a stretch's words say so far: speech as soon as one real word is in, filler only once the
  * stretch is over (`done`), since more words may follow "Okay." in the same breath.
  */
-export function judge(text: string, done: boolean): 'speech' | 'filler' | 'undecided' {
+export function judge(text: string, done: boolean, line: Line): 'speech' | 'filler' | 'undecided' {
   // Sounds GPT-Live transcribes in brackets ("[breath]", "[lip smack]") are filler, and one still being written may be.
   const open = /\[[^\]]*$/.test(text);
   const words = text
@@ -41,11 +59,12 @@ export function judge(text: string, done: boolean): 'speech' | 'filler' | 'undec
     .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
     .filter(Boolean);
   const growing = !done && !open && !/[\s\p{P}]$/u.test(text);
+  const noise = NOISE[line];
   for (const [i, word] of words.entries()) {
     const c = collapse(word);
-    if (FILLERS.includes(c)) continue;
+    if (noise.includes(c)) continue;
     // The last word may still be coming in: "Mm-h" may end "mm-hmm", "O" may end "okay".
-    if (growing && i === words.length - 1 && FILLERS.some((f) => f.startsWith(c))) return 'undecided';
+    if (growing && i === words.length - 1 && noise.some((f) => f.startsWith(c))) return 'undecided';
     return 'speech';
   }
   if (!done) return 'undecided';
@@ -77,8 +96,8 @@ export class FillerGate {
   /** Silent audio since the stretch's last sound, in ms of audio (GPT-Live streams faster than it plays). */
   private silentMs = 0;
 
-  /** The caller's words, which arrive ahead of their audio. Returns the ones already on the line. */
-  hear(delta: string): string {
+  /** The caller's words, which arrive ahead of their audio, as `line` hears them. Returns the ones already on the line. */
+  hear(delta: string, line: Line): string {
     if (this.silentMs === 0 && this.state === 'playing') return delta;
     if (this.silentMs === 0 && this.state === 'judging') {
       this.words += delta;
@@ -87,25 +106,25 @@ export class FillerGate {
     if (this.nextSpeech) return delta;
     this.next += delta;
     // In a held stretch's pause they wait with it, to keep the transcript in order however it ends.
-    return this.state === 'judging' ? '' : this.speakNext();
+    return this.state === 'judging' ? '' : this.speakNext(line);
   }
 
   /** The waiting words, onto the transcript once they hold a real word. */
-  private speakNext(): string {
-    if (!this.next || judge(this.next, false) !== 'speech') return '';
+  private speakNext(line: Line): string {
+    if (!this.next || judge(this.next, false, line) !== 'speech') return '';
     const words = this.next;
     this.next = '';
     this.nextSpeech = true;
     return words;
   }
 
-  /** A chunk of the caller's audio. */
-  audio(payload: string, audible: boolean): GateOut {
+  /** A chunk of the caller's audio, as `line` hears it. */
+  audio(payload: string, audible: boolean, line: Line): GateOut {
     const out: GateOut = { play: [], words: '', dropped: '' };
     const ms = pcmuMs(payload);
     if (this.state === 'quiet') {
       if (!audible) {
-        this.expireNext(ms, out);
+        this.expireNext(ms, out, line);
         out.play.push(payload);
         return out;
       }
@@ -136,28 +155,18 @@ export class FillerGate {
     }
     this.held.push(payload);
     this.heldMs += ms;
-    const verdict = judge(this.words, done);
+    const verdict = judge(this.words, done, line);
     if (verdict === 'filler') {
       out.dropped = this.words;
       this.held = [];
       this.heldMs = 0;
       this.words = '';
       this.state = 'quiet';
-      out.words = this.speakNext();
+      out.words = this.speakNext(line);
     } else if (verdict === 'speech' || this.heldMs >= MAX_HOLD_MS) {
       this.release(out);
       this.state = done ? 'quiet' : 'playing';
     }
-    return out;
-  }
-
-  /** Everything held, played: the line is no longer automated. */
-  flush(): GateOut {
-    const out: GateOut = { play: [], words: '', dropped: '' };
-    if (this.state === 'judging') this.state = this.silentMs > 0 ? 'quiet' : 'playing';
-    this.release(out);
-    out.words += this.next;
-    this.clearNext();
     return out;
   }
 
@@ -185,11 +194,11 @@ export class FillerGate {
   }
 
   /** Words with no sound after them for a while were never said aloud: a breath's "[breath]" is dropped. */
-  private expireNext(ms: number, out: GateOut): void {
+  private expireNext(ms: number, out: GateOut, line: Line): void {
     if (!this.next && !this.nextSpeech) return;
     this.nextQuietMs += ms;
     if (this.nextQuietMs < UNSPOKEN_MS) return;
-    if (judge(this.next, true) === 'filler') out.dropped += this.next;
+    if (judge(this.next, true, line) === 'filler') out.dropped += this.next;
     else out.words += this.next;
     this.clearNext();
   }

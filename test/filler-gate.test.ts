@@ -1,43 +1,71 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FillerGate, judge, type GateOut } from '../src/server/voice/filler-gate';
+import { FillerGate, judge, type GateOut, type Line } from '../src/server/voice/filler-gate';
 
 // GPT-Live's audio as 100ms μ-law chunks: 0xFF is silence, 0x00 full scale. Each loud chunk is
 // numbered so a test can see which ones played.
 const quiet = btoa('\xff'.repeat(800));
 const loud = (n: number) => btoa(String.fromCharCode(n) + '\x00'.repeat(799));
 
-/** Feeds a caller turn as GPT-Live sends it: words (`"text"`), silence (`_`) and numbered sound (`#n`), 100ms a chunk. */
-function run(gate: FillerGate, steps: (string | number)[]) {
-  const line = { played: [] as (number | '_')[], words: '', dropped: '' };
-  const take = (out: GateOut) => {
-    for (const p of out.play) line.played.push(p === quiet ? '_' : atob(p).charCodeAt(0));
-    line.words += out.words;
-    line.dropped += out.dropped;
+/** Feeds a caller turn as GPT-Live sends it: words (`"text"`), silence (`_`) and numbered sound (`#n`), 100ms a chunk, into `line`. */
+function run(gate: FillerGate, steps: (string | number)[], line: Line = 'automated') {
+  const out = { played: [] as (number | '_')[], words: '', dropped: '' };
+  const take = (o: GateOut) => {
+    for (const p of o.play) out.played.push(p === quiet ? '_' : atob(p).charCodeAt(0));
+    out.words += o.words;
+    out.dropped += o.dropped;
   };
   for (const step of steps) {
-    if (step === '_') take(gate.audio(quiet, false));
-    else if (typeof step === 'number') take(gate.audio(loud(step), true));
-    else line.words += gate.hear(step);
+    if (step === '_') take(gate.audio(quiet, false, line));
+    else if (typeof step === 'number') take(gate.audio(loud(step), true, line));
+    else out.words += gate.hear(step, line);
   }
-  return { ...line, sounds: line.played.filter((p) => p !== '_') };
+  return { ...out, sounds: out.played.filter((p) => p !== '_') };
 }
 
 test('a filler is judged on its whole stretch, speech on its first real word', () => {
-  assert.equal(judge('Mm-h', false), 'undecided', 'may still become "mm-hmm"');
-  assert.equal(judge('Mm-hmm.', false), 'undecided', 'more may follow in the same breath');
-  assert.equal(judge('Mm-hmm.', true), 'filler');
-  assert.equal(judge(' Hmm. Okay.', true), 'filler');
-  assert.equal(judge('[bre', false), 'undecided');
-  assert.equal(judge('[breath] [lip smack]', true), 'filler');
-  assert.equal(judge('.', true), 'filler', "Kate's call: a sound transcribed as a lone period");
-  assert.equal(judge('', true), 'speech', 'sound with no words yet plays');
-  assert.equal(judge('Schedule', false), 'speech');
-  assert.equal(judge('Okay. Schedule', false), 'speech');
-  assert.equal(judge('A', false), 'undecided', 'may be "ah"');
-  assert.equal(judge('A ', false), 'speech');
-  assert.equal(judge('No.', false), 'speech');
-  for (const answer of ['Yeah.', 'Sure.', 'Yes.', '2.']) assert.equal(judge(answer, true), 'speech', `${answer} answers a question`);
+  assert.equal(judge('Mm-h', false, 'automated'), 'undecided', 'may still become "mm-hmm"');
+  assert.equal(judge('Mm-hmm.', false, 'automated'), 'undecided', 'more may follow in the same breath');
+  assert.equal(judge('Mm-hmm.', true, 'automated'), 'filler');
+  assert.equal(judge(' Hmm. Okay.', true, 'automated'), 'filler');
+  assert.equal(judge('[bre', false, 'automated'), 'undecided');
+  assert.equal(judge('[breath] [lip smack]', true, 'automated'), 'filler');
+  assert.equal(judge('.', true, 'automated'), 'filler', "Kate's call: a sound transcribed as a lone period");
+  assert.equal(judge('', true, 'automated'), 'speech', 'sound with no words yet plays');
+  assert.equal(judge('Schedule', false, 'automated'), 'speech');
+  assert.equal(judge('Okay. Schedule', false, 'automated'), 'speech');
+  assert.equal(judge('A', false, 'automated'), 'undecided', 'may be "ah"');
+  assert.equal(judge('A ', false, 'automated'), 'speech');
+  assert.equal(judge('No.', false, 'automated'), 'speech');
+  for (const answer of ['Yeah.', 'Sure.', 'Yes.', '2.']) assert.equal(judge(answer, true, 'automated'), 'speech', `${answer} answers a question`);
+});
+
+test('to a person still talking a listening word is noise, and to one waiting on the caller only a sound is', () => {
+  // Rebel Fund's calls (Dec 6): "Oh, about five" / "Yeah." / "pounds."
+  for (const ack of ['Mm-hmm.', 'Yeah.', 'Gotcha.', 'Okay, perfect.', 'Got it.', 'Sure,', 'Oh. Okay.', '[lip smack]']) assert.equal(judge(ack, true, 'talking'), 'filler', ack);
+  assert.equal(judge('Yeah, the name is', false, 'talking'), 'speech');
+  assert.equal(judge('Gotc', false, 'talking'), 'undecided', 'may be "gotcha"');
+  for (const answer of ['Yeah.', 'Okay.', 'Mm-hmm.', 'Sure.', 'Hmm.']) assert.equal(judge(answer, true, 'waiting'), 'speech', `${answer} answers them`);
+  for (const sound of ['[sigh]', '[lip smack] [breath]', '[hum]']) assert.equal(judge(sound, true, 'waiting'), 'filler', sound);
+  assert.equal(judge('[lip', false, 'waiting'), 'undecided');
+  assert.equal(judge('[lip smack] Okay, so', false, 'waiting'), 'speech');
+  assert.equal(judge('O', false, 'waiting'), 'speech', 'no word is noise to someone waiting on the caller');
+});
+
+test('"Mm-hmm." over a person still talking stays off the line; once they wait on the caller its answer plays, and a lone sound does not', () => {
+  const gate = new FillerGate();
+  const over = run(gate, [' Mm-hmm.', '_', 1, 2, '_', '_'], 'talking');
+  assert.deepEqual(over.sounds, []);
+  assert.equal(over.dropped, ' Mm-hmm.');
+  assert.equal(over.words, '');
+  const answer = run(gate, [' Yeah.', 3, 4, '_', '_'], 'waiting');
+  assert.deepEqual(answer.sounds, [3, 4]);
+  assert.equal(answer.words, ' Yeah.');
+  const sigh = run(gate, [' [sigh]', 5, '_', '_'], 'waiting');
+  assert.deepEqual(sigh.sounds, []);
+  assert.equal(sigh.dropped, ' [sigh]');
+  const speech = run(gate, [' Yeah, the name', 6, ' is Sam.', 7, '_', '_'], 'talking');
+  assert.deepEqual(speech.sounds, [6, 7], 'speech over them is the caller taking its turn: it plays');
 });
 
 test('"Okay." before its answer stays off the line, and the answer plays: Kate\'s GE call', () => {
@@ -105,14 +133,16 @@ test('words with no sound go on the transcript at once when they are speech', ()
   assert.equal(line.words, " Hi, this is Alex Kim's assistant.");
 });
 
-test('flush plays what was held; reset drops it', () => {
+test('a held stretch plays once a person waits on the caller, and reset drops it', () => {
+  // The carrier hears a person mid-"Hmm": what was held is judged again by who hears it now.
   const held = new FillerGate();
   run(held, [' Hmm', 1]);
-  const out = held.flush();
-  assert.equal(out.play.length, 1);
+  const out = run(held, [2, '_', '_'], 'waiting');
+  assert.deepEqual(out.sounds, [1, 2]);
   assert.equal(out.words, ' Hmm');
   const dropped = new FillerGate();
   run(dropped, [' Hmm', 1, ' Schedule']);
   dropped.reset();
-  assert.deepEqual(dropped.flush(), { play: [], words: '', dropped: '' });
+  assert.deepEqual(run(dropped, ['_', '_']).sounds, []);
+  assert.equal(run(dropped, ['_']).words, '');
 });
