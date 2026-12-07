@@ -225,6 +225,32 @@ test('our caller telling the queue it is still holding keeps the hold', async ()
   }
 });
 
+test('the queue recordings our calls hear in English start a hold, and keep one going', async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // Each heard on our calls, where another phrase happened to start the hold. Alone, none read as a
+  // wait, and mid-hold one counted as someone talking, which our caller's next line could take for
+  // a person back.
+  for (const line of [
+    'Please continue to hold.',
+    'Hold, please.',
+    "Thank you. We're connecting you now.",
+    'Your call is being connected.',
+    'We are experiencing higher than normal call volume.',
+    'Due to high call volumes, wait times may be longer than usual.',
+    'Your estimated wait is five minutes.',
+  ]) {
+    assert.equal(new HoldMeter().them(line, s(0))?.type, 'start', line);
+    const q = new HoldMeter();
+    assert.equal(q.them('Please hold for the next available agent.', s(0))?.type, 'start');
+    assert.equal(q.them(line, s(60)), null, line);
+    q.caller('Yes, I am calling about an order I placed last week.');
+    assert.equal(q.them('Thank you for your patience.', s(120)), null, line);
+    assert.ok(q.holding(), line);
+  }
+  // Put through straight to someone who greets us: no hold (Luma Hotel's front desk).
+  assert.equal(new HoldMeter().them('Connecting you to the front desk. Good evening, this is the front desk of Luma Hotel San Francisco. How may I assist you?', s(0)), null);
+});
+
 test('a queue of busy "reps" is a hold', async () => {
   const { HoldMeter } = await import('../src/server/voice/hold');
   // The Glaucoma Center of San Francisco queued the caller after it pressed 1 for appointments; the
