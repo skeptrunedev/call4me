@@ -251,6 +251,48 @@ test('the queue recordings our calls hear in English start a hold, and keep one 
   assert.equal(new HoldMeter().them('Connecting you to the front desk. Good evening, this is the front desk of Luma Hotel San Francisco. How may I assist you?', s(0)), null);
 });
 
+test('the queue recordings our calls hear in Spanish start a hold, and keep one going', async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // A clinic's queue in Spain: none of it read as a wait, so 12 minutes in the queue were billed at
+  // full price and the call was cut off at its limit, still queued (call_9vca02567495yvoh, Dec 7).
+  for (const line of [
+    'Si desea conocer nuestra política de privacidad pulse cero, en caso contrario manténgase a la espera.',
+    'Gracias por su paciencia, sabemos que su tiempo es valioso y lamentamos la espera.',
+    'En este momento todos nuestros agentes están ayudando a otros usuarios, pero estaremos con usted lo antes posible.',
+    'Esta llamada será grabada por motivos de calidad.',
+    'Le informamos que su llamada va a ser grabada por motivos asistenciales y de calidad.',
+  ]) {
+    assert.equal(new HoldMeter().them(line, s(0))?.type, 'start', line);
+  }
+  // Its loop also reminds callers of the opening hours, with no hold words in it. Heard again, it is
+  // the recording going round, and our caller asking it for an appointment is not someone back.
+  const hours = 'Le recordamos que nuestro horario de atención telefónica es de lunes a viernes de las ocho a las veintiuna horas.';
+  const loop = `Gracias por su paciencia, sabemos que su tiempo es valioso y lamentamos la espera. ${hours} `;
+  const q = new HoldMeter();
+  assert.equal(q.them(loop + loop, s(38))?.type, 'start');
+  q.caller('Disculpa, ¿me podrías ayudar a reservar una cita de reumatología, por favor?');
+  assert.equal(q.them(hours, s(436)), null);
+  q.caller('¿Aló? Quería saber si me podrías ayudar a reservar una cita.');
+  // Cut off where our caller spoke over it, the part heard is still the same recording.
+  assert.equal(q.them('Le recordamos que nuestro horario de atención telefónica es de lunes a', s(500)), null);
+  q.caller('¿Me escuchas?');
+  assert.equal(q.them(loop, s(560)), null);
+  // Our caller's "uh-huh" between the recording's words answers nobody.
+  assert.equal(q.them('Gracias', s(600)), null);
+  q.caller('Ajá');
+  assert.equal(q.them('por su paciencia, sabemos que su tiempo es valioso y lamentamos la espera.', s(601)), null);
+  assert.ok(q.holding());
+  // The person who picks up ends it.
+  assert.deepEqual(q.them('Clínica Atenea, buenos días, le atiende Marta, ¿en qué puedo ayudarle?', s(700)), { type: 'end', at: s(700), seconds: 662 });
+  // A short line said twice is a person, not a recording: answered, the hold ends where it was said.
+  const p = new HoldMeter();
+  assert.equal(p.them('Por favor espere.', s(0))?.type, 'start');
+  assert.equal(p.them('¿Hola? ¿Sí?', s(60)), null);
+  assert.equal(p.them('¿Hola? ¿Sí?', s(66)), null);
+  p.caller('Hola, quería reservar una cita de reumatología.');
+  assert.deepEqual(p.them('Claro, ¿para qué día?', s(70)), { type: 'end', at: s(66), seconds: 66 });
+});
+
 test('a queue of busy "reps" is a hold', async () => {
   const { HoldMeter } = await import('../src/server/voice/hold');
   // The Glaucoma Center of San Francisco queued the caller after it pressed 1 for appointments; the

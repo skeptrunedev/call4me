@@ -20,7 +20,7 @@ import { asksForMessage, asksUsToWait, isPhoneMenu, JA_KEYPAD, JA_WAIT, KEY_TRAN
 // is them waiting on us. "Please continue to hold", "connecting you" and "higher than normal call
 // volume" were heard on our calls mid-queue: missed, each counted as someone talking. The Coronet's leasing bot said it every 30s, and its "holds" bought a call
 // going nowhere 15 more minutes past its time limit.
-const QUEUE_RECORDING = /\b(?:please hold|continue to hold|on (?:a )?(?:(?:brief|short|quick|little|small) )?hold|(?:put|putting|place|placing) you on (?:a )?(?:\w+ )?hold|(?:let me|i'?ll|i will|i'?m going to|i'?m gonna|while i|as i|i'?m|i am) (?:connect|transfer)(?:ing)? you|(?<!(?:i|we)(?:'?ll| will| can) )(?:stay|remain) on the line|(?:all )?(?:of )?our (?:agents|representatives|reps|operators|associates|team members)(?: are)? (?:currently )?(?:busy|assisting|helping)|all (?:agents|representatives|reps|operators|associates|lines) are (?:currently )?(?:busy|in use)|your call is (?:very )?important|(?:answered|taken) in the order (?:it was|they were) received|(?:estimated|expected|approximate) wait(?: time)?|next available|(?:in|on) (?:the |our )?(?:call )?queue|being transferred|transferring (?:you|your call)|connecting you|being connected|call volumes?|(?:i'?ll )?be right back|be right with you|(?:have|need|got) to (?:check|ask)|check with (?:the|my|our) (?:manager|supervisor|team|kitchen|doctor)|(?:keep|hold) me (?:one|a) (?:sec(?:ond)?|moment|minute)|por favor espere|permanezca en (?:la )?l[ií]nea|todos nuestros (?:representantes|agentes|operadores|asociados) (?:est[aá]n )?(?:ocupados|atendiendo)|su llamada es (?:muy )?importante|en el orden (?:en )?(?:que|en que) (?:fue|fueron) recibidas?|tiempo (?:estimado |aproximado )?de espera|siendo transferida|le (?:estamos )?transfiriendo)\b/i;
+const QUEUE_RECORDING = /\b(?:please hold|continue to hold|on (?:a )?(?:(?:brief|short|quick|little|small) )?hold|(?:put|putting|place|placing) you on (?:a )?(?:\w+ )?hold|(?:let me|i'?ll|i will|i'?m going to|i'?m gonna|while i|as i|i'?m|i am) (?:connect|transfer)(?:ing)? you|(?<!(?:i|we)(?:'?ll| will| can) )(?:stay|remain) on the line|(?:all )?(?:of )?our (?:agents|representatives|reps|operators|associates|team members)(?: are)? (?:currently )?(?:busy|assisting|helping)|all (?:agents|representatives|reps|operators|associates|lines) are (?:currently )?(?:busy|in use)|your call is (?:very )?important|(?:answered|taken) in the order (?:it was|they were) received|(?:estimated|expected|approximate) wait(?: time)?|next available|(?:in|on) (?:the |our )?(?:call )?queue|being transferred|transferring (?:you|your call)|connecting you|being connected|call volumes?|(?:i'?ll )?be right back|be right with you|(?:have|need|got) to (?:check|ask)|check with (?:the|my|our) (?:manager|supervisor|team|kitchen|doctor)|(?:keep|hold) me (?:one|a) (?:sec(?:ond)?|moment|minute)|por favor espere|permanezca en (?:la )?l[ií]nea|todos nuestros (?:representantes|agentes|operadores|asociados|asesores|gestores) (?:est[aá]n )?(?:ocupados|atendiendo|ayudando)|su llamada es (?:muy )?importante|en el orden (?:en )?(?:que|en que) (?:fue|fueron) recibidas?|tiempo (?:estimado |aproximado )?de espera|siendo transferida|le (?:estamos )?transfiriendo)\b/i;
 /**
  * Someone asking us to wait, said any of the ways real reps say it on our calls ("allow me a minute
  * to pull this up", "lemme see what I can find real quick", "do you mind holding for a second",
@@ -46,6 +46,9 @@ const WAIT_REQUEST = new RegExp(
       // The same recordings in Portuguese and French, from Apple São Paulo's and Quebec's queues: heard
       // as someone talking, our caller's "perfeito, obrigado" back to them ended the hold.
       String.raw`(?:s[ãa]o|[ée]|ser[áa]|ser[ãa]o|pode(?:m)? ser) gravad[ao]s?|respondidas? na ordem|(?:obrigad[oa]|agradecemos) (?:por|pela) (?:sua )?(?:paci[êe]ncia|espera)|enquanto (?:voc[êe] )?(?:espera|aguarda)|(?:em breve|logo) (?:voc[êe] )?ser[áa] atendid[oa]`,
+      // And in Spanish, from a clinic's queue in Spain: none of it read as a wait, and 12 minutes in
+      // the queue were billed at full price until the call's limit cut it off, still queued.
+      String.raw`(?:ser[aá]|ser[aá]n|va a ser|puede(?:n)? ser|podr[aá](?:n)? ser|est[aá] siendo|son) grabadas?|(?:mant[eé]ngase|permanezca|contin[uú]e|siga) a la espera|(?:gracias|le agradecemos|agradecemos) (?:por )?(?:su|la) (?:paciencia|espera)|(?:lamentamos|sentimos|disculpe) (?:la|su) espera|estaremos con usted|le atenderemos|ser[aá] atendid[oa]`,
       String.raw`appels? (?:peu(?:t|vent) [êe]tre|est|sont|ser(?:a|ont)|pourr(?:a|ont|ait|aient) [êe]tre) (?:enregistr|[ée]cout)|(?:merci|nous vous remercions) (?:de|pour) votre (?:patience|attente)|dans l'ordre (?:de|d'|o[uù])|(?:conseillers?|agents?|repr[ée]sentants?|pr[ée]pos[ée]s?|op[ée]rateurs?) (?:sont|est) (?:actuellement )?(?:tous )?(?:occup|en communication)|(?:va|vont|pourra|pourront) (?:bient[oô]t |sous peu |rapidement )?(?:vous r[ée]pondre|prendre votre appel)`,
     ]
       .map((p) => `(?:${p})`)
@@ -62,12 +65,12 @@ const WAIT_REQUEST = new RegExp(
  * problem, thank you." ended the hold, and the four silent minutes after ran the call into its limit
  * with no hold extension (call_4rd2ttujz8eubci7, Dec 1).
  */
-const ACKNOWLEDGMENT = /^(?:(?:\[[^\]]*\]?|[^\s[\]]*\]|sure|okay|ok|alright|all right|no problem|no worries|not a problem|no rush|that'?s (?:(?:totally|perfectly|absolutely|completely) )?(?:fine|okay|ok|alright|all right|no problem|not a problem|no worries|good|great|perfect)|of course|take your time|thanks?|thank you|got it|perfect|great|sounds good|yes|yeah|hmm+|mm-?hmm|uh-?huh|will do|i can wait|i'?ll (?:stay on the line|keep waiting|keep holding|hold|wait|stay on|hang on)|i'?m (?:still )?(?:here|on the line|holding|waiting)|still (?:here|holding|waiting|going|on (?:the line|hold))|(?:holding|waiting) on (?:this|my|our) end|on hold|(?:i'?ll |i will )?(?:still )?wait(?:ing)? for (?:the |a )?(?:next available |live )?(?:agent|representative|rep|person|menu options)|sim|certo|claro|t[áa](?: bom)?|beleza|pera[íi]|perfeito|[óo]timo|(?:muito )?obrigad[oa]|entendi|entendido|combinado|sem problema|tudo bem|pode ser|j[áa]|(?:estou |t[ôo] |sigo |continuo )?(?:aguardando|esperando|vendo)(?: aqui| na linha)?|vou aguardar|oui|d'accord|parfait|tr[eè]s bien|merci(?: beaucoup)?|entendu|bien s[uû]r|pas de (?:probl[eè]me|souci)|c'est not[ée]|je patiente|j'attends|je reste en ligne|je suis (?:toujours )?(?:l[àa]|en ligne)|s[ií]|vale|bueno|perfecto|(?:muchas )?gracias|de acuerdo|muy bien|no hay problema|espero|sigo en (?:la )?l[ií]nea|aqu[ií] (?:estoy|espero)|s[iì]|va bene|benissimo|grazie(?: mille)?|perfetto|nessun problema|esatto|prego|aspetto|attendo|resto in linea|はい|ええ|うん|(?:よろしく)?お願い(?:いた)?します|わかりました|分かりました|承知(?:いた)?しました|かしこまりました|大丈夫です|ありがとうございます|(?:お)?待ちします|待ちます)[\s,.!、。！]*)+$/i;
+const ACKNOWLEDGMENT = /^(?:(?:\[[^\]]*\]?|[^\s[\]]*\]|sure|okay|ok|alright|all right|no problem|no worries|not a problem|no rush|that'?s (?:(?:totally|perfectly|absolutely|completely) )?(?:fine|okay|ok|alright|all right|no problem|not a problem|no worries|good|great|perfect)|of course|take your time|thanks?|thank you|got it|perfect|great|sounds good|yes|yeah|hmm+|mm-?hmm|uh-?huh|will do|i can wait|i'?ll (?:stay on the line|keep waiting|keep holding|hold|wait|stay on|hang on)|i'?m (?:still )?(?:here|on the line|holding|waiting)|still (?:here|holding|waiting|going|on (?:the line|hold))|(?:holding|waiting) on (?:this|my|our) end|on hold|(?:i'?ll |i will )?(?:still )?wait(?:ing)? for (?:the |a )?(?:next available |live )?(?:agent|representative|rep|person|menu options)|sim|certo|claro|t[áa](?: bom)?|beleza|pera[íi]|perfeito|[óo]timo|(?:muito )?obrigad[oa]|entendi|entendido|combinado|sem problema|tudo bem|pode ser|j[áa]|(?:estou |t[ôo] |sigo |continuo )?(?:aguardando|esperando|vendo)(?: aqui| na linha)?|vou aguardar|oui|d'accord|parfait|tr[eè]s bien|merci(?: beaucoup)?|entendu|bien s[uû]r|pas de (?:probl[eè]me|souci)|c'est not[ée]|je patiente|j'attends|je reste en ligne|je suis (?:toujours )?(?:l[àa]|en ligne)|s[ií]|vale|bueno|perfecto|aj[aá]|(?:muchas )?gracias|de acuerdo|muy bien|no hay problema|espero|sigo en (?:la )?l[ií]nea|aqu[ií] (?:estoy|espero)|s[iì]|va bene|benissimo|grazie(?: mille)?|perfetto|nessun problema|esatto|prego|aspetto|attendo|resto in linea|はい|ええ|うん|(?:よろしく)?お願い(?:いた)?します|わかりました|分かりました|承知(?:いた)?しました|かしこまりました|大丈夫です|ありがとうございます|(?:お)?待ちします|待ちます)[\s,.!、。！]*)+$/i;
 // "Thank you for holding" and "sorry for the wait" are queue recordings as often as people, so they don't count.
 // Japanese has no \b, so its "my name is" (赤間と申します) sits outside it. Portuguese and French too
 // ("Assistência técnica, bom dia, sou a Érica, com quem eu falo?", "Costco Saint-Jérôme bonjour, comment je peux vous aider").
 // Only a person is sorry "it took me too long" (Walmart's rep back from her supervisor); a recording is sorry for "the wait".
-const PERSON_BACK = /\b(?:my name is|how (?:can|may) i (?:help|assist)|(?:are you )?still there|sorry it took (?:me |us )?(?:so|too|this|that) long|mi nombre es|le habla|en qu[eé] (?:le|lo|la) (?:puedo|podemos) (?:ayudar|servir)|meu nome|com quem (?:eu )?falo|(?:como|em que) (?:posso|podemos) (?:te |lhe )?(?:ajudar|ajud[aá]-l[oa]|ser [uú]til)|je m'appelle|mon nom est|(?:comment|en quoi) (?:puis-je|je peux|est-ce que je peux|pourrais-je) vous aider|que puis-je faire pour vous)\b|と申します/i;
+const PERSON_BACK = /\b(?:my name is|how (?:can|may) i (?:help|assist)|(?:are you )?still there|sorry it took (?:me |us )?(?:so|too|this|that) long|mi nombre es|le habla|le atiende|en qu[eé] (?:(?:le|lo|la) )?(?:puedo|podemos) (?:ayudar|servir)(?:l[eao])?|meu nome|com quem (?:eu )?falo|(?:como|em que) (?:posso|podemos) (?:te |lhe )?(?:ajudar|ajud[aá]-l[oa]|ser [uú]til)|je m'appelle|mon nom est|(?:comment|en quoi) (?:puis-je|je peux|est-ce que je peux|pourrais-je) vous aider|que puis-je faire pour vous)\b|と申します/i;
 
 /**
  * Greek, matched with its accents dropped and in lower case (el), since a transcript spells
@@ -102,6 +105,19 @@ const acknowledges = (turn: string) => ACKNOWLEDGMENT.test(turn) || EL_ACKNOWLED
 const PAUSE_MS = 5_000;
 
 /**
+ * A sentence of theirs this many words or longer, heard again on the same call's hold word for word,
+ * is a recording going round. A person may say "hello? yes?" twice, not a whole sentence. A clinic's
+ * queue in Spain reminded callers of its opening hours between its "thank you for your patience", with
+ * no hold words in the reminder, and each time our caller asked it for an appointment the hold ended
+ * (call_9vca02567495yvoh, Dec 7).
+ */
+const REPEAT_WORDS = 6;
+/** How many of their sentences heard on hold are kept to tell a recording going round. */
+const HEARD_MAX = 100;
+/** A sentence as its bare words: case, accents and punctuation vary between two transcriptions of one recording. */
+const wordsOf = (sentence: string) => el(sentence).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/**
  * How long the line may keep making sound after a key, with nothing said, before the wait counts as
  * a hold. A menu's next prompt starts within a few seconds of the key; ringback or music still
  * going past this is the key's transfer waiting on someone to pick up.
@@ -130,6 +146,8 @@ export class HoldMeter {
   private theirsAt = 0;
   /** The hold under way began on the line making sound with nothing said (afterKey, afterPickup), and no queue recording has said it is one since. */
   private wordless = false;
+  /** Their sentences heard on hold this call, as bare words (wordsOf). */
+  private heard: string[] = [];
 
   /** Resume a hold already in progress (the session object was reset mid-call). */
   constructor(since: number | null = null) {
@@ -209,6 +227,7 @@ export class HoldMeter {
     }
     // Nothing said before the pause is part of what they say now, nor where their return began.
     if (pausedFor >= PAUSE_MS) {
+      this.keepLastHeard();
       this.theirs = '';
       this.sentences = 0;
       this.speechAt = null;
@@ -227,7 +246,11 @@ export class HoldMeter {
     // silent line was held open as a hold for 10 minutes.
     let change: HoldChange | null = null;
     all.slice(from).forEach((sentence, i) => {
-      const next = this.judge(sentence, from + i < all.length - 1, at);
+      const finished = from + i < all.length - 1;
+      const next = this.judge(sentence, finished, at);
+      // Kept once more followed it: a sentence still open is judged again as it grows, and would
+      // find itself already heard.
+      if (finished && this.since !== null) this.keepHeard(sentence);
       // A hold that starts and ends within one delta never was one.
       if (next) change = change?.type === 'start' && next.type === 'end' ? null : next;
     });
@@ -262,6 +285,11 @@ export class HoldMeter {
     // straight into a person, and the music is still part of the hold. Letters in any script: \w is
     // ASCII only, so a Japanese agent back from a hold never counted as speech, and freee's support
     // desk billed 17 minutes of conversation as hold, running the call past its time limit.
+    // Or the part of it heard so far: our caller speaking over the recording cuts its sentence short.
+    if (this.heardBefore(sentence)) {
+      this.speechAt = null;
+      return null;
+    }
     if (/[\p{L}\p{N}]{2,}/u.test(sentence)) this.speechAt = this.sentenceAt;
     return null;
   }
@@ -288,11 +316,32 @@ export class HoldMeter {
     const mine = this.mine.trim();
     this.mine = '';
     if (!mine || acknowledges(mine) || judgeFiller(mine, true, 'automated') === 'filler') return null;
+    if (this.since !== null && this.speechAt !== null) return this.end(this.speechAt);
+    this.keepLastHeard();
     this.theirs = '';
     this.sentences = 0;
-    if (this.since !== null && this.speechAt !== null) return this.end(this.speechAt);
     this.speechAt = null;
     return null;
+  }
+
+  /** Whether this sentence of theirs, whole or the part heard so far, was heard on hold before: a recording going round. */
+  private heardBefore(sentence: string): boolean {
+    const words = wordsOf(sentence);
+    if (words.split(' ').length < REPEAT_WORDS) return false;
+    return this.heard.some((heard) => ` ${heard} `.includes(` ${words} `));
+  }
+
+  private keepHeard(sentence: string): void {
+    const words = wordsOf(sentence);
+    if (words.split(' ').length < REPEAT_WORDS || this.heard.includes(words)) return;
+    this.heard.push(words);
+    if (this.heard.length > HEARD_MAX) this.heard.shift();
+  }
+
+  /** Keep their open sentence, about to be let go unfinished, if it was heard on hold. */
+  private keepLastHeard(): void {
+    const last = this.theirs.trim().split(SENTENCE_END).filter(Boolean).at(-1);
+    if (last && this.since !== null) this.keepHeard(last);
   }
 
   /** Stop timing a hold at `at` (the user took the call over), returning its end if one was going. */
