@@ -369,7 +369,7 @@ test('a line that only rings or plays music after a key is a hold, from when the
   assert.equal(bingo.afterKey(s(74), s(80)), null);
   assert.deepEqual(bingo.afterKey(s(74), s(89)), { type: 'start', at: s(74) });
   assert.equal(bingo.afterKey(s(74), s(95)), null, 'one hold, not one per frame');
-  assert.equal(bingo.keyWaitFor(s(174)), 100_000);
+  assert.equal(bingo.wordlessFor(s(174)), 100_000);
   // The person who picks up ends it.
   assert.deepEqual(bingo.them('Customer service, this is Dana, how can I help you?', s(180)), { type: 'end', at: s(180), seconds: 106 });
 
@@ -400,21 +400,41 @@ test('a line that only rings or plays music after a key is a hold, from when the
   assert.ok(queue.holding());
   assert.equal(queue.them(' For a callback instead, press 1.', s(60)), null);
   assert.ok(queue.holding());
-  assert.equal(queue.keyWaitFor(s(900)), 0);
+  assert.equal(queue.wordlessFor(s(900)), 0);
 
   // Anyone saying anything since the ringing began means someone is there.
   const hello = new HoldMeter();
   assert.equal(hello.them('For the front desk, press 0.', s(0)), null);
   assert.equal(hello.afterKey(s(2), s(20))?.type, 'start');
   assert.equal(hello.them('Hello?', s(700)), null);
-  assert.equal(hello.keyWaitFor(s(900)), 0);
+  assert.equal(hello.wordlessFor(s(900)), 0);
 
   // No key, or a hold already going: nothing to start.
   assert.equal(new HoldMeter().afterKey(0, s(30)), null);
   const held = new HoldMeter();
   assert.equal(held.them('Please hold.', s(0))?.type, 'start');
   assert.equal(held.afterKey(s(5), s(30)), null);
-  assert.equal(held.keyWaitFor(s(900)), 0);
+  assert.equal(held.wordlessFor(s(900)), 0);
+});
+
+test('a line that only plays music or rings from pickup, with nobody saying a word, is a hold from pickup', async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // call_7ndix2v08odmh1g1 (Dec 6): Apple Omotesando answered with an automated greeting and then
+  // only music. Nothing was said for 12 minutes, so no hold was counted: all 22 minutes were billed
+  // at full price, and the call was hung up at its limit with $10 just added.
+  const apple = new HoldMeter();
+  assert.equal(apple.afterPickup(s(0), s(10)), null, 'a pickup may still find its words');
+  assert.deepEqual(apple.afterPickup(s(0), s(15)), { type: 'start', at: s(0) });
+  assert.equal(apple.afterPickup(s(0), s(20)), null, 'one hold, not one per frame');
+  assert.equal(apple.wordlessFor(s(600)), 600_000, 'a line that has only made sound since counts toward a dead hold');
+  // Lyrics are words nobody answers: still the queue, and no longer a line with nothing said.
+  assert.equal(apple.them('Across a crowded room, you find someone', s(731)), null);
+  assert.ok(apple.holding());
+  assert.equal(apple.wordlessFor(s(900)), 0);
+  // Anyone speaking since pickup: someone is there.
+  const hello = new HoldMeter();
+  assert.equal(hello.them('Hello?', s(1)), null);
+  assert.equal(hello.afterPickup(s(0), s(30)), null);
 });
 
 test("a Greek queue is a hold, through the agent's own \"give me a minute\", until she is back", async () => {

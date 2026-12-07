@@ -686,6 +686,30 @@ const lowCreditMarks = (marks: string[]) => marks.filter((m) => /low credits on 
 const music = () => ({ them: true });
 const MIN = 60_000;
 
+test('a queue that answers with music and no words is a hold from pickup, and gets its extension at the time limit', async (t) => {
+  // call_7ndix2v08odmh1g1 (Dec 6): Apple Omotesando answered, the carrier heard an automated
+  // greeting, and then only music. With nothing said, no hold was counted: 22 minutes billed at full
+  // price, and the call hung up at its limit with $10 just added.
+  const { accounts } = await import('../src/server/services/accounts');
+  t.mock.method(console, 'log', () => {});
+  const { h, play } = await outboundPickup(t);
+  const db = h.env.DB;
+  h.session.setup.pricePerMinuteCents = 25;
+  await accounts(db).post('acct_alice', 10_000, 'adjustment', 'seed', 'credits');
+  await db.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at, answered_at) VALUES ('recovery_test', 'acct_alice', '+14155550100', 'Apple', 'Ask about a repair', '{}', 'in_progress', 0, ?)`).bind(h.session.answeredAt).run();
+  const wrapAt = h.session.answeredAt + 3 * 60_000;
+  h.values.set('wrapAt', wrapAt);
+  await h.session.scheduleAlarm();
+  await h.session.machineDetected('machine', new Date(Date.now()).toISOString());
+  await play(14_000, music);
+  assert.equal(h.session.hold.holding(), false, 'a pickup may still find its words');
+  await play(16_000, music);
+  assert.equal(h.session.hold.holdingSince(), h.session.answeredAt, 'on hold from pickup');
+  await play(3 * 60_000, music);
+  await h.session.alarm();
+  assert.equal(h.values.get('wrapAt'), wrapAt + 15 * 60_000, 'the queue gets its extension');
+});
+
 test('a hold short of credits for its time limit queues a low-credit email from the alarm 15 minutes before the limit', async (t) => {
   // $1 at 25c a minute: 4 of the 15 minutes the limit 16 minutes after pickup would extend by.
   const { h, replay, warning, marks } = await onHold(t, 16 * MIN, 100);

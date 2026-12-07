@@ -79,7 +79,8 @@ const WORDLESS_CALLER_MS = 90_000;
  * How long a hold may stay silent and still be waited on past the time limit. Someone who goes to
  * look, or presses a hold button with no music, is back within minutes; a line silent for longer
  * is dead. Shorter than a hold extension, so a line silent through a whole one never gets another.
- * The same goes for a transfer that has only rung since a key put us through (deadHold).
+ * The same goes for a line that has only rung or played since a key put us through or since
+ * pickup, with nobody saying a word (deadHold).
  */
 const SILENT_HOLD_MS = 10 * 60_000;
 /**
@@ -800,6 +801,9 @@ export class VoiceSession extends DurableObject<Env> {
         this.themAudibleAt = Date.now();
         // Ringback or music after a key, with nothing said: a transfer waiting on someone (HoldMeter.afterKey).
         if (this.keySentAt && !this.personOn) this.trackHold(this.hold.afterKey(this.keySentAt, this.themAudibleAt));
+        // Music or ringback from pickup, with nothing said: a queue that answered without a greeting
+        // (HoldMeter.afterPickup). Not on a call coming in, whose wordless caller is hung up on.
+        else if (!this.heardThem && !this.setup?.answering && !this.personOn) this.trackHold(this.hold.afterPickup(this.answeredAt, this.themAudibleAt));
       }
     } else if (frame.event === 'stop') {
       void this.shutdown('the phone audio stream stopped');
@@ -2537,14 +2541,15 @@ export class VoiceSession extends DurableObject<Env> {
 
   /**
    * Why the hold under way gets no more time past the call's limit, or null: its line has been
-   * silent SILENT_HOLD_MS, or it has done nothing but ring that long since a key put us through
-   * (HoldMeter.keyWaitFor). A transfer nobody picks up in ten minutes is not going to be.
+   * silent SILENT_HOLD_MS, or it has done nothing but ring or play that long with nobody saying a
+   * word since a key put us through or since pickup (HoldMeter.wordlessFor). A transfer nobody
+   * picks up in ten minutes is not going to be.
    */
   private deadHold(): string | null {
     const silent = this.silentFor();
     if (silent >= SILENT_HOLD_MS) return `line silent ${Math.round(silent / 1000)}s on hold`;
-    const rang = this.hold.keyWaitFor(Date.now());
-    if (rang >= SILENT_HOLD_MS) return `rang ${Math.round(rang / 1000)}s after a key with nobody answering`;
+    const rang = this.hold.wordlessFor(Date.now());
+    if (rang >= SILENT_HOLD_MS) return `rang or played ${Math.round(rang / 1000)}s with nobody saying a word`;
     return null;
   }
 

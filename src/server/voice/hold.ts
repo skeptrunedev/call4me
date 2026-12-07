@@ -127,8 +127,8 @@ export class HoldMeter {
   private sentenceAt = 0;
   /** When their latest words came in. */
   private theirsAt = 0;
-  /** The hold under way began on the line ringing after a key (afterKey), and no queue recording has said it is one since. */
-  private keyWait = false;
+  /** The hold under way began on the line making sound with nothing said (afterKey, afterPickup), and no queue recording has said it is one since. */
+  private wordless = false;
 
   /** Resume a hold already in progress (the session object was reset mid-call). */
   constructor(since: number | null = null) {
@@ -158,17 +158,32 @@ export class HoldMeter {
     const quietSince = Math.max(keyAt, this.theirsAt);
     if (now - quietSince < KEY_WAIT_MS) return null;
     const change = this.start(quietSince);
-    this.keyWait = true;
+    this.wordless = true;
     return change;
   }
 
   /**
-   * How long a hold that began on the line ringing after a key has gone with nothing said at all:
-   * a phone nobody picks up. 0 for any other hold, and once anyone has spoken or a queue recording
-   * has played.
+   * The line made a sound at `now`, and nobody has said a word since it was picked up at
+   * `answeredAt`. Still sounding KEY_WAIT_MS on, it is a queue's music or ringback that answered
+   * without a greeting, and the wait is a hold from pickup. Apple Omotesando's line played only
+   * music for 12 minutes: with no words, no hold was counted, all 22 minutes were billed at full
+   * price, and the call was hung up at its limit with credits just added (call_7ndix2v08odmh1g1,
+   * Dec 6). A person who picks up says something, and a silent line makes no sound.
    */
-  keyWaitFor(now: number): number {
-    return this.since !== null && this.keyWait && this.theirsAt <= this.since ? now - this.since : 0;
+  afterPickup(answeredAt: number, now: number): HoldChange | null {
+    if (this.since !== null || this.theirsAt || now - answeredAt < KEY_WAIT_MS) return null;
+    const change = this.start(answeredAt);
+    this.wordless = true;
+    return change;
+  }
+
+  /**
+   * How long a hold that began on the line making sound with nothing said (ringing after a key, or
+   * music from pickup) has gone with nothing said at all: a phone nobody picks up. 0 for any other
+   * hold, and once anyone has spoken or a queue recording has played.
+   */
+  wordlessFor(now: number): number {
+    return this.since !== null && this.wordless && this.theirsAt <= this.since ? now - this.since : 0;
   }
 
   /**
@@ -231,13 +246,13 @@ export class HoldMeter {
     if ((finished || /[.?!]\s*$/.test(sentence)) && turnsAway(sentence) && !isHoldLine(sentence)) return this.end(this.sentenceAt);
     // A queue recording: whatever started the hold, it is a wait for a person.
     if (isHoldLine(sentence)) {
-      this.keyWait = false;
+      this.wordless = false;
       this.speechAt = null;
       return null;
     }
     if (isPhoneMenu(sentence) || JA_KEYPAD.test(sentence) || EL_KEYPAD.test(el(sentence))) {
       // What rang after the key was the next menu loading, not a queue: the hold ends where it spoke.
-      if (this.keyWait) return this.end(this.speechAt ?? this.sentenceAt);
+      if (this.wordless) return this.end(this.speechAt ?? this.sentenceAt);
       // A phone menu inside the queue ("press two for general inquiries") is part of the wait, not a person.
       this.speechAt = null;
       return null;
@@ -286,7 +301,7 @@ export class HoldMeter {
 
   private start(at: number): HoldChange {
     this.since = at;
-    this.keyWait = false;
+    this.wordless = false;
     this.speechAt = null;
     this.theirs = '';
     this.sentences = 0;
@@ -297,7 +312,7 @@ export class HoldMeter {
   private end(at: number): HoldChange {
     const seconds = Math.max(0, Math.round((at - this.since!) / 1000));
     this.since = null;
-    this.keyWait = false;
+    this.wordless = false;
     this.speechAt = null;
     this.theirs = '';
     this.sentences = 0;
