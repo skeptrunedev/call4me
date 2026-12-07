@@ -8,7 +8,7 @@ import { accounts, type Account } from '../services/accounts';
 import { ACTIVE, calls, CallError } from '../services/calls';
 import { pricePerMinute } from '../services/dialer';
 import { zdrPrice } from '../lib/rates';
-import { PROFILE_FIELDS, type ProfileKey } from '../services/intake';
+import { PROFILE_FIELDS, type Profile, type ProfileKey } from '../services/intake';
 import { NumberError, numbers } from '../services/numbers';
 import { outlive } from '../lib/outlive';
 import { ProfileError, profiles } from '../services/profiles';
@@ -132,7 +132,11 @@ pub.get('/welcome', async (c) => {
 
 // ---- account
 
-async function accountPage(c: AppContext, account: Account, errors: { error?: string; numberError?: string; ownNumberError?: string; profileError?: string } = {}) {
+async function accountPage(
+  c: AppContext,
+  account: Account,
+  errors: { error?: string; numberError?: string; ownNumberError?: string; profileProblems?: ProfileError['problems']; profileDraft?: Profile } = {},
+) {
   const n = numbers(c.env);
   const [balance, rows, owned, pending, own, offers, reload, key, profile, usage, held] = await Promise.all([
     accounts(c.env.DB).balanceCents(account.id),
@@ -168,7 +172,7 @@ async function accountPage(c: AppContext, account: Account, errors: { error?: st
       heldCents={held?.cents ?? 0}
       {...errors}
     />,
-    errors.error || errors.numberError || errors.ownNumberError || errors.profileError ? 400 : 200,
+    errors.error || errors.numberError || errors.ownNumberError || errors.profileProblems ? 400 : 200,
   );
 }
 
@@ -268,7 +272,8 @@ pub.post('/account/profile', async (c) => {
     await profiles(c.env.DB).update(account.id, changes);
     return c.redirect('/account#profile', 303);
   } catch (err) {
-    if (err instanceof ProfileError) return accountPage(c, account, { profileError: err.message });
+    // The form comes back as it was sent, so nothing typed is lost to a refusal.
+    if (err instanceof ProfileError) return accountPage(c, account, { profileProblems: err.problems, profileDraft: changes });
     throw err;
   }
 });

@@ -156,7 +156,9 @@ export const AccountPage: FC<{
   numberError?: string;
   ownNumberError?: string;
   profile: Profile;
-  profileError?: string;
+  /** A refused save: each field that was refused and why, and the form as it was sent. */
+  profileProblems?: { key: string; problem: string }[];
+  profileDraft?: Profile;
   /** The last 30 days of spending, for the spending summary. */
   usage: UsageView;
   /** Credits set aside for calls still going; whatever they don't use comes back when they end. */
@@ -307,13 +309,20 @@ export const AccountPage: FC<{
       aren't kept. your connected agent can read and change these too. edit anything below; an emptied field is deleted.
     </p>
     <form method="post" action="/account/profile" class="buy form" autocomplete="off">
-      {p.profileError && <p class="err">{p.profileError}</p>}
-      {(Object.keys(PROFILE_FIELDS) as ProfileKey[]).map((k) => (
-        <div class="row">
-          <label for={`profile-${k}`}>{PROFILE_FIELDS[k].label}</label>
-          {k === 'voice' ? <VoiceSelect saved={p.profile.voice} /> : <input type="text" id={`profile-${k}`} name={k} value={p.profile[k] ?? ''} maxlength={500} />}
-        </div>
+      {p.profileProblems?.map(({ key, problem }) => (
+        <p class="err">
+          {PROFILE_FIELDS[key as ProfileKey]?.label ?? key}: {problem}
+        </p>
       ))}
+      {(Object.keys(PROFILE_FIELDS) as ProfileKey[]).map((k) => {
+        const shown = p.profileDraft ?? p.profile;
+        return (
+          <div class="row">
+            <label for={`profile-${k}`}>{PROFILE_FIELDS[k].label}</label>
+            {k === 'voice' ? <VoiceSelect saved={shown.voice} /> : <input type="text" id={`profile-${k}`} name={k} value={shown[k] ?? ''} maxlength={500} aria-invalid={p.profileProblems?.some((x) => x.key === k) ? 'true' : undefined} />}
+          </div>
+        );
+      })}
       <div class="actions">
         <button type="submit">save profile</button>
       </div>

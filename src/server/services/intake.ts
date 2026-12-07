@@ -47,8 +47,8 @@ export const PROFILE_FIELDS: Record<ProfileKey, ProfileField> = {
   accent: { label: 'caller accent', ask: 'Only if the user asks for it: the accent or dialect the caller speaks with on every call, e.g. "Austrian German" or "Scottish". Unset, it uses its voice\'s own.', check: (v) => (/^[\p{L}][\p{L}' -]{0,39}$/u.test(v) ? null : `name an accent, letters only, e.g. "Austrian German" (got "${v}")`), optional: true },
   voice: { label: 'caller voice', ask: `Only if the user asks for it: the voice the caller speaks with on every call, placed or answered, one of ${VOICES.join(', ')} (hear each at https://call4.me/voices). A call's own voice overrides it. Unset, it is ${DEFAULT_VOICE}.`, check: (v) => (isVoice(v) ? null : `pick one of ${VOICES.join(', ')} (got "${v}")`), optional: true },
   answering_instructions: { label: 'answering instructions', ask: 'Only if the user asks for it: standing instructions for calls their call4me number answers, and what it may accept on them without asking (e.g. "Accept collect calls from jails and prisons by pressing 1, then take the inmate\'s name, facility and message").', optional: true },
-  date_of_birth: { label: 'date of birth', ask: "What's your date of birth?", check: (v) => (parseDate(v) ? null : 'use a full date like 1990-03-14') },
-  phone: { label: 'phone number', ask: "What's the best phone number for them to reach you?", check: (v) => (v.replace(/\D/g, '').length >= 10 ? null : 'use a 10-digit phone number') },
+  date_of_birth: { label: 'date of birth', ask: "What's your date of birth?", check: (v) => (parseDate(v) ? null : 'write the full date with its year, e.g. 14 March 1990 or 1990-03-14') },
+  phone: { label: 'phone number', ask: "What's the best phone number for them to reach you?", check: (v) => phoneProblem(v) },
   email: { label: 'email', ask: 'What email should they use if they need one?' },
   address: { label: 'home address', ask: "What's your home address (street, city, state, ZIP)?" },
   insurance_carrier: { label: 'health insurance carrier', ask: 'Who is your health insurance with (carrier and plan), or are you self-pay?', restricted: true },
@@ -440,10 +440,71 @@ export function missingMessage(category: Category, r: Resolved, forSomeoneElse: 
   return lines.join('\n');
 }
 
-function parseDate(v: string): Date | null {
-  const t = Date.parse(v);
-  if (Number.isNaN(t)) return null;
-  const d = new Date(t);
-  const year = d.getUTCFullYear();
-  return year > 1900 && year <= new Date().getUTCFullYear() ? d : null;
+/**
+ * A phone number from any country, written its local way or with its country code: 7 to 15 digits.
+ * A business is given it as written, and ringing the user onto a call checks it can be dialed when
+ * it rings (ringablePhone). Ten digits were required before, which refused most of the world's
+ * numbers written the local way: Cesar's, among them (Dec 7).
+ */
+function phoneProblem(phone: string): string | null {
+  const digits = phone.replace(/\D/g, '').length;
+  return /^\+?[\d\s()./-]+$/.test(phone) && digits >= 7 && digits <= 15 ? null : 'write just the number, with its country code if it is outside the US or Canada, e.g. +34 612 345 678';
+}
+
+/** Month names, accents dropped, in the languages our callers speak: English, Spanish, French, Portuguese, German, Italian. */
+const MONTH_NAMES: string[][] = [
+  ['january', 'enero', 'janvier', 'janeiro', 'januar', 'gennaio'],
+  ['february', 'febrero', 'fevrier', 'fevereiro', 'februar', 'febbraio'],
+  ['march', 'marzo', 'mars', 'marco', 'marz', 'maerz'],
+  ['april', 'abril', 'avril', 'aprile'],
+  ['may', 'mayo', 'mai', 'maio', 'maggio'],
+  ['june', 'junio', 'juin', 'junho', 'juni', 'giugno'],
+  ['july', 'julio', 'juillet', 'julho', 'juli', 'luglio'],
+  ['august', 'agosto', 'aout'],
+  ['september', 'septiembre', 'setiembre', 'septembre', 'setembro', 'settembre'],
+  ['october', 'octubre', 'octobre', 'outubro', 'oktober', 'ottobre'],
+  ['november', 'noviembre', 'novembre', 'novembro'],
+  ['december', 'diciembre', 'decembre', 'dezembro', 'dezember', 'dicembre'],
+];
+
+/** The month (1-12) a word names, in full or cut to three letters or more ("Mar", "sept", "dic"), or null. */
+function monthNamed(word: string): number | null {
+  if (word.length < 3) return null;
+  const months = MONTH_NAMES.flatMap((names, i) => (names.some((name) => name.startsWith(word)) ? [i + 1] : []));
+  return months.length === 1 ? months[0] : null;
+}
+
+/**
+ * A full date of birth, written any way people write one: 1990-03-14, 14/03/1990 (day first, as
+ * most of the world writes it), 03/14/1990 (the US), 14.03.1990, "14 March 1990", "March 14, 1990",
+ * "14 de marzo de 1990". A two-digit year is in the last hundred years. Nothing is rewritten: the
+ * caller reads the date as the user wrote it. The year is required, and the day and month must make
+ * a real date. Date.parse took only the US forms, and the example it answered with, 1990-03-14,
+ * read to Cesar as "a very uncommon format" (Dec 7).
+ */
+export function parseDate(v: string): Date | null {
+  const tokens = v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/\d+|\p{L}+/gu) ?? [];
+  const numbers = tokens.filter((t) => /^\d+$/.test(t));
+  const named = tokens.map(monthNamed).find((m) => m !== null) ?? null;
+  // The year is the first four-digit number ("March 9, 1990 (03/09/1990)" is the first date), else
+  // two digits where a year goes: after the day ("14 Mar 90") or after day and month ("3/4/90").
+  const four = numbers.findIndex((n) => n.length === 4);
+  const at = four >= 0 ? four : named ? 1 : 2;
+  const digits = numbers[at];
+  if (!digits || (four < 0 && digits.length !== 2)) return null;
+  const short = Number(digits);
+  const year = digits.length === 4 ? short : short + (short <= new Date().getUTCFullYear() % 100 ? 2000 : 1900);
+  const part = (i: number) => (numbers[i]?.length <= 2 ? Number(numbers[i]) : NaN);
+  if (named) return realDate(year, named, at > 0 ? part(at - 1) : part(at + 1));
+  // Year first (1990-03-14) is year, month, day; otherwise day and month come in either order.
+  if (at === 0) return realDate(year, part(1), part(2));
+  if (at !== 2) return null;
+  return realDate(year, part(0), part(1)) ?? realDate(year, part(1), part(0));
+}
+
+/** The date, if the day exists in that month and it is between 1901 and today. */
+function realDate(year: number, month: number, day: number): Date | null {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const exists = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return exists && year > 1900 && date.getTime() <= Date.now() ? date : null;
 }
