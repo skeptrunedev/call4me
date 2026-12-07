@@ -2103,3 +2103,39 @@ test("before the carrier knows who answered, a backchannel over their greeting s
   assert.equal(media(), 40, 'once the caller is talking with them, its "okay" plays');
   assert.equal(h.session.transcript.filter((l: any) => l.role === 'caller').map((l: any) => l.text).join(' '), 'Hi, I have a question about a repair. Okay.');
 });
+
+test('a voicemail the carrier took for a person still gets its message once the greeting has gone quiet', async (t) => {
+  // call_rwrnpetigqksrikm: detection called a dental office's voicemail a live person 4.6s in, so
+  // its "wait for the tone" was never checked for a recording under way. No tone came, and our
+  // caller sat silent 2 minutes until the time limit's warning, then was cut off mid-message.
+  const log = t.mock.method(console, 'log', () => {});
+  const { h, live, play, words } = await outboundPickup(t);
+  const marks = () => log.mock.calls.map((c: any) => String(c.arguments[0]));
+  const prompted = () => live.sent.filter((m: any) => m.type === 'response.item.create' && /recording now, even though no beep was reported/.test(m.item.content[0].text));
+  await play(4_500, (ms) => ({ them: ms >= 1_000 }));
+  await words('them', 'You have reached the voice mailbox of Dana Reyes.');
+  await h.session.machineDetected('human', new Date().toISOString());
+  await play(9_000, () => ({ them: true }));
+  await words('them', ' To leave a message, wait for the tone.');
+  // A person who asked for a message and heard nothing would have spoken up again by now.
+  await play(16_000);
+  assert.deepEqual(prompted(), [], 'a few quiet seconds could still be a person waiting on us');
+  await play(30_000);
+  assert.equal(prompted().length, 1);
+  assert.ok(marks().some((m) => /no hand-off after a voicemail greeting with no beep/.test(m)));
+});
+
+test('a person the carrier took for one, who asks us to leave a message, is answered, not recorded at', async (t) => {
+  const log = t.mock.method(console, 'log', () => {});
+  const { h, live, play, words } = await outboundPickup(t);
+  const marks = () => log.mock.calls.map((c: any) => String(c.arguments[0]));
+  await h.session.machineDetected('human', new Date().toISOString());
+  await play(3_000, (ms) => ({ them: ms >= 1_000 }));
+  await words('them', "She's out today. Would you like to leave a message?");
+  await play(6_000);
+  await play(8_000, (ms) => ({ them: ms >= 6_000 }));
+  await words('them', ' Hello? Are you still there?');
+  await play(30_000);
+  assert.ok(!marks().some((m) => /greeting with no beep/.test(m)));
+  assert.ok(!live.sent.some((m: any) => m.type === 'response.item.create' && /recording now/.test(m.item?.content?.[0]?.text ?? '')));
+});

@@ -7,7 +7,7 @@ import { FillerGate, TALKING_MS, type GateOut, type Line } from './filler-gate';
 import { InputPace } from './input-pace';
 import { kind, Tally } from './tally';
 import { Playout } from './playout';
-import { asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress } from './handoff';
+import { asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, greetingWaitingUnflagged, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress } from './handoff';
 import { alreadyUnreachable, callerHoldsFor, joinDelay, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, ringingMessage, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
 import { HoldMeter, type HoldChange } from './hold';
 import { correction, NumberGuard, type Misread } from './number-guard';
@@ -111,6 +111,11 @@ const UNANSWERED_MS = 45_000;
 const VOICEMAIL_QUIET_MS = 6_000;
 /** Quiet after a greeting's "leave a message" before its recording counts as started, beep or not (greetingWaiting). */
 const GREETING_QUIET_MS = 4_000;
+/**
+ * The same quiet on a line the carrier took for a person: one who asks us to leave a message and
+ * hears nothing speaks up again ("hello?") well within it.
+ */
+const PERSON_GREETING_QUIET_MS = 10_000;
 /** Who the filler gate kept the caller's words from, for the call's log. */
 const HEARD_BY: Record<Line, string> = { automated: 'an automated line', talking: 'a person still talking', waiting: 'a person waiting on the caller' };
 /**
@@ -1716,10 +1721,15 @@ export class VoiceSession extends DurableObject<Env> {
     // additional message, please reply after the tone"). Its audio has to be quiet as well: a
     // greeting's next sentence, or a queue's music, can still be playing before its transcript lands.
     // On a line taken for voicemail too: a greeting that plays again after our message never recorded it.
-    let greeting = automated ? greetingWaiting(this.transcript, this.forcedHandoffs) : null;
+    // And on a line taken for a person, when the request was told rather than asked and both sides
+    // have been quiet longer: detection called a dental office's voicemail a person 4.6s in, its
+    // "wait for the tone" never got a tone, and our caller sat silent 2 minutes until the time limit
+    // cut its message off (call_rwrnpetigqksrikm).
+    let greeting = automated ? greetingWaiting(this.transcript, this.forcedHandoffs) : greetingWaitingUnflagged(this.transcript, this.forcedHandoffs);
     const greetingQuietFor = Math.min(quietFor, Date.now() - this.themAudibleAt);
-    if (greeting && greetingQuietFor < GREETING_QUIET_MS) {
-      this.scheduleUnansweredCheck(GREETING_QUIET_MS - greetingQuietFor);
+    const greetingQuietMs = automated ? GREETING_QUIET_MS : PERSON_GREETING_QUIET_MS;
+    if (greeting && greetingQuietFor < greetingQuietMs) {
+      this.scheduleUnansweredCheck(greetingQuietMs - greetingQuietFor);
       greeting = null;
     }
     // A voicemail message ends with a promise or a goodbye ("If you could call me back... Thanks so

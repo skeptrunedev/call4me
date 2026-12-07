@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { asksForMessage, forcedHandoffMessage, greetingWaiting, messageUnanswered, missedHandoff, promisesAction, signedOff, voicemailLeft } from '../src/server/voice/handoff';
+import { asksForMessage, forcedHandoffMessage, greetingWaiting, greetingWaitingUnflagged, messageUnanswered, missedHandoff, promisesAction, signedOff, voicemailLeft } from '../src/server/voice/handoff';
 import { HoldMeter } from '../src/server/voice/hold';
 import { voicemailGreeting } from '../src/server/voice/voicemail';
 
@@ -531,4 +531,19 @@ test('a greeting that plays again after our message asks for it again, and the m
   const again = [...replay, { role: 'caller' as const, text: "Hi, this is Alex's assistant, calling about studio availability. Please call back at four one five, five five five, zero one two three.", at: 52_000 }];
   assert.equal(greetingWaiting(again, new Set()), null);
   assert.equal(voicemailLeft(again, null, new Set())?.reason, 'voicemail_left');
+});
+
+test('on a line the carrier took for a person, a greeting that tells us to leave a message is waiting on one; a person asking is not', () => {
+  // Shaped like call_rwrnpetigqksrikm's voicemail (name changed): its keypad option rides in the same line.
+  const mailbox = [
+    { role: 'them' as const, text: 'You have reached the voice mailbox of Dana Reyes', at: 5_000 },
+    { role: 'caller' as const, text: 'Hi,', at: 8_000 },
+    { role: 'them' as const, text: 'To leave a message ,wait for the tone. If you want to leave your number only, press 1', at: 9_000 },
+  ];
+  assert.equal(greetingWaitingUnflagged(mailbox, new Set())?.reason, 'greeting_waiting');
+  const asked = [{ role: 'them' as const, text: "She's out today. Would you like to leave a message?", at: 3_000 }];
+  assert.equal(greetingWaitingUnflagged(asked, new Set()), null);
+  assert.equal(greetingWaiting(asked, new Set())?.reason, 'greeting_waiting', 'on a line flagged automated, the same words are a recording');
+  const checking = [{ role: 'them' as const, text: 'Please leave a message.', at: 3_000 }, { role: 'them' as const, text: 'Hello? Are you still there?', at: 8_000 }];
+  assert.equal(greetingWaitingUnflagged(checking, new Set()), null);
 });

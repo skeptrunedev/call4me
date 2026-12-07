@@ -512,6 +512,17 @@ export function greetingWaiting(lines: TranscriptLine[], forced: ReadonlySet<num
 }
 
 /**
+ * A greeting waiting on a message (greetingWaiting), on a line the carrier took for a person: only
+ * when nothing from the request on is a question. A person asks ("would you like to leave a
+ * message?", "hello? are you still there?") and would get a voicemail left on them; a recording
+ * tells ("to leave a message, wait for the tone").
+ */
+export function greetingWaitingUnflagged(lines: TranscriptLine[], forced: ReadonlySet<number>): MissedHandoff | null {
+  const miss = greetingWaiting(lines, forced);
+  return miss && !/[?？]/.test(afterAsk(lines, miss.line)) ? miss : null;
+}
+
+/**
  * Their words up to line i, with the few lines before it: a greeting streams in fragments
  * ("please leave" / "a" / "message after the" / "tone"), and no one fragment asks for a message.
  */
