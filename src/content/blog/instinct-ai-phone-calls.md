@@ -4,7 +4,7 @@ seoTitle: Can Instinct AI make phone calls? Concierge vs MCP
 subtitle: Instinct offers phone calls through Concierge. If you already work in Claude Code or Codex, you can also add a calling tool to that session. Here is the difference, how call4me signup works, and what we have actually tested.
 description: Instinct calling runs through its announced Concierge feature. Check if it's in your account, or add phone calls to Claude Code or Codex with an MCP server.
 date: 2026-10-04
-updated: 2026-10-17
+updated: 2026-12-07
 tags: instinct ai, instinct concierge, mcp, claude code, codex, ai phone assistant
 authors: nick
 imageAlt: Instinct Concierge and an existing coding agent with a phone calling MCP tool
@@ -59,13 +59,17 @@ Have the person complete the Google or X sign in rather than asking an agent to 
 
 ## Can Instinct connect to a custom MCP server?
 
-We did not find a public custom MCP setup guide on the Instinct pages checked for this article on October 4, 2026. That does not establish that the product cannot connect. It means we cannot give you a verified Instinct settings path or claim the integration works.
+Instinct has no setting for adding an MCP server or custom connector, and its [homepage](https://www.instinct.com/) still documents none as of December 7, 2026. What it does have is a Vault for saved logins, managed at app.instinct.com. One user reported connecting a different MCP server by saving its URL and token in the Vault and asking Instinct in chat to connect. Our install prompt now gives Instinct the same route to call4me:
 
-If you want Instinct to use call4me, start with a capability check before sharing a credential:
+1. Sign in to call4me with Google or X and copy your API key from [your account](/login?next=/account).
+2. In Instinct's Vault, save a login named call4me with the username `https://call4.me/mcp` and your key as the password. If Instinct asks for the key itself, enter it through its Vault's secure link, never in a text message.
+3. Text Instinct:
 
-> Can you connect to a remote MCP server using Streamable HTTP at https://call4.me/mcp? It supports browser OAuth or an Authorization Bearer header. Before I provide a key, explain which connection and credential method you can use. If you can connect, run call4me_get_balance and show the actual result without placing a call. If you cannot, tell me the missing capability rather than reporting that setup succeeded.
+> Use the call4me login in my Vault to connect to the call4me MCP server at https://call4.me/mcp (Streamable HTTP). Send the key as an Authorization Bearer header; the setup docs are at https://call4.me/auth.md. List the tools and run call4me_get_balance without placing a call. If you can't connect, tell me what's missing rather than reporting that setup succeeded.
 
-This is a proposed connection request. We have not executed it inside Instinct. Do not assume it has the same connector interface or credential storage as [Meta Muse](/blog/meta-muse-ai-agent-phone-calls).
+4. A real balance in the reply means call4me is connected. A message saying the integration is ready does not.
+
+We have not run this inside Instinct ourselves, so treat it as a route to try, not a tested integration. Do not assume Instinct has the same connector interface or credential storage as [Meta Muse](/blog/meta-muse-ai-agent-phone-calls).
 
 call4me's [authentication guide](/auth.md) describes the supported connection methods. Its [REST schema](/api/openapi.json) covers number management and retrieval of existing recordings. Placing calls is exposed through MCP; treating the REST schema as a generic dialing API would send an integration down the wrong path.
 
