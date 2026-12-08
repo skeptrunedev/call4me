@@ -15,3 +15,10 @@ test('calling a country call4me sells numbers in asks the agent to buy one', asy
 test('calling a country call4me never calls says so, without sending the agent to buy a number', async () => {
   await assert.rejects(calls(d1()).validate(alice, input('+375 17 327 0000')), refused(/^call4me doesn't place calls to BY numbers$/));
 });
+
+test('a Singapore business is called from the account US number, at the standard price', async () => {
+  // Claudia's agent was refused a Singapore number ("call4me doesn't place calls to SG numbers").
+  const { pricePerMinuteTo } = await import('../src/server/services/dialer');
+  await calls(d1()).validate(alice, input('+65 6123 4567'));
+  assert.equal(pricePerMinuteTo({ PRICE_PER_MINUTE_CENTS: '25' } as Env, '+65 9123 4567', '+1 573 285 1172'), 25);
+});

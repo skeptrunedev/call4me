@@ -18,6 +18,9 @@
 // standard price covers it.
 // AU is published at $0.0119/min to fixed lines and $0.03 to mobiles (checked 2026-11-22), and a
 // call to a Sydney landline from a US caller ID was billed $0.0152/min: the standard price covers it.
+// SG has no published rate any more (the carrier's country pages now show only US rates); others put
+// Telnyx at $0.013/min there and Twilio at SGD 0.0538 (about $0.04) to mobiles (checked 2026-12-08): the
+// standard price covers it until a call's record shows the rate, and MAX_DESTINATION_RATE caps it.
 export const DESTINATION_PRICE_CENTS: Readonly<Record<string, number>> = { AE: 40, JP: 40, PH: 40, PA: 50, GH: 60, BO: 60, UA: 65, GR: 75, UZ: 40 };
 
 /** Zero data retention (services/zdr.ts) costs this many times a call's price per minute. */
