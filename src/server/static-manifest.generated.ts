@@ -3,7 +3,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/": {
     "html": "/__pages/8a5edab282632443.html",
     "markdown": "/__pages/8a5edab282632443.md",
-    "tokens": 3433
+    "tokens": 3466
   },
   "/examples": {
     "html": "/__pages/1a130cabaa8a47b0.html",
@@ -93,7 +93,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/rules": {
     "html": "/__pages/933053fc294245bb.html",
     "markdown": "/__pages/933053fc294245bb.md",
-    "tokens": 1361
+    "tokens": 1394
   },
   "/privacy": {
     "html": "/__pages/0ece7f7c306b4cf6.html",
