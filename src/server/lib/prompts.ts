@@ -6,6 +6,7 @@ import { ARTICLE_CALLS } from '../../content/article-calls';
  * without one it explains how to get one. The MCP URL carries the key so a single
  * line works in Claude Code, Codex, Claude Desktop, claude.ai, ChatGPT, Grok Bot and grok.com alike.
  * Muse can't add MCP servers, so it builds its own integration and keeps the key in its vault.
+ * Instinct has no connector setting either, so it connects itself with the key saved in its Vault.
  */
 
 export const mcpUrl = (origin: string, key: string) => `${origin}/mcp/${key}`;
@@ -21,6 +22,7 @@ function clientSteps(origin: string, key: string | null): string {
    - ChatGPT: you can't install plugins from the chat, so give me this link to install the call4me plugin, then I sign in: ${CHATGPT_PLUGIN_URL}
    - Claude Desktop or claude.ai: add a custom connector with the URL ${mcpUrl(origin, key)} (tell me to do this if you can't).
    - Muse: build a custom integration to the call4me remote MCP server at ${origin}/mcp (streamable HTTP) with the official MCP SDK. Ask me for my call4me API key (it's at ${origin}/account) through your secure credential flow, never in chat, store it in your Secure Credentials Store, and send it as Authorization: Bearer <key>. List the tools, test call4me_get_balance, and save it as a reusable skill.
+   - Instinct: you have no setting for adding MCP servers, so connect to the call4me remote MCP server yourself at ${mcpUrl(origin, key)} (streamable HTTP, no headers, no auth). Save that URL in my Vault as a login named call4me so you can reconnect later. List the tools and test call4me_get_balance. If you can't connect, tell me what's missing instead of saying setup worked.
    - Grok Bot: add a custom MCP server called call4me at ${mcpUrl(origin, key)} (remote HTTPS, no headers, no auth). You add it from this chat; no separate approval is needed.
    - grok.com: you can't add connectors from the chat, so I do it: grok.com/connectors, New Connector, Custom, with the URL ${mcpUrl(origin, key)} (no sign-in needed).
    This URL contains my secret key, so don't paste it anywhere else.`
@@ -29,6 +31,7 @@ function clientSteps(origin: string, key: string | null): string {
    - ChatGPT: you can't install plugins from the chat, so give me this link to install the call4me plugin, then I sign in: ${CHATGPT_PLUGIN_URL}
    - Claude Desktop or claude.ai: add a custom connector with the URL ${origin}/mcp and sign in when it asks.
    - Muse: build a custom integration to the call4me remote MCP server at ${origin}/mcp (streamable HTTP) with the official MCP SDK. Ask me for my call4me API key (it's at ${origin}/account) through your secure credential flow, never in chat, store it in your Secure Credentials Store, and send it as Authorization: Bearer <key>. List the tools, test call4me_get_balance, and save it as a reusable skill.
+   - Instinct: you have no setting for adding MCP servers, so connect to the call4me remote MCP server yourself at ${origin}/mcp (streamable HTTP). Ask me for my call4me API key (it's at ${origin}/account) through your Vault's secure link, never in chat, save it in my Vault as a login named call4me with username ${origin}/mcp, and send it as Authorization: Bearer <key>. List the tools and test call4me_get_balance. If you can't connect, tell me what's missing instead of saying setup worked.
    - Grok Bot: add a custom MCP server called call4me (remote HTTPS, no headers, no auth) at my personal server URL, which I copy from ${origin}/account. You add it from this chat; no separate approval is needed. If you offer sign-in instead, use ${origin}/mcp and I sign in.
    - grok.com: you can't add connectors from the chat, so I do it: grok.com/connectors, New Connector, Custom, with the URL ${origin}/mcp, then I sign in.
    - If you can't sign me in, I copy my personal server URL from ${origin}/account and you use that instead.
