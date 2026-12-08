@@ -12,8 +12,10 @@ let domains: Set<string> | undefined;
  * Domains the public list lacks that free-credit farmers made up addresses on, refused the same
  * way. Kept here because npm run throwaway-domains replaces the generated list. siteradar.site:
  * a catch-all domain the same person moved to once throwaway inboxes were refused (Nov 27).
+ * fimigsinas.shop: one of the rotating domains of a throwaway inbox service whose mail goes to
+ * email.chatgpt.org.uk ("disposable inbox for verification codes"), an account opened on it (Dec 8).
  */
-const ALSO_REFUSED = ['siteradar.site'];
+const ALSO_REFUSED = ['siteradar.site', 'fimigsinas.shop'];
 
 /** Whether an address is at a throwaway inbox service, or at a subdomain of one. */
 export function throwawayEmail(email: string): boolean {
