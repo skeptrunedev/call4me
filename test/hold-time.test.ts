@@ -541,3 +541,40 @@ test("a Greek queue is a hold, through the agent's own \"give me a minute\", unt
   assert.equal(new HoldMeter().them('Τίποτα δε σκέφτομαι αυτή τη στιγμή.', s(0)), null);
   assert.equal(new HoldMeter().them('Το Starlink Mini Kit το έχουμε στο κατάστημα.', s(0)), null);
 });
+
+test("our caller's turn is judged in a moment however many sounds piled up in it, and still read the same", async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // Over a music hold the other side says nothing for minutes while GPT-Live's sounds ("[clears
+  // throat]", "[hums]", "Mm.") pile up in our caller's turn, judged whole once they speak again. A
+  // turn that wasn't only acknowledging took exponentially long to rule out: eight "[clears throat]"
+  // and an "Mm." took 43s. The session ran over its CPU limit and was reset mid-hold, losing the call
+  // each time: call_m6wmc7qnh26u51v7 and call_ohvdr5sboeplfb14 (Dec 4), call_65mo1h0sttv7n7nm (Dec 9).
+  const judged = (turn: string, back: string) => {
+    const q = new HoldMeter();
+    assert.equal(q.them('All of our representatives are still assisting other customers.', s(0))?.type, 'start');
+    q.caller(turn);
+    const start = performance.now();
+    const change = q.them(back, s(600));
+    return { change, ms: performance.now() - start, holding: q.holding() };
+  };
+  for (const [turn, back] of [
+    ['[clears throat] '.repeat(7) + 'Mm.', ' Thank you for holding.'],
+    ['uckle] ' + '[hums] '.repeat(9) + 'Mm.', ' Thank you for holding.'],
+    ['si, '.repeat(22) + 'quiero una cita', ' Gracias por esperar.'],
+    ['μ'.repeat(38) + ' θέλω', ' Παρακαλώ περιμένετε.'],
+  ]) {
+    const { ms } = judged(turn, back);
+    assert.ok(ms < 50, `${turn.slice(0, 30)}… took ${Math.round(ms)}ms`);
+  }
+  // Sounds alone, a sound cut in two by the turn, and repeated "sì" or "μμμ" are still no answer.
+  for (const turn of ['[clears throat] '.repeat(40) + 'Mm.', 'uckle] [hums]', '[clears', 'Sì, sì, sì, va bene.', 'Sí, sí. Si, gracias.', 'Μμμμμμ, ναι.']) {
+    assert.equal(judged(turn, ' Thank you for holding.').holding, true, `"${turn.slice(0, 30)}" ended the hold`);
+  }
+  // A person back, answered for real after the sounds, still ends it, back-dated to when they spoke.
+  const back = new HoldMeter();
+  back.them('All of our representatives are still assisting other customers.', s(0));
+  back.caller('[clears throat] '.repeat(12));
+  back.them(' Hi, this is Dana. Can I get the order number?', s(600));
+  back.caller('Sure, it is four four one seven.');
+  assert.deepEqual(back.them(' Okay', s(610)), { type: 'end', at: s(600), seconds: 600 });
+});
