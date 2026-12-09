@@ -1,7 +1,7 @@
 /**
  * End-to-end test of a call picking itself back up after its session is reset, on staging.
  *
- *   npm run staging:reset-test [-- --reset caller|business] [--keep-resetting <seconds>] [--person none|left|on]
+ *   npm run staging:reset-test [-- --reset caller|business] [--keep-resetting <seconds> | --dead-stream] [--person none|left|on]
  *
  * On Dec 4 two production calls on long holds had their session reset for running over its CPU
  * limit (call_m6wmc7qnh26u51v7, call_ohvdr5sboeplfb14). Each new instance asked Telnyx to stream the
@@ -21,6 +21,12 @@
  * Requests queued for too long.", it reported the stream failed, and 30s later the heartbeat's
  * reattach brought a stream with no audio. --keep-resetting resets the session again every half
  * second for that long, so Telnyx's reconnects fail and it gives up, and the heartbeat reattaches.
+ *
+ * --dead-stream doesn't reset the session: it gives up the leg's phone stream as one that stopped
+ * answering, with Telnyx still streaming into it, the way the session drops a stream gone silent.
+ * Telnyx then still has a stream to stop when the heartbeat reattaches, and reports it stopped
+ * (streaming.stopped) a moment after the stop. A start sent before that report can bring a stream
+ * that never sends a frame (Telnyx ticket 917939; session.ts untilStreamStopped).
  *
  * Both customers had joined their call and left it before the reset. --person left does the same
  * with staging's person number: joins it, then hangs its leg up before the reset. --person on resets
@@ -44,6 +50,8 @@ if (resetLeg !== 'caller' && resetLeg !== 'business') throw new Error('--reset t
 const keepIndex = args.indexOf('--keep-resetting');
 const keepResettingS = keepIndex >= 0 ? Number(args[keepIndex + 1]) : 0;
 if (!(keepResettingS >= 0 && keepResettingS <= 60)) throw new Error('--keep-resetting takes 0 to 60 seconds');
+const deadStream = args.includes('--dead-stream');
+if (deadStream && keepResettingS) throw new Error('--dead-stream gives the stream up once; it takes no --keep-resetting');
 if (!process.env.SESSION_RESET_SECRET && existsSync('.dev.vars')) loadEnvFile('.dev.vars');
 const secret = process.env.SESSION_RESET_SECRET;
 if (!secret) throw new Error("SESSION_RESET_SECRET is not set (nor in .dev.vars): staging's voice Worker takes it to reset a session");
@@ -61,9 +69,9 @@ const MESSAGE = [
   'Mailbox for 4B sticks', 'Jordan can send photos', 'Second leak this year',
 ];
 
-/** Resets a call's session as Cloudflare does when it runs over its CPU limit (worker.ts /voice/reset). */
+/** Resets a call's session as Cloudflare does when it runs over its CPU limit, or gives up its phone stream (worker.ts /voice/reset). */
 async function reset(callId: string): Promise<string> {
-  const res = await fetch(`https://${voiceHost}/voice/reset/${callId}`, { method: 'POST', headers: { authorization: `Bearer ${secret}` } });
+  const res = await fetch(`https://${voiceHost}/voice/reset/${callId}${deadStream ? '?stream=dead' : ''}`, { method: 'POST', headers: { authorization: `Bearer ${secret}` } });
   const said = await res.text();
   if (!res.ok) throw new Error(`resetting ${callId}: ${res.status} ${said}${res.status === 403 ? " (.dev.vars' SESSION_RESET_SECRET is not staging's)" : res.status === 404 ? " (staging's voice Worker has no SESSION_RESET_SECRET)" : ''}`);
   return said;
@@ -137,7 +145,7 @@ async function run(): Promise<number> {
   if (!theirId) throw new Error("the business's side of the call isn't live");
   const target = resetLeg === 'caller' ? callId : theirId;
   const resetAt = Date.now();
-  console.log(`resetting ${resetLeg === 'caller' ? "our caller's" : "the business's"} session (${target}) at ${at(resetAt)}: ${await reset(target)}`);
+  console.log(`${deadStream ? 'giving up the phone stream of' : 'resetting'} ${resetLeg === 'caller' ? "our caller's" : "the business's"} session (${target}) at ${at(resetAt)}: ${await reset(target)}`);
   if (keepResettingS) {
     let resets = 1;
     while (Date.now() - resetAt < keepResettingS * 1000) {
@@ -162,13 +170,16 @@ async function run(): Promise<number> {
   // Each session as it logged itself from its restart on: counts and steps, no content.
   const after = (name: string, row?: Row) => {
     const log = row ? [...new Set(tailed.split('\n').filter((l) => l.includes(row.id)).map((l) => l.trim()))] : [];
-    const restart = log.findIndex((l) => l.includes('resuming after the session restarted'));
-    console.log(`\n${name}'s session after the reset (wrangler tail):\n${(restart >= 0 ? log.slice(restart) : log.slice(-12)).map((l) => `  ${l.slice(0, 300)}`).join('\n') || '  (nothing logged)'}`);
+    // With --dead-stream the session carries on: what counts is from the stream being given up.
+    const restart = log.findIndex((l) => l.includes(deadStream ? 'given up by a staging test' : 'resuming after the session restarted'));
+    console.log(`\n${name}'s session after the ${deadStream ? 'stream was given up' : 'reset'} (wrangler tail):\n${(restart >= 0 ? log.slice(restart) : log.slice(-12)).map((l) => `  ${l.slice(0, 300)}`).join('\n') || '  (nothing logged)'}`);
     const since = restart >= 0 ? log.slice(restart) : [];
+    // Audio on the new stream: after the reattach when there was one (a tally can straddle the old stream).
+    const reattach = since.findIndex((l) => l.includes(`reattaching the media stream ${row?.id}`));
     return {
       restarted: restart >= 0,
       reattached: log.some((l) => l.includes(`reattaching the media stream ${row?.id}`)),
-      audio: since.some((l) => /first audio from phone|tally over .*phone media [1-9]/.test(l)),
+      audio: since.slice(reattach + 1).some((l) => /first audio from phone|tally over .*phone media [1-9]/.test(l)),
       talked: lines(row).some((l) => l.role === 'them' && l.at > resetAt + 5_000),
     };
   };
@@ -177,7 +188,7 @@ async function run(): Promise<number> {
   const other = resetLeg === 'caller' ? theirs : ours;
   console.log(`\n${leg.reattached ? 'reattached by its heartbeat (recoverStream)' : 'not reattached by its heartbeat: Telnyx reconnected the stream, or nothing did'}`);
   return verdict([
-    [`${name}'s session restarted`, leg.restarted],
+    deadStream ? [`${name}'s stream was given up and reattached by its heartbeat`, leg.restarted && leg.reattached] : [`${name}'s session restarted`, leg.restarted],
     ['audio came in on its new stream', leg.audio],
     ['it heard the other side again', leg.talked],
     ['the other side heard it again', lines(other).some((l) => l.role === 'them' && l.at > resetAt + 5_000)],

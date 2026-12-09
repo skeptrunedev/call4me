@@ -259,6 +259,10 @@ webhooks.post('/telnyx', async (c) => {
       console.warn('telnyx media stream failed', callId, p.failure_reason ?? 'no reason given', `leg ${p.call_leg_id ?? '?'} stream ${p.stream_id ?? '?'}`);
       await sessionFor(c.env, callId).fetch('https://session/stream-failed', { method: 'POST' });
       break;
+    case 'streaming.stopped':
+      // A reattach asks for the call's new stream only once its stopped one is reported gone (session.ts untilStreamStopped).
+      await sessionFor(c.env, callId).fetch('https://session/stream-stopped', { method: 'POST' });
+      break;
   }
   return c.text('ok');
 });

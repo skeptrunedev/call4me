@@ -158,6 +158,12 @@ const REATTACH_WAIT_MS = 15_000;
 const STREAM_SLOT_RETRY_MS = 1_000;
 const STREAM_START_ATTEMPTS = 4;
 /**
+ * How long a reattach waits for Telnyx's streaming.stopped after it took the stop, before asking for
+ * the new stream regardless (recoverStream). On the three reattaches in Telnyx ticket 917939 it came
+ * 146-161ms after the stop was sent.
+ */
+const STREAM_STOPPED_WAIT_MS = 2_000;
+/**
  * GPT-Live closes every session this long after it starts, as "expired": its docs give the reason
  * but not the length. call_f7ihvt0ubr23hf6e (2026-11-15, American Airlines) held two hours on one
  * session, which expired 7199.4s after it started and hung up on the customer. session.started's
@@ -352,6 +358,8 @@ export class VoiceSession extends DurableObject<Env> {
   private tally = new Tally();
   /** A reattach of the phone stream under way here (recoverStream). */
   private reattaching = false;
+  /** Resolves the reattach's wait for Telnyx's streaming.stopped (/stream-stopped). */
+  private streamStopped: (() => void) | null = null;
   /** When the caller's last audible words finish playing; GPT-Live streams silence nonstop, so playback alone never goes quiet. */
   private speechEndsAt = 0;
   /** Until when keypad tones are playing; the caller's audio is held off the line until then. */
@@ -483,6 +491,13 @@ export class VoiceSession extends DurableObject<Env> {
       case '/reset':
         // Staging only (worker.ts /voice/reset): this instance is reset as when it runs over its CPU limit.
         if (!this.env.SESSION_RESET_SECRET) return new Response('not found', { status: 404 });
+        // Or its phone stream is given up as one that stopped answering, with Telnyx still holding it
+        // open, so the reattach has a live stream to stop (untilStreamStopped).
+        if (url.searchParams.get('stream') === 'dead') {
+          if (!this.phone) return new Response('no phone stream', { status: 409 });
+          await this.phoneLost(this.phone, 'the media stream stopped answering (given up by a staging test)');
+          return new Response('phone stream given up');
+        }
         this.ctx.abort('reset by a staging test');
         return new Response('reset');
       case '/answered': {
@@ -507,6 +522,11 @@ export class VoiceSession extends DurableObject<Env> {
       }
       case '/stream-failed':
         await this.streamFailed();
+        return new Response('ok');
+      // Telnyx's streaming.stopped: the stream a reattach stopped is gone, so its replacement can be
+      // asked for (recoverStream). Every call's stream reports it at hang-up too, to no effect here.
+      case '/stream-stopped':
+        this.streamStopped?.();
         return new Response('ok');
       // Zero data retention, an hour after the call ended (services/zdr.ts): the stored setup holds
       // its brief and PINs.
@@ -614,7 +634,7 @@ export class VoiceSession extends DurableObject<Env> {
 
   private async streamAttached(socket: WebSocket): Promise<void> {
     if (this.phone !== socket || this.ended) return;
-    await this.ctx.storage.delete(['orphanSince', 'reattached']);
+    await this.ctx.storage.delete(['orphanSince', 'reattached', 'streamFailed']);
     if (!this.answered) await this.resumeIfLive();
     // Open the voice session while it rings, so it is ready the moment they pick up: opened at
     // pickup, it took 1.2-1.7s, and whoever said "hello" waited that long on top of our reply.
@@ -658,6 +678,8 @@ export class VoiceSession extends DurableObject<Env> {
     if (!s) return;
     this.mark('telnyx could not keep the media stream, and none is attached');
     if (!(await this.ctx.storage.get('orphanSince'))) await this.ctx.storage.put('orphanSince', Date.now());
+    // Telnyx has no stream left on the call to stop, so a reattach's stop brings no streaming.stopped.
+    await this.ctx.storage.put('streamFailed', true);
     await this.recoverStream(s, Date.now());
   }
 
@@ -2371,22 +2393,28 @@ export class VoiceSession extends DurableObject<Env> {
     if (this.reattaching) return;
     if (!reattachedAt && s.controlId && s.streamUrl) {
       this.reattaching = true;
+      // Listening before the stop is sent: its webhook can reach this session before its answer does.
+      const stopped = new Promise<void>((resolve) => (this.streamStopped = resolve));
       try {
         // A call has one slot for a bidirectional stream, and a stream that went dead can still
         // hold it: Telnyx refused the reattach of SoMa Square Apartments' silent stream with "Limit
         // of maximum concurrent bidirectional RTP streaming session reached (1)", and the call
         // failed (call_ysgg915yqhzdoimc). Stopping every stream on the call frees the slot; with
         // none left to stop, Telnyx's refusal of that changes nothing.
-        const hungUp = await telnyx(this.env).stopStreaming(s.controlId).then(() => false, (err) => {
-          if (callEnded(err)) return true;
-          console.warn('stopping the dead stream failed', s.callId, String(err));
-          return false;
-        });
+        const stop = await telnyx(this.env).stopStreaming(s.controlId).then(
+          () => 'stopping' as const,
+          (err) => {
+            if (callEnded(err)) return 'call ended' as const;
+            console.warn('stopping the dead stream failed', s.callId, String(err));
+            return 'nothing stopped' as const;
+          },
+        );
         // The stream closed because the call ended, and its hang-up hasn't reached the call's row
         // yet (an alarm ran 1.2s after Telnyx's hang-up on call_3tai2urataie5tve, 2026-11-18).
         // Nothing to reattach; the next alarm finds it ended.
-        if (hungUp) this.mark('the call ended with its stream; not reattaching');
+        if (stop === 'call ended') this.mark('the call ended with its stream; not reattaching');
         else {
+          if (stop === 'stopping' && !(await this.ctx.storage.get('streamFailed'))) await this.untilStreamStopped(stopped, s.callId);
           console.warn('reattaching the media stream', s.callId);
           await this.startStream(s.callId, s.controlId, s.streamUrl);
         }
@@ -2396,6 +2424,7 @@ export class VoiceSession extends DurableObject<Env> {
         await this.ctx.storage.put('reattached', Date.now());
       } finally {
         this.reattaching = false;
+        this.streamStopped = null;
       }
       await this.ctx.storage.setAlarm(Date.now() + REATTACH_WAIT_MS);
       return;
@@ -2406,6 +2435,29 @@ export class VoiceSession extends DurableObject<Env> {
       return;
     }
     await this.fail('lost the call audio and could not reconnect it');
+  }
+
+  /**
+   * Wait for Telnyx to report the stopped stream gone (streaming.stopped) before its replacement is
+   * asked for. A start sent before that can bring a stream that connects and never sends a frame, a
+   * fault Telnyx confirmed (ticket 917939): call_qd98c2ncrabt5lma and call_l8cdas3gfxzf1p8q started
+   * 132-136ms after the stop, 10ms and 29ms before streaming.stopped, and each reattach brought silence
+   * until the call failed; call_nmqigvm3ml5lw7uj's start, 18ms after it, brought the audio back.
+   * The webhook can be lost with a reset instance, so the start goes out regardless after
+   * STREAM_STOPPED_WAIT_MS: a call left with no stream fails for certain.
+   *
+   * A stream Telnyx already reported failed (streaming.failed) is not waited for: nothing is left to
+   * stop, the stop is taken all the same, and no streaming.stopped follows. On staging
+   * (call_bdhamo4dpxw804qk, Dec 9), the stop 17s after streaming.failed got none, and the start right
+   * behind it brought the audio back.
+   */
+  private async untilStreamStopped(stopped: Promise<void>, callId: string): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<true>((resolve) => (timer = setTimeout(() => resolve(true), STREAM_STOPPED_WAIT_MS)));
+    const waitedOut = await Promise.race([stopped.then(() => false), late]);
+    clearTimeout(timer);
+    if (waitedOut) console.warn(`no streaming.stopped within ${STREAM_STOPPED_WAIT_MS}ms of the stop; starting the stream anyway`, callId);
+    else this.mark('telnyx reported the dead stream stopped');
   }
 
   /**
