@@ -37,6 +37,20 @@ test("a call's numbers are the ones in its task, facts and callback number, as w
   assert.deepEqual(numbersToRead(['a studio at 2290 3rd St, or 359 20th Ave, viewing at 5pm'], []), []);
 });
 
+test('a count in brackets after a number is an aside, not more of its digits', () => {
+  // call_7bvdab7a3c9h7hc0, Dec 10: the brief listed "Orders: BBY01-… (two of the cards) and BBY01-…
+  // (one card)". Read on through the bracket, the second order number took the "one" as a last
+  // digit. Our caller dropped a repeated 3 reading it to Best Buy, and the correction had it say the
+  // order number again with a 1 on the end.
+  const known = numbersToRead(['Orders: BBY01-806611118842 (two of the cards) and BBY01-807722229915 (one card). Read order numbers slowly.'], []);
+  for (const n of ['01806611118842', '01807722229915']) assert.ok(known.includes(n), n);
+  for (const n of ['018066111188422', '018077222299151']) assert.ok(!known.includes(n), n);
+  const guard = new NumberGuard(known);
+  assert.deepEqual(said(guard, 'Two were on order BBY01-8 0 6 6 1 1 1 1 8 8 4 2. And the third card was on order BBY01-8 0 7 7 2 2 2 9 9 1 5. '), [
+    { said: '0180772229915', number: '01807722229915' },
+  ]);
+});
+
 test('the reservation Amtrak could not find is caught and corrected, and the case number with it', () => {
   // call_g6i3d5xx6h2vss6m, Nov 30: "seven seven four seven two" for 774722 every time, and the case
   // number without its second 1. The agent said it was only five characters and never found it.

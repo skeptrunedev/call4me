@@ -58,10 +58,11 @@ const ONLY_THE_END = /\b(last|ending|ends)\b[^.?!]{0,30}$/i;
 /**
  * The numbers in `text`, each digit said once ("seven seven four"), in groups ("twenty three, zero
  * two"), doubled ("double four"), or as numerals. Spaces, hyphens and "dash" go inside a number;
- * a comma does when it's speech (a pause), and ends one when it's writing ("Nov 19, 2026").
- * Any other word or a full stop ends a number.
+ * a comma does when it's speech (a pause), and ends one when it's writing ("Nov 19, 2026"). So does
+ * an opening bracket in writing, where it starts an aside: "BBY01-807722229915 (one card)" is an
+ * order number and a count, not a number ending in 1. Any other word or a full stop ends a number.
  */
-function readNumbers(text: string, commas: 'join' | 'split'): Run[] {
+function readNumbers(text: string, from: 'speech' | 'writing'): Run[] {
   const found: Run[] = [];
   let digits = '';
   let at = 0;
@@ -83,8 +84,8 @@ function readNumbers(text: string, commas: 'join' | 'split'): Run[] {
     digits += d;
   };
   // "3rd", "20th" and "5pm" are words: an address's "2290 3rd St" is no number 22903.
-  for (const m of text.matchAll(/(\d+)(?![\p{L}\d])|(\d*\p{L}+(?:['’]\p{L}+)*)|([.?!;:/…])|(,)|(\s+|[-–—])|[^]/gu)) {
-    const [, numeral, word, stop, comma, space] = m;
+  for (const m of text.matchAll(/(\d+)(?![\p{L}\d])|(\d*\p{L}+(?:['’]\p{L}+)*)|([.?!;:/…])|(,)|(\s+|[-–—])|([([{])|[^]/gu)) {
+    const [, numeral, word, stop, comma, space, bracket] = m;
     if (numeral) {
       add(numeral.length === 1 ? numeral.repeat(repeat) : numeral, m.index);
       repeat = 1;
@@ -109,7 +110,7 @@ function readNumbers(text: string, commas: 'join' | 'split'): Run[] {
       } else if (REPEATS[w]) repeat = REPEATS[w];
       else if (SCALES.has(w)) quantity = true;
       else if (w !== 'dash' && w !== 'hyphen') end(true);
-    } else if (stop || (comma && commas === 'split')) end(true);
+    } else if (stop || ((comma || bracket) && from === 'writing')) end(true);
     else if (!space) tens = false;
   }
   end(false);
@@ -129,7 +130,7 @@ function hearings({ digits, paired }: Run): string[] {
 
 /** The numbers in what our caller said, finished or not. */
 export function spokenNumbers(text: string): SpokenNumber[] {
-  return readNumbers(text, 'join').map(({ digits, closed }) => ({ digits, closed }));
+  return readNumbers(text, 'speech').map(({ digits, closed }) => ({ digits, closed }));
 }
 
 /**
@@ -141,7 +142,7 @@ export function numbersToRead(texts: (string | null | undefined)[], phones: stri
   const found = new Set<string>();
   for (const text of texts) {
     if (!text) continue;
-    for (const run of readNumbers(text, 'split')) for (const digits of hearings(run)) if (digits.length >= MIN_NUMBER) found.add(digits);
+    for (const run of readNumbers(text, 'writing')) for (const digits of hearings(run)) if (digits.length >= MIN_NUMBER) found.add(digits);
     // Two numbers written side by side ("774722 08141703") read as one; each still counts alone.
     for (const digits of text.match(/\d+/g) ?? []) if (digits.length >= MIN_NUMBER) found.add(digits);
     // A phone number written with its country code is read at home without it: "+1914…" goes out
@@ -214,7 +215,7 @@ export class NumberGuard {
     this.interjection = '';
     this.heard += delta;
     // The last word may still be coming ("sev" before "en"), and with it the end of a number.
-    const finished = readNumbers(this.heard.replace(/[\p{L}\d'’]+$/u, ''), 'join').filter((n) => n.closed);
+    const finished = readNumbers(this.heard.replace(/[\p{L}\d'’]+$/u, ''), 'speech').filter((n) => n.closed);
     const fresh = finished.slice(this.judged);
     this.judged = finished.length;
     return fresh.flatMap((run) => this.judge(run));
@@ -256,7 +257,7 @@ export class NumberGuard {
 
   /** A number they said (a new case number one off ours) that our caller is reading back. */
   private gaveUs(heard: string[]): boolean {
-    const theirs = readNumbers(this.theirs, 'join').flatMap(hearings);
+    const theirs = readNumbers(this.theirs, 'speech').flatMap(hearings);
     return heard.some((d) => theirs.some((t) => t.includes(d)));
   }
 
