@@ -126,6 +126,16 @@ test('holds before the one under way count toward its 2 minutes, and toward the 
   assert.match(sent[0].text, /on hold for 3 minutes\. Your credits cover about 6 more minutes,/);
 });
 
+test('holds before the one under way only count with the deadline 10 minutes away: further off, the hold under way must last 2 minutes', async () => {
+  // call_04z5mvbbe933jd5z (Dec 9): 175 seconds of holds, then one 13 seconds in, with the credits
+  // lasting 31 more minutes. The email went out, and a person came on 94 seconds later.
+  await set('hold_since = ?, hold_seconds = 175, low_credit_deadline_at = ?', at - 13_000, at + 31 * MIN);
+  assert.equal(await warnLowCreditHolds(env, messenger, at), 0);
+  assert.equal(await warnLowCreditHolds(env, messenger, at + 107_000 - 1), 0);
+  assert.equal(await warnLowCreditHolds(env, messenger, at + 107_000), 1, 'the hold under way has lasted 2 minutes');
+  assert.match(sent[0].text, /on hold for 4 minutes\. Your credits cover about 29 more minutes,/);
+});
+
 test('a send another cron run has claimed is left to it until the claim lapses', async () => {
   await set('low_credit_email_claim_until = ?', at + 2 * MIN);
   assert.equal(await warnLowCreditHolds(env, messenger, at + 2 * MIN - 1), 0);

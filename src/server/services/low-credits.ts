@@ -36,26 +36,36 @@ const CLAIM_MS = 2 * 60_000;
 const SUBJECT = 'Your call on hold is about to run out of credits';
 
 /**
- * How long the call must have spent on hold, the hold under way and those before it, before its
- * warning goes out. The voice session queues the warning as soon as a hold starts near the time
- * limit, and a recorded greeting or menu counts as hold: Tokyo Disney Resort's recording ended after
- * 56s, a person answered, and the user had already been told their hold was running out with 24
- * minutes of credits left (call_9pcdwl0vhq0l82iy). A call that has waited this long is really
- * waiting, and the wait costs the warning little of its lead. Counted over the whole call: an
- * advocate who puts the call on hold between questions does it a minute at a time, and at
- * call_fnprde2sv58ic0wg three holds of 63, 77 and 55 seconds never set it off (Dec 9).
+ * How long the current hold must have lasted before its warning goes out. The voice session queues
+ * the warning as soon as a hold starts near the time limit, and a recorded greeting or menu counts as
+ * hold: Tokyo Disney Resort's recording ended after 56s, a person answered, and the user had already
+ * been told their hold was running out with 24 minutes of credits left (call_9pcdwl0vhq0l82iy). A
+ * hold that lasts this long is a real one, and the wait costs the warning little of its lead.
  */
 const SETTLED_HOLD_MS = 2 * 60_000;
+
+/**
+ * A deadline this close counts the holds before the one under way toward SETTLED_HOLD_MS. An
+ * advocate who puts the call on hold between questions does it a minute at a time: at
+ * call_fnprde2sv58ic0wg three holds of 63, 77 and 55 seconds never set the warning off, and it went
+ * out 21 seconds before the call hung up (Dec 9). Further off, the wait for the current hold costs
+ * little lead, and counting them warned call_04z5mvbbe933jd5z 13 seconds into a hold with 31
+ * minutes of credits left, 94 seconds before a person came on (Dec 9).
+ */
+const SOON_MS = 10 * 60_000;
 
 /** A deadline this close is warned about as soon as the hold starts: every minute of notice counts. */
 const URGENT_MS = 5 * 60_000;
 
 /**
- * Still worth sending at `?1`: on hold, long enough on hold over the call to be really waiting or
- * with the deadline close, before that deadline, and not already sent, refused or claimed.
+ * Still worth sending at `?1`: on hold, long enough to be a real hold (over the whole call with the
+ * deadline soon) or with the deadline close, before that deadline, and not already sent, refused or
+ * claimed.
  */
 const DUE = `status = 'in_progress' AND hold_since IS NOT NULL AND low_credit_deadline_at > ?1
-  AND (hold_seconds * 1000 + ?1 - hold_since >= ${SETTLED_HOLD_MS} OR low_credit_deadline_at <= ?1 + ${URGENT_MS})
+  AND (hold_since <= ?1 - ${SETTLED_HOLD_MS}
+    OR (hold_seconds * 1000 + ?1 - hold_since >= ${SETTLED_HOLD_MS} AND low_credit_deadline_at <= ?1 + ${SOON_MS})
+    OR low_credit_deadline_at <= ?1 + ${URGENT_MS})
   AND low_credit_email_sent_at IS NULL AND low_credit_email_rejected_at IS NULL
   AND (low_credit_email_claim_until IS NULL OR low_credit_email_claim_until <= ?1)`;
 
