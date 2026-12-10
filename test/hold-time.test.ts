@@ -542,6 +542,37 @@ test("a Greek queue is a hold, through the agent's own \"give me a minute\", unt
   assert.equal(new HoldMeter().them('Το Starlink Mini Kit το έχουμε στο κατάστημα.', s(0)), null);
 });
 
+test('a Swedish queue is a hold, through its tips going round, until someone there answers our caller', async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // Nordic Wellness, Dec 10 (call_j63tfjz7lpihpew9): its queue in Swedish counted as no hold at all,
+  // so 22 minutes of it were billed at full price, and the limit hung up on the call second in line.
+  // The lines as they came in.
+  const tip = 'Du vet väl om att vi har enklare frågor såsom exempelvis frågor kring medlemskap, kampanjer, rabatter, intyg, kan du ta kontakt med klubbarna direkt. Klubbarnas telefonnummer finner du enkelt på respektive klubbs hemsida. ';
+  const q = new HoldMeter();
+  assert.equal(q.them(tip, s(4)), null);
+  assert.equal(q.them('Hej och välkommen till Nordic Wellness kundservice. Du är nu placerad i kö och vi tar emot ditt samtal så fort vi kan. ', s(30))?.type, 'start');
+  assert.equal(q.them('Kom ihåg att vi även finns i chatten som du hittar på vår hemsida. Din plats i kön är 8. Beräknad väntetid är 9 minuter ', s(40)), null);
+  for (const [at, place] of [[300, 5], [600, 4]] as const) {
+    assert.equal(q.them(tip, s(at)), null);
+    assert.equal(q.them(`Din plats i kön är ${place}. Beräknad väntetid är 16 minuter `, s(at + 20)), null);
+  }
+  assert.equal(q.them(tip, s(1100)), null);
+  q.caller('Hej, jag är Sams AI-assistent och det här samtalet är inspelat. Är det okej?');
+  assert.equal(q.them('Din plats i kön är 2. Beräknad väntetid är 8 minuter', s(1168)), null);
+  assert.ok(q.holding(), 'still second in line at the time limit');
+  // The agent who picks up, answered, ends it where she spoke.
+  assert.equal(q.them('Nordic Wellness kundservice, du pratar med Emma.', s(1400)), null);
+  q.caller('Hej Emma, jag ringer för Sam om hans medlemskap.');
+  assert.deepEqual(q.them('Okej, vad gäller det?', s(1406)), { type: 'end', at: s(1400), seconds: 1370 });
+  // Each of its waits on its own.
+  for (const line of ['Du är nu placerad i kö.', 'Din plats i kön är 3.', 'Beräknad väntetid är 4 minuter.', 'Vi tar emot ditt samtal så fort vi kan.']) {
+    assert.equal(new HoldMeter().them(line, s(0))?.type, 'start', line);
+  }
+  // Ordinary Swedish talk is no wait.
+  assert.equal(new HoldMeter().them('Vi har öppet till klockan åtta i kväll.', s(0)), null);
+  assert.equal(new HoldMeter().them('Ditt medlemskap går ut i januari.', s(0)), null);
+});
+
 test("our caller's turn is judged in a moment however many sounds piled up in it, and still read the same", async () => {
   const { HoldMeter } = await import('../src/server/voice/hold');
   // Over a music hold the other side says nothing for minutes while GPT-Live's sounds ("[clears

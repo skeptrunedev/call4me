@@ -101,6 +101,15 @@ const EL_PERSON_BACK =
 const EL_ACKNOWLEDGMENT =
   /^(?:(?:ναι|μαλιστα|βεβαιως|βεβαια|ενταξει|(?:σας )?ευχαριστω(?: πολυ)?|ευχαριστουμε|οκ|οκει|ωραια|τελεια|καλα|σωστα|φυσικα|κανενα προβλημα|δεν υπαρχει προβλημα|θα περιμενω|περιμενω|(?:ειμαι |ειμαστε )?(?:ακομα )?(?:εδω|στη γραμμη)|α|ε|μμ+(?!μ))[\s,.!;·…-]*)+$/u;
 
+/**
+ * Swedish queue recordings, each phrase heard on our calls. Nordic Wellness's queue ("Du är nu placerad
+ * i kö och vi tar emot ditt samtal så fort vi kan. Din plats i kön är 8. Beräknad väntetid är 9
+ * minuter") counted as no hold at all: 22 minutes of it were billed at full price, and the limit hung
+ * up on the call second in line (call_j63tfjz7lpihpew9, Dec 10). \b sees no å, ä or ö, so a word is
+ * bounded by any letter instead, as in Greek.
+ */
+const SV_WAIT = /(?<!\p{L})(?:placerad i kön?|plats i kön|beräknad väntetid|tar emot ditt samtal så (?:fort|snart) (?:vi kan|som möjligt))(?!\p{L})/iu;
+
 const personBack = (sentence: string) => PERSON_BACK.test(sentence) || EL_PERSON_BACK.test(el(sentence));
 const acknowledges = (turn: string) => ACKNOWLEDGMENT.test(turn) || EL_ACKNOWLEDGMENT.test(el(turn));
 
@@ -134,7 +143,7 @@ const KEY_WAIT_MS = 15_000;
 
 /** A line from the other side that is part of the wait: a hold request or a queue recording. */
 function isHoldLine(text: string): boolean {
-  return QUEUE_RECORDING.test(text) || WAIT_REQUEST.test(text) || JA_WAIT.test(text) || EL_WAIT.test(el(text)) || asksUsToWait(text);
+  return QUEUE_RECORDING.test(text) || WAIT_REQUEST.test(text) || JA_WAIT.test(text) || EL_WAIT.test(el(text)) || SV_WAIT.test(text) || asksUsToWait(text);
 }
 
 export type HoldChange = { type: 'start'; at: number } | { type: 'end'; at: number; seconds: number };
