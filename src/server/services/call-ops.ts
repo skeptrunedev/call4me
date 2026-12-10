@@ -273,20 +273,6 @@ export async function hangUp(env: Env, accountId: string, callId: string) {
   return { call_id: row.id, message };
 }
 
-/**
- * Hands the caller a new instruction mid-call. It stands for the rest of the call, and shows on the
- * transcript as a note. A call still ringing has it from the moment it connects.
- */
-export async function tellCaller(env: Env, accountId: string, callId: string, instruction: string) {
-  const row = await calls(env.DB).forAccount(accountId, callId);
-  if (!ACTIVE.includes(row.status)) throw new CallError('the call is not live', 409);
-  const text = instruction.trim();
-  if (!text) throw new CallError('instruction: say what the caller should do');
-  const res = await sessionFor(env, row.id).fetch('https://session/instruct', { method: 'POST', body: JSON.stringify({ instruction: text }) });
-  const { message } = (await res.json()) as { message: string };
-  return { call_id: row.id, instruction: text, message };
-}
-
 /** Records the answer to an open question and hands it to the caller, who relays it on the line. */
 export async function answerQuestion(env: Env, accountId: string, callId: string, questionId: string, answer: string) {
   const q = await calls(env.DB).answer(accountId, callId, questionId, answer.trim());

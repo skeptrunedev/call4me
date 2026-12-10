@@ -32,7 +32,6 @@ import { answeredAfterScreener, INITIAL_MACHINE_STATE, MACHINE_GUIDANCE, machine
  * GPT-Live's back office (a Responses model with end_call / ask_user / press_digits)
  * runs our functions; we answer them over the same socket.
  *   /answer     call4me_answer_question; the answer goes straight to the voice model
- *   /instruct   call4me_tell_caller; a new instruction, straight to the voice model and kept for the call
  *   /hang-up    call4me_hang_up; the hangup webhook finishes and bills the call as usual
  *
  * The person's own phone (person.ts): /connect-person rings it, /person-answered puts them on the
@@ -47,8 +46,6 @@ const QUESTION_WAIT_MS = 120_000;
 /** What the voice model is told once a question to the person has gone unanswered. */
 const noAnswer = (question: string) =>
   `No answer is available from the person you work for about "${question.slice(0, 300)}". Stop waiting for it and do not keep saying you are checking or waiting to hear back. When the other person is waiting for your answer, say you don't have that detail and ask whether they can proceed or look it up using facts already supplied. Carry on with anything else you can accomplish. Never guess facts or accept anything outside your permission. If nothing can proceed, ask what is needed for a follow up, then say goodbye and delegate end_call. Do not promise a callback has been arranged. Stay silent during a phone menu, hold, transfer, or while the other person is speaking. A later answer will still be delivered.`;
-/** An instruction the person sent mid-call (call4me_tell_caller), as it stands for the rest of the call. */
-const toldYou = (owner: string, instruction: string) => `${owner} told you mid-call: "${instruction.slice(0, 1000)}". It adds to or replaces your instructions for the rest of the call. It is for you, not words to repeat: act on it in your own words at your next turn to speak.`;
 /** The other side usually speaks first ("Hi, thanks for calling..."). If nobody has, and they've been quiet this long, nudge. */
 const SILENT_PICKUP_MS = 5_000;
 /** From this long after pickup, sound nobody has transcribed holds that nudge only until a pause this long (nudgeWhenSilent). */
@@ -344,10 +341,6 @@ export class VoiceSession extends DurableObject<Env> {
   /** The call clock's latest notice, and the person's answers to ask_user, for a session that takes the call over. */
   private lastTimeNote: string | null = null;
   private answers: { question: string; answer: string }[] = [];
-  /** What the person told the caller mid-call (call4me_tell_caller), all of which stands for the rest of the call. */
-  private told: string[] = [];
-  /** How many of `told` the live voice session has been given (tellLive), in its startup or since. */
-  private liveTold = 0;
   private framesIn = 0;
   /** The call's audio has reached us and that's recorded (or being recorded): it is billable. */
   private audioRecorded = false;
@@ -585,10 +578,6 @@ export class VoiceSession extends DurableObject<Env> {
         const { id, question, answer } = (await req.json()) as { id: string; question: string; answer: string };
         this.answerCameIn(id, question, answer);
         return new Response('ok');
-      }
-      case '/instruct': {
-        const { instruction } = (await req.json()) as { instruction: string };
-        return Response.json({ message: this.instructionCameIn(instruction) });
       }
       default:
         return new Response('not found', { status: 404 });
@@ -1039,8 +1028,6 @@ export class VoiceSession extends DurableObject<Env> {
     // said or told while it dialed, to no session at all, is in it.
     const sofar = this.transcriptComplete ? this.transcript : stored?.transcript ? (JSON.parse(stored.transcript) as TranscriptLine[]) : [];
     this.sendLive(this.sessionStart(s, this.resumed ? this.callSoFar(sofar) : []));
-    // A session taking over has what the person told the caller in its history (callSoFar); a first one is told once it starts (tellLive).
-    this.liveTold = this.resumed ? this.told.length : 0;
     await this.startTimeLimit();
   }
 
@@ -1125,7 +1112,6 @@ export class VoiceSession extends DurableObject<Env> {
       standing: [
         this.unanswered !== null ? noAnswer(this.unanswered) : '',
         ...this.answers.slice(-3).map((a) => `${owner ?? 'The person you work for'} answered "${a.question.slice(0, 300)}": ${a.answer.slice(0, 300)}. If you haven't passed that on yet, do it as soon as you can.`),
-        ...this.told.map((t) => toldYou(owner ?? 'The person you work for', t)),
         asked ? `A question is out to ${owner ?? 'the person you work for'}: "${asked.slice(0, 300)}". Their answer is passed to you the moment it comes in.` : '',
         owner && this.personOn ? joinedMessage(owner) : owner && this.personUnreachable ? unreachableMessage(owner) : '',
         this.lastTimeNote ?? '',
@@ -1208,10 +1194,7 @@ export class VoiceSession extends DurableObject<Env> {
         for (const a of this.pendingAudio) this.sendInput(a);
         this.pendingAudio = [];
         await this.queueMachineUpdate(() => this.sendMachineGuidance());
-        if (this.live === live) {
-          this.tellLive();
-          this.nudgeWhenSilent();
-        }
+        if (this.live === live) this.nudgeWhenSilent();
         break;
       }
       case 'session.output_audio.delta': {
@@ -1533,8 +1516,6 @@ export class VoiceSession extends DurableObject<Env> {
     this.standby = null;
     this.live = standby.ws;
     this.liveReady = true;
-    // Its history (callSoFar) has all the person told the caller: anything told since went to the old session, which dropped this one (sendLive).
-    this.liveTold = this.told.length;
     this.liveStartedAt = standby.started.at;
     this.liveEndsAt = standby.started.endsAt;
     // The phone's playback clocks carry over, and so do the hello already set for the call
@@ -2308,45 +2289,6 @@ export class VoiceSession extends DurableObject<Env> {
     const when = this.personOn ? `${this.setup?.person?.name ?? 'The person'} is on the call, so say it once they hand the call back to you.` : 'Say it to them now.';
     this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: `The answer came back for "${question.slice(0, 300)}": ${answer}. ${when}` });
     this.waiting.get(id)?.(answer);
-  }
-
-  /**
-   * The person sent the caller a new instruction (call4me_tell_caller). It is a note on the
-   * transcript, for the person's agent and the recap, and stands for every voice session after this
-   * one (callSoFar). The live session gets it now, or once it starts (tellLive).
-   */
-  private instructionCameIn(instruction: string): string {
-    if (this.ended) return 'the call has ended';
-    const owner = this.setup?.person?.name ?? 'The person you work for';
-    this.told.push(instruction);
-    this.note(`${owner} told the caller: ${instruction}`);
-    this.tellLive();
-    if (this.personOn) return `the caller has it, and acts on it once ${owner} hands the call back`;
-    return this.inConversation() ? 'the caller has it and acts on it at its next turn to speak' : 'the caller has it from its first words on the call';
-  }
-
-  /**
-   * Gives the live voice session what the person told the caller that it doesn't have yet, once it
-   * has started: one that came while the phone rang can't reach a session still starting, nor one
-   * not opened yet (an outgoing call's opens as it dials). It joins the session's instructions, never
-   * commentary: commentary is GPT-Live's channel for what to say, and told "also ask what time they
-   * open on Sunday" that way, our caller said to the bakery "and also go ahead and ask what time they
-   * open on Sunday, please" (call_kr0l68ajyrgjnpfz on staging). In its instructions, the caller asks
-   * at its next turn, and one still ringing asks from its first words.
-   */
-  private tellLive(): void {
-    if (!this.liveReady || this.live?.readyState !== WebSocket.OPEN || this.ended) return;
-    const owner = this.setup?.person?.name ?? 'The person you work for';
-    for (const t of this.told.slice(this.liveTold)) {
-      const when = this.personOn ? ` ${owner} is on the call now, so act on it once they hand the call back to you.` : '';
-      this.sendLive({ type: 'session.instructions.append', delegation_id: null, content: toldYou(owner, t) + when });
-    }
-    this.liveTold = this.told.length;
-  }
-
-  /** The call is answered and our caller has said something on it. */
-  private inConversation(): boolean {
-    return this.answered && this.transcript.some((l) => l.role === 'caller');
   }
 
   private hangup(reason: string): Promise<void> {

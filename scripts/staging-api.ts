@@ -18,9 +18,7 @@ export const PERSON = 'staging-person@call4.me';
 
 const host = readFileSync('wrangler.staging.jsonc', 'utf8').match(/"CANONICAL_HOST":\s*"([^"]+)"/)?.[1];
 if (!host) throw new Error('no CANONICAL_HOST in wrangler.staging.jsonc');
-/** Staging's site: its REST API is under /api and its MCP server at /mcp. */
-export const site = `https://${host}`;
-const api = `${site}/api`;
+const api = `https://${host}/api`;
 export const db = cliD1('--remote', 'staging');
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export const t0 = Date.now();
@@ -41,8 +39,7 @@ export async function mintKey(accountId: string): Promise<string> {
   await db.prepare(`UPDATE accounts SET key_hash = ?, key_prefix = ?, key_sealed = NULL WHERE id = ?`).bind(createHash('sha256').update(fresh).digest('hex'), `${fresh.slice(0, 12)}…`, accountId).run();
   return fresh;
 }
-/** The business account's key for this run: the REST API (call) and staging's MCP server take it as a Bearer token. */
-export const key = await mintKey(business.id);
+const key = await mintKey(business.id);
 
 /** A request to staging's API, as the business account unless `token` is another account's key; `signal` gives up on it. */
 export async function call(method: string, path: string, body?: unknown, token = key, signal?: AbortSignal): Promise<any> {
