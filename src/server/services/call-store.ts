@@ -445,13 +445,21 @@ export function callStore(db: D1Database) {
     },
 
     /**
-     * The call's hold runs out of credits and the call wraps up at `deadline`, `minutes` from `at`:
-     * queued for the site's cron to email the user (services/low-credits.ts). Once per call; false when
-     * it already was, or the call has ended.
+     * The call's hold runs out of credits and the call wraps up at `deadline`, as the voice session
+     * sees it at `at`, or no longer does (null): queued for the site's cron to email the user
+     * (services/low-credits.ts), first at `at`, then moved with each new look until the email goes
+     * out. A hold that ends and comes back has cost full price in between, so the deadline seen
+     * when it started is no longer the call's. False when it is unchanged, the email already went
+     * out or was refused, or the call has ended.
      */
-    async lowCredits(id: string, deadline: number, minutes: number, at: number): Promise<boolean> {
+    async lowCredits(id: string, deadline: number | null, at: number): Promise<boolean> {
+      const minutes = deadline === null ? null : Math.floor((deadline - at) / 60_000);
       const r = await db
-        .prepare(`UPDATE calls SET low_credit_at = ?, low_credit_deadline_at = ?, low_credit_minutes = ? WHERE id = ? AND status = 'in_progress' AND low_credit_at IS NULL`)
+        .prepare(
+          `UPDATE calls SET low_credit_at = COALESCE(low_credit_at, ?1), low_credit_deadline_at = ?2, low_credit_minutes = COALESCE(?3, low_credit_minutes)
+           WHERE id = ?4 AND status = 'in_progress' AND low_credit_email_sent_at IS NULL AND low_credit_email_rejected_at IS NULL
+             AND low_credit_deadline_at IS NOT ?2 AND (low_credit_at IS NOT NULL OR ?2 IS NOT NULL)`,
+        )
         .bind(at, deadline, minutes, id)
         .run();
       return (r.meta.changes ?? 0) > 0;

@@ -117,6 +117,15 @@ test('a deadline 6 minutes away waits for the hold to last 2 minutes', async () 
   assert.equal(await warnLowCreditHolds(env, messenger, at + 1 * MIN), 1, 'by then the deadline is 5 minutes away');
 });
 
+test('holds before the one under way count toward its 2 minutes, and toward the time on hold the email gives', async () => {
+  // call_fnprde2sv58ic0wg (Dec 9): an advocate's holds of 63 and 77 seconds, and the third 42 seconds in.
+  await set('hold_since = ?, hold_seconds = 63, low_credit_deadline_at = ?', at - 42_000, at + 6 * MIN);
+  assert.equal(await warnLowCreditHolds(env, messenger, at), 0, '105 seconds in all');
+  await set('hold_seconds = 140');
+  assert.equal(await warnLowCreditHolds(env, messenger, at), 1);
+  assert.match(sent[0].text, /on hold for 3 minutes\. Your credits cover about 6 more minutes,/);
+});
+
 test('a send another cron run has claimed is left to it until the claim lapses', async () => {
   await set('low_credit_email_claim_until = ?', at + 2 * MIN);
   assert.equal(await warnLowCreditHolds(env, messenger, at + 2 * MIN - 1), 0);

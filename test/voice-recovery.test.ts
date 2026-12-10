@@ -682,7 +682,7 @@ test("a session reset mid-hold doesn't make the queue look silent, and a dead li
   assert.equal(h.values.get('stopAt'), Date.now() + 40_000);
 });
 
-const lowCreditMarks = (marks: string[]) => marks.filter((m) => /low credits on hold: warning queued/.test(m));
+const lowCreditMarks = (marks: string[]) => marks.filter((m) => /low credits on hold: warning/.test(m));
 const music = () => ({ them: true });
 const MIN = 60_000;
 
@@ -765,15 +765,14 @@ test('a hold starting with its limit already close queues the warning at once, a
   // The hold starts at +1.8s with the limit 3 minutes after pickup: 4 more minutes, to +7, 6 whole minutes off.
   const queued = { low_credit_at: h.session.answeredAt + 1_800, low_credit_deadline_at: h.session.answeredAt + 7 * MIN, low_credit_minutes: 6 };
   assert.deepEqual({ ...(await warning()) }, queued);
-  // The heartbeats, the partial extension at the limit, and checks after it add none.
+  // The heartbeats, the partial extension at the limit, and checks after it find the same deadline
+  // on the same hold: nothing queued again, nothing moved.
   await replay(3 * MIN + 20, music);
   assert.equal(h.values.get('wrapAt'), wrapAt + 4 * MIN);
   assert.ok(marks().some((m) => /still on hold at the time limit: held 4 more min/.test(m)));
-  // Nor does the row let a second one in when the session's own note of it is gone.
-  h.values.delete('lowCreditsWarned');
   await replay(4 * MIN, music);
   assert.deepEqual({ ...(await warning()) }, queued);
-  assert.equal(lowCreditMarks(marks()).length, 1);
+  assert.deepEqual(marks().filter((m) => /low credits on hold/.test(m)).length, 1);
 });
 
 test('credits added after the low-credit warning pay for the next extension in full', async (t) => {
@@ -786,6 +785,95 @@ test('credits added after the low-credit warning pay for the next extension in f
   assert.equal(h.values.has('stopAt'), false);
   assert.ok(marks().some((m) => /still on hold at the time limit: held 15 more min/.test(m)));
   assert.equal(await balance(), 1_100 - 15 * 25);
+});
+
+/**
+ * call_fnprde2sv58ic0wg's start (Dec 9): an outbound call answered with all $2.25 of the account's
+ * credits held for its 9 minutes, its wrap-up point at +8:16. `run` plays the line like `play`
+ * while running the site's every-minute low-credit cron on the minute, 3 seconds after pickup as
+ * at 6:41:00 PT, into `sent`; `holdOn` puts the call on hold and gives the queued deadline after
+ * pickup, and `back` takes it off.
+ */
+async function shortHolds(t: TestContext) {
+  const { warnLowCreditHolds } = await import('../src/server/services/low-credits');
+  const log = t.mock.method(console, 'log', () => {});
+  const { h, play, words } = await outboundPickup(t);
+  const db = h.env.DB;
+  const answeredAt = h.session.answeredAt;
+  h.session.setup.pricePerMinuteCents = 25;
+  await db.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at, answered_at, hold_cents) VALUES ('recovery_test', 'acct_alice', '+18005550100', 'Member services', 'Find the prior authorization', '{}', 'in_progress', 0, ?, 225)`).bind(answeredAt).run();
+  h.values.set('wrapAt', answeredAt + 496_000);
+  await h.session.scheduleAlarm();
+  const deadline = async () => (await db.prepare(`SELECT low_credit_deadline_at FROM calls WHERE id = 'recovery_test'`).first<{ low_credit_deadline_at: number }>())!.low_credit_deadline_at - answeredAt;
+  const env = { ...h.env, CANONICAL_HOST: 'call4.me', BETTER_AUTH_SECRET: 'test' } as Env;
+  const sent: { at: number; text: string }[] = [];
+  const messenger = { async sendEmail(_to: string, _subject: string, text: string) { sent.push({ at: Date.now() - answeredAt, text }); } };
+  let cron = 3_000;
+  const run = async (untilMs: number, loud: (ms: number) => { them?: boolean; caller?: boolean }) => {
+    for (; cron <= untilMs; cron += 60_000) {
+      await play(cron, loud);
+      await warnLowCreditHolds(env, messenger, Date.now());
+    }
+    await play(untilMs, loud);
+  };
+  const holdOn = async () => {
+    await words('them', 'Do you mind holding for a second? ');
+    assert.equal(h.session.hold.holding(), true);
+    await new Promise((resolve) => setImmediate(resolve));
+    return deadline();
+  };
+  const back = async () => {
+    await words('them', 'Hi, are you still there? ');
+    assert.equal(h.session.hold.holding(), false);
+  };
+  await words('them', 'Hello, member services. ');
+  const marks = () => lowCreditMarks(log.mock.calls.map((c: any) => String(c.arguments[0])));
+  return { h, db, run, holdOn, back, sent, marks };
+}
+
+const talk = (ms: number) => ({ them: ms % 4_000 < 2_000, caller: ms % 4_000 >= 2_000 });
+
+test('a call in and out of short holds has its low-credit deadline moved at each one, and is emailed once they add up to 2 minutes', async (t) => {
+  // call_fnprde2sv58ic0wg (Dec 9): an advocate put the call on hold three times between questions,
+  // for 63, 77 and 55 seconds. The warning queued as the first hold started had the credits run out
+  // at +15:16, as if that hold went on to the limit. The talk between the holds was billed at full
+  // price, no one hold lasted the 2 minutes the email waited for, and it went out 21 seconds before
+  // the call hung up.
+  const { run, holdOn, back, sent, marks } = await shortHolds(t);
+  await run(11_000, talk);
+  // Held to the limit, the $2.25 leaves 4, 2, 1 and 1 more minutes as the half price frees some.
+  assert.equal(await holdOn(), 916_000);
+  await run(74_000, music);
+  await back();
+  await run(132_000, talk);
+  assert.equal(await holdOn(), 856_000, 'the minute of talk cost full price');
+  await run(209_000, music);
+  await back();
+  await run(321_000, talk);
+  assert.equal(await holdOn(), 736_000);
+  assert.deepEqual(sent, [], 'no hold yet that adds up to 2 minutes');
+  await run(376_000, music);
+  // 63 + 77 + 42 seconds on hold by the cron at 6:47:00 PT, four and a half minutes before the call hung up.
+  assert.deepEqual(sent.map((s) => s.at), [363_000]);
+  assert.match(sent[0].text, /has been on hold for 3 minutes\. Your credits cover about 6 more minutes,/);
+  assert.deepEqual(marks().map((m) => m.replace(/ \(.*/, '').replace(/^call recovery_test: /, '')), [
+    'low credits on hold: warning queued, credits cover about 15 more min',
+    'low credits on hold: warning moved, credits cover about 12 more min',
+    'low credits on hold: warning moved, credits cover about 6 more min',
+  ]);
+});
+
+test('a low-credit deadline is no longer moved once its email has gone out', async (t) => {
+  const { h, db, run, holdOn, back, marks } = await shortHolds(t);
+  await run(11_000, talk);
+  assert.equal(await holdOn(), 916_000);
+  await db.prepare(`UPDATE calls SET low_credit_email_sent_at = ? WHERE id = 'recovery_test'`).bind(Date.now()).run();
+  await run(74_000, music);
+  await back();
+  await run(132_000, talk);
+  assert.equal(await holdOn(), 916_000, 'the email said what it said');
+  assert.equal(marks().length, 1);
+  assert.equal(h.session.hold.holding(), true);
 });
 
 test("a screener whose question isn't recognized still gets an introduction once it goes quiet", async (t) => {

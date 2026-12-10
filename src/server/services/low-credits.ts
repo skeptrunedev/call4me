@@ -36,11 +36,14 @@ const CLAIM_MS = 2 * 60_000;
 const SUBJECT = 'Your call on hold is about to run out of credits';
 
 /**
- * How long the current hold must have lasted before its warning goes out. The voice session queues
- * the warning as soon as a hold starts near the time limit, and a recorded greeting or menu counts as
- * hold: Tokyo Disney Resort's recording ended after 56s, a person answered, and the user had already
- * been told their hold was running out with 24 minutes of credits left (call_9pcdwl0vhq0l82iy). A
- * hold that lasts this long is a real one, and the wait costs the warning little of its lead.
+ * How long the call must have spent on hold, the hold under way and those before it, before its
+ * warning goes out. The voice session queues the warning as soon as a hold starts near the time
+ * limit, and a recorded greeting or menu counts as hold: Tokyo Disney Resort's recording ended after
+ * 56s, a person answered, and the user had already been told their hold was running out with 24
+ * minutes of credits left (call_9pcdwl0vhq0l82iy). A call that has waited this long is really
+ * waiting, and the wait costs the warning little of its lead. Counted over the whole call: an
+ * advocate who puts the call on hold between questions does it a minute at a time, and at
+ * call_fnprde2sv58ic0wg three holds of 63, 77 and 55 seconds never set it off (Dec 9).
  */
 const SETTLED_HOLD_MS = 2 * 60_000;
 
@@ -48,11 +51,11 @@ const SETTLED_HOLD_MS = 2 * 60_000;
 const URGENT_MS = 5 * 60_000;
 
 /**
- * Still worth sending at `?1`: on hold, long enough to be a real hold or with the deadline close,
- * before that deadline, and not already sent, refused or claimed.
+ * Still worth sending at `?1`: on hold, long enough on hold over the call to be really waiting or
+ * with the deadline close, before that deadline, and not already sent, refused or claimed.
  */
 const DUE = `status = 'in_progress' AND hold_since IS NOT NULL AND low_credit_deadline_at > ?1
-  AND (hold_since <= ?1 - ${SETTLED_HOLD_MS} OR low_credit_deadline_at <= ?1 + ${URGENT_MS})
+  AND (hold_seconds * 1000 + ?1 - hold_since >= ${SETTLED_HOLD_MS} OR low_credit_deadline_at <= ?1 + ${URGENT_MS})
   AND low_credit_email_sent_at IS NULL AND low_credit_email_rejected_at IS NULL
   AND (low_credit_email_claim_until IS NULL OR low_credit_email_claim_until <= ?1)`;
 
@@ -65,12 +68,13 @@ const esc = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;'
 
 /**
  * The email's text at `at`, in minutes from then: the user's timezone isn't known, so no clock times.
+ * The time on hold is the call's in all, the hold under way and those before it, as DUE counts it.
  * The business is left out for zero data retention, which deletes it with the call's content
  * (services/zdr.ts), and for incoming calls, whose row names the task or "incoming call".
  */
 function lowCreditEmail(row: Due, link: string, at: number): { text: string; html: string } {
   const call = row.direction === 'outbound' && !row.zdr ? `Your call to ${row.business}` : 'Your call';
-  const held = Math.max(1, Math.floor((at - row.hold_since) / 60_000));
+  const held = Math.max(1, Math.floor((row.hold_seconds * 1000 + at - row.hold_since) / 60_000));
   const left = Math.max(1, Math.floor((row.low_credit_deadline_at - at) / 60_000));
   const text = `${call} has been on hold for ${held} ${minutes(held)}. Your credits cover about ${left} more ${minutes(left)}, then call4me will hang up and the call will lose its place in the queue.\n\nAdd credits and the call keeps holding: ${link}`;
   const html = text.split('\n\n').map((p) => `<p>${esc(p).replace(esc(link), `<a href="${esc(link)}">add credits</a>`)}</p>`).join('\n');

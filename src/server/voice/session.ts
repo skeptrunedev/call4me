@@ -2351,14 +2351,14 @@ export class VoiceSession extends DurableObject<Env> {
   // ---- heartbeat and time limit
 
   /**
-   * The next alarm: the heartbeat, or the wrap-up/stop time when that comes sooner. Until the call
-   * is warned, also the point holdExtensionMinutes before the wrap-up, where a hold's credits are
-   * first checked (warnLowCredits).
+   * The next alarm: the heartbeat, or the wrap-up/stop time when that comes sooner. Also the point
+   * holdExtensionMinutes before the wrap-up, where a hold's credits are first checked
+   * (warnLowCredits).
    */
   private async scheduleAlarm(at = Date.now() + HEARTBEAT_MS): Promise<void> {
-    const [wrapAt, stopAt, warned] = await Promise.all([this.ctx.storage.get<number>('wrapAt'), this.ctx.storage.get<number>('stopAt'), this.ctx.storage.get<boolean>('lowCreditsWarned')]);
+    const [wrapAt, stopAt] = await Promise.all([this.ctx.storage.get<number>('wrapAt'), this.ctx.storage.get<number>('stopAt')]);
     const due = stopAt ?? wrapAt;
-    const creditsAt = wrapAt && !stopAt && !warned ? wrapAt - LIMITS.holdExtensionMinutes * 60_000 : 0;
+    const creditsAt = wrapAt && !stopAt ? wrapAt - LIMITS.holdExtensionMinutes * 60_000 : 0;
     const next = creditsAt > Date.now() && creditsAt < at ? creditsAt : at;
     await this.ctx.storage.setAlarm(due && due < next ? due : next);
   }
@@ -2599,26 +2599,30 @@ export class VoiceSession extends DurableObject<Env> {
   /**
    * A hold about to run out of credits: its next time limit `limitAt` is within
    * holdExtensionMinutes and the balance can't fund a full extension there (holdCreditsRunOutAt), so
-   * unless credits are added the call wraps up and loses its place in the queue. Queued once per
-   * call on its row, where the site's every-minute cron emails the user (services/low-credits.ts):
+   * unless credits are added the call wraps up and loses its place in the queue. Queued on the
+   * call's row, where the site's every-minute cron emails the user once (services/low-credits.ts):
    * the voice Worker sends no email. Checked when an extension is granted (extendOnHold), on each
    * alarm from holdExtensionMinutes before the limit, and when a hold starts (trackHold). Never on
    * a silent line, which gets no extension whatever the balance (extendOnHold).
+   *
+   * The deadline assumes the hold under way lasts to the limit, so each check moves the one queued
+   * until the email goes out: a hold that ended and came back has cost full price in between. At
+   * call_fnprde2sv58ic0wg an advocate put the call on hold three times, and the deadline seen at
+   * the first, 15 minutes out, was still the row's when the call hung up at its limit 10 minutes
+   * later (Dec 9).
    */
   private async warnLowCredits(s: Stored, limitAt: number): Promise<void> {
     const now = Date.now();
     if (this.ended || this.endingCall || !this.hold.holding() || limitAt - now > LIMITS.holdExtensionMinutes * 60_000 || this.deadHold()) return;
     try {
-      if (await this.ctx.storage.get('lowCreditsWarned')) return;
       const db = callStore(this.env.DB);
       const row = await db.byId(s.callId);
-      if (!row?.answered_at || row.status !== 'in_progress') return;
+      if (!row?.answered_at || row.status !== 'in_progress' || row.low_credit_email_sent_at || row.low_credit_email_rejected_at) return;
       // The hold runs on to the limit; its start may not have reached the row yet (trackHold).
       const deadline = await db.holdCreditsRunOutAt({ ...row, hold_since: row.hold_since ?? now }, s.pricePerMinuteCents, limitAt);
-      if (deadline === null) return;
-      const minutes = Math.floor((deadline - now) / 60_000);
-      if (await db.lowCredits(s.callId, deadline, minutes, now)) this.mark(`low credits on hold: warning queued, credits cover about ${minutes} more min`);
-      await this.ctx.storage.put('lowCreditsWarned', true);
+      if (!(await db.lowCredits(s.callId, deadline, now))) return;
+      const cover = deadline === null ? 'credits cover the next extension' : `credits cover about ${Math.floor((deadline - now) / 60_000)} more min`;
+      this.mark(`low credits on hold: warning ${row.low_credit_at === null ? 'queued' : deadline === null ? 'called off' : 'moved'}, ${cover}`);
     } catch (err) {
       console.warn('low credit warning failed', s.callId, String(err));
     }
