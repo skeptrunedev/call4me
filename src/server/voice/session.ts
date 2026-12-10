@@ -164,6 +164,12 @@ const STREAM_START_ATTEMPTS = 4;
  */
 const STREAM_STOPPED_WAIT_MS = 2_000;
 /**
+ * How long after Telnyx's streaming.stopped the replacement is asked for: the event can come a few
+ * milliseconds before the stop has finished inside Telnyx, and they asked us to wait at least this
+ * long before a new streaming_start (ticket 917939, Dec 10).
+ */
+const STREAM_STOPPED_SETTLE_MS = 200;
+/**
  * GPT-Live closes every session this long after it starts, as "expired": its docs give the reason
  * but not the length. call_f7ihvt0ubr23hf6e (2026-11-15, American Airlines) held two hours on one
  * session, which expired 7199.4s after it started and hung up on the customer. session.started's
@@ -2438,8 +2444,8 @@ export class VoiceSession extends DurableObject<Env> {
   }
 
   /**
-   * Wait for Telnyx to report the stopped stream gone (streaming.stopped) before its replacement is
-   * asked for. A start sent before that can bring a stream that connects and never sends a frame, a
+   * Wait for Telnyx to report the stopped stream gone (streaming.stopped), and STREAM_STOPPED_SETTLE_MS
+   * more, before its replacement is asked for. A start sent before that can bring a stream that connects and never sends a frame, a
    * fault Telnyx confirmed (ticket 917939): call_qd98c2ncrabt5lma and call_l8cdas3gfxzf1p8q started
    * 132-136ms after the stop, 10ms and 29ms before streaming.stopped, and each reattach brought silence
    * until the call failed; call_nmqigvm3ml5lw7uj's start, 18ms after it, brought the audio back.
@@ -2456,8 +2462,12 @@ export class VoiceSession extends DurableObject<Env> {
     const late = new Promise<true>((resolve) => (timer = setTimeout(() => resolve(true), STREAM_STOPPED_WAIT_MS)));
     const waitedOut = await Promise.race([stopped.then(() => false), late]);
     clearTimeout(timer);
-    if (waitedOut) console.warn(`no streaming.stopped within ${STREAM_STOPPED_WAIT_MS}ms of the stop; starting the stream anyway`, callId);
-    else this.mark('telnyx reported the dead stream stopped');
+    if (waitedOut) {
+      console.warn(`no streaming.stopped within ${STREAM_STOPPED_WAIT_MS}ms of the stop; starting the stream anyway`, callId);
+      return;
+    }
+    this.mark('telnyx reported the dead stream stopped');
+    await new Promise((resolve) => setTimeout(resolve, STREAM_STOPPED_SETTLE_MS));
   }
 
   /**

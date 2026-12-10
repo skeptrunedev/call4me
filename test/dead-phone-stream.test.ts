@@ -38,6 +38,17 @@ const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) =>
 const STOPPED_AFTER_MS = 150;
 /** Telnyx's streaming.stopped for a stop it took, reaching the session (webhooks.ts) right behind the stop's answer. */
 const reportStopped = (session: any) => setImmediate(() => void session.fetch(new Request('https://session/stream-stopped', { method: 'POST' })));
+/** `work` run to its end with the clock moving 10ms a step: a reattach waits STREAM_STOPPED_SETTLE_MS after streaming.stopped. */
+async function ticking<T>(t: TestContext, work: Promise<T>): Promise<T> {
+  let done = false;
+  const settled = work.then(() => (done = true), () => (done = true));
+  for (let i = 0; i < 500 && !done; i++) {
+    await flush();
+    if (!done) t.mock.timers.tick(10);
+  }
+  await settled;
+  return work;
+}
 
 function harness(t: TestContext, { attached = true } = {}) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 10_000 });
@@ -166,19 +177,24 @@ test('a start refused because the stopped stream still holds the slot is asked a
 // (stop at 14:55:03.827 UTC, start .963, streaming.stopped .973) and call_l8cdas3gfxzf1p8q (stop
 // 16:05:42.383, start .515, stopped .544) each reattached into silence and failed; call_nmqigvm3ml5lw7uj
 // (stop 19:58:30.704, stopped .856, start .874) got its audio back and talked for another hour.
-test("a dead stream's replacement is asked for once Telnyx reports the old one stopped, not before", async (t) => {
+// Telnyx then added (Dec 10) that streaming.stopped can come a few milliseconds before the stop has
+// finished inside, and to wait at least 200ms after it before the start.
+test("a dead stream's replacement is asked for 200ms after Telnyx reports the old one stopped, not before", async (t) => {
   const h = harness(t);
   const db = h.session.env.DB;
   await db.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at, answered_at) VALUES ('dead_stream_test', 'acct_alice', '+14155550100', 'Test store', 'Ask', '{}', 'in_progress', 0, ?)`).bind(Date.now()).run();
   Object.assign(h.session.setup, { controlId: 'v3:control', streamUrl: 'wss://voice.call4.me/voice/stream/dead_stream_test/token' });
   const telnyx: string[] = [];
+  const at: Record<string, number> = {};
   t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
     const action = new URL(String(input)).pathname.replace('/v2/calls/v3%3Acontrol/actions/', '');
     telnyx.push(action);
+    at[action] = Date.now();
     // As Telnyx does: the stop answers at once, and its webhook follows a moment later.
     if (action === 'streaming_stop') {
       setTimeout(() => {
         telnyx.push('streaming.stopped');
+        at['streaming.stopped'] = Date.now();
         void h.session.fetch(new Request('https://session/stream-stopped', { method: 'POST' }));
       }, STOPPED_AFTER_MS);
     }
@@ -193,6 +209,7 @@ test("a dead stream's replacement is asked for once Telnyx reports the old one s
   }
   await recovering;
   assert.deepEqual(telnyx, ['streaming_stop', 'streaming.stopped', 'streaming_start']);
+  assert.ok(at.streaming_start - at['streaming.stopped'] >= 200, `started ${at.streaming_start - at['streaming.stopped']}ms after streaming.stopped`);
   assert.ok(h.values.has('reattached'));
 });
 
@@ -303,7 +320,7 @@ test('a stream lost while the call rings is reattached when it is answered, not 
   t.mock.timers.tick(8_000);
   pickedUp = true;
   await db.prepare(`UPDATE calls SET status = 'in_progress', answered_at = ? WHERE id = 'dead_stream_test'`).bind(Date.now()).run();
-  await h.session.fetch(new Request('https://session/answered', { method: 'POST' }));
+  await ticking(t, h.session.fetch(new Request('https://session/answered', { method: 'POST' })));
   assert.deepEqual(telnyx, ['streaming_stop', 'streaming_start'], 'pickup reattaches the stream at once');
 
   // One reattach per loss, and the call gets its full wait for the stream from the reattach.
@@ -451,7 +468,10 @@ test('a reset between the reattach asking Telnyx to stop the stream and to start
   h.phone.close();
   await flush();
   void h.session.alarm();
-  await flush();
+  for (let i = 0; i < 50 && telnyx.length < 2; i++) {
+    await flush();
+    t.mock.timers.tick(10);
+  }
   assert.deepEqual(telnyx, ['streaming_stop', 'streaming_start']);
 
   // The instance after the reset: the same storage, nothing in memory.
@@ -460,7 +480,7 @@ test('a reset between the reattach asking Telnyx to stop the stream and to start
   const next = new VoiceSession(h.session.ctx, h.session.env) as any;
   live = next;
   t.mock.timers.tick(1_000);
-  await next.alarm();
+  await ticking(t, next.alarm());
   assert.deepEqual(telnyx, ['streaming_stop', 'streaming_start', 'streaming_stop', 'streaming_start'], 'the next instance asks again');
   const row = await db.prepare(`SELECT status FROM calls WHERE id = 'dead_stream_test'`).first();
   assert.equal(row.status, 'in_progress');
