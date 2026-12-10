@@ -44,3 +44,15 @@ test('a rep waiting on our answer while we wait on the user is mid-conversation'
   // A recording long after we last spoke: over.
   assert.ok(!midConversation({ theirsAt: now - 5_000, oursAt: now - 200_000, personOn: false, now }));
 });
+
+test('someone who just came on from a hold and greeted us is waiting on our answer, though our caller has not spoken', () => {
+  // Micro Center (call_0acpmpqa7pt52oon): "my name is" ended the hold 130ms before the hard stop of a
+  // call our caller had been silent through, menu and queue.
+  assert.equal(midConversation({ theirsAt: s(69.87), oursAt: 0, personOn: false, now: s(70), greetedAt: s(69.87) }), true);
+  // Answered since, it's the ordinary conversation rule.
+  assert.equal(midConversation({ theirsAt: s(75), oursAt: s(72), personOn: false, now: s(80), greetedAt: s(69.87) }), true);
+  // A greeting long gone, nothing said since: over.
+  assert.equal(midConversation({ theirsAt: s(30), oursAt: 0, personOn: false, now: s(70), greetedAt: s(30) }), false);
+  // A recording talking at the stop, with nobody having greeted us: over, as before.
+  assert.equal(midConversation({ theirsAt: s(69.87), oursAt: 0, personOn: false, now: s(70) }), false);
+});

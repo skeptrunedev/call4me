@@ -604,6 +604,22 @@ test('a Swedish queue is a hold, through its tips going round, until someone the
   assert.equal(new HoldMeter().them('Ditt medlemskap går ut i januari.', s(0)), null);
 });
 
+test('a hold ended by someone greeting us says when, for the time limit; one our caller ended by answering does not', async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  const q = new HoldMeter();
+  assert.equal(q.them('Stay on the line for the next available consultant.', s(54))?.type, 'start');
+  assert.equal(q.greetedAt(), null);
+  assert.equal(q.them(' Thank you for calling Micro Center, my name is', s(70))?.type, 'end');
+  assert.equal(q.greetedAt(), s(70));
+  // The next hold starts afresh.
+  assert.equal(q.them(' Let me check on that, one moment please.', s(90))?.type, 'start');
+  assert.equal(q.greetedAt(), null);
+  q.them(' Okay so we do have three of them', s(150));
+  q.caller('Great, can you hold them for pickup today?');
+  assert.equal(q.them(' Sure', s(160))?.type, 'end');
+  assert.equal(q.greetedAt(), null, 'answered, not greeted');
+});
+
 test("our caller's turn is judged in a moment however many sounds piled up in it, and still read the same", async () => {
   const { HoldMeter } = await import('../src/server/voice/hold');
   // Over a music hold the other side says nothing for minutes while GPT-Live's sounds ("[clears

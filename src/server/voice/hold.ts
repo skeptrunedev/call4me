@@ -171,6 +171,8 @@ export class HoldMeter {
   private wordless = false;
   /** Their sentences heard on hold this call, as bare words (wordsOf). */
   private heard: string[] = [];
+  /** When someone greeting us ("my name is", "how can I help") ended the latest hold. */
+  private greeted: number | null = null;
 
   /** Resume a hold already in progress (the session object was reset mid-call). */
   constructor(since: number | null = null) {
@@ -184,6 +186,11 @@ export class HoldMeter {
   /** When the hold under way started, or null. */
   holdingSince(): number | null {
     return this.since;
+  }
+
+  /** When the latest hold ended on someone greeting us, the person the wait was for; null if it didn't. */
+  greetedAt(): number | null {
+    return this.greeted;
   }
 
   /**
@@ -284,7 +291,10 @@ export class HoldMeter {
   private judge(sentence: string, finished: boolean, at: number): HoldChange | null {
     // A person greeting us outranks hold words in the same breath ("thanks for holding, how can I help?").
     if (this.since === null) return isHoldLine(sentence) && !personBack(sentence) && !asksForMessage(sentence) ? this.start(at) : null;
-    if (personBack(sentence)) return this.end(this.speechAt ?? at);
+    if (personBack(sentence)) {
+      this.greeted = at;
+      return this.end(this.speechAt ?? at);
+    }
     // Judged once the sentence is finished: "To leave a message," may still end "press two".
     if ((finished || /[.?!]\s*$/.test(sentence)) && asksForMessage(sentence)) return this.end(this.sentenceAt);
     // Nor is a recording turning us away ("we can't take your call right now. Please give us a call
@@ -374,6 +384,7 @@ export class HoldMeter {
 
   private start(at: number): HoldChange {
     this.since = at;
+    this.greeted = null;
     this.wordless = false;
     this.speechAt = null;
     this.theirs = '';

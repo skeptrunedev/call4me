@@ -23,8 +23,11 @@ const LOOKUP_QUIET_MS = 120_000;
  */
 const ANSWER_MS = 45_000;
 
-/** `oursAt` is when our speech last ended, `theirsAt` when they last spoke. */
-export function midConversation(o: { theirsAt: number; oursAt: number; personOn: boolean; now: number }): boolean {
+/**
+ * `oursAt` is when our speech last ended, `theirsAt` when they last spoke, `greetedAt` when someone
+ * greeting us ended a hold (0 if none did).
+ */
+export function midConversation(o: { theirsAt: number; oursAt: number; personOn: boolean; now: number; greetedAt?: number }): boolean {
   const within = (at: number, ms: number) => at > 0 && o.now - at < ms;
   // The user on the call is in the conversation themselves, and hangs up when they're done. Blake
   // Dixon was cut off mid-booking with Chase Travel when the advisor went quiet at the hard stop.
@@ -33,6 +36,11 @@ export function midConversation(o: { theirsAt: number; oursAt: number; personOn:
   // we wait on the user (Jeremy's SONIFI rep asked which device he casts from, 22s before the hard
   // stop, 30s after our "still waiting on Jeremy").
   if (within(o.theirsAt, TALK_RECENT_MS) && within(o.oursAt, LOOKUP_QUIET_MS)) return true;
+  // Someone just came on from the hold and greeted us, and is waiting on our answer: the
+  // conversation the call was for is starting, though our caller, silent through the menu and the
+  // queue, hasn't spoken in it yet. Micro Center's "my name is" ended a hold 130ms before the hard
+  // stop of a one-minute call, which hung up on her (call_0acpmpqa7pt52oon).
+  if (o.greetedAt && within(o.greetedAt, TALK_RECENT_MS) && o.oursAt < o.greetedAt) return true;
   // We spoke last, answering them: they're working on it, and the next word is theirs.
   if (o.oursAt <= o.theirsAt) return false;
   return within(o.oursAt - o.theirsAt <= ANSWER_MS ? o.oursAt : o.theirsAt, LOOKUP_QUIET_MS);

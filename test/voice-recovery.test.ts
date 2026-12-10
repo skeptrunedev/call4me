@@ -545,6 +545,40 @@ test('time notices go in as quiet context, never as an instruction that can cut 
   assert.ok(!live.sent.some((m: any) => m.type === 'session.instructions.append'), 'no time notice can interrupt the caller');
 });
 
+test('a person who picks up just before the hard stop is not hung up on before our caller can answer', async (t) => {
+  // Micro Center Yonkers, Dec 10 (call_0acpmpqa7pt52oon): a one-minute call spent its minute in the
+  // phone menu with our caller silent, went on hold during the wrap-up, and the consultant's "Micro
+  // Center, my name is" ended the hold 130ms before the hard stop. Our caller hadn't said a word on
+  // the call, so it didn't count as talking with them, and the stop hung up on her.
+  const { accounts } = await import('../src/server/services/accounts');
+  t.mock.method(console, 'log', () => {});
+  const { h, play, words } = await outboundPickup(t);
+  const hangups: string[] = [];
+  h.session.hangup = async (why: string) => { hangups.push(why); };
+  h.session.setup.pricePerMinuteCents = 25;
+  const db = h.env.DB;
+  await accounts(db).post('acct_alice', 1_000, 'adjustment', 'seed', 'credits');
+  await db.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at, answered_at) VALUES ('recovery_test', 'acct_alice', '+19145550100', 'Micro Center', 'Hold three boards for pickup', '{}', 'in_progress', 0, ?)`).bind(h.session.answeredAt).run();
+  h.values.set('wrapAt', h.session.answeredAt + 30_000);
+  const line = () => ({ them: true });
+  await play(2_000, line);
+  await words('them', 'Thank you for calling Micro Center. For sales, press one; for returns or exchanges, press two. ');
+  await play(30_000, line);
+  await h.session.alarm();
+  const stopAt = h.values.get('stopAt') as number;
+  assert.ok(stopAt > Date.now(), 'the wrap-up note went in');
+  await play(53_700, line);
+  await words('them', 'Stay on the line for the next available consultant. ');
+  assert.ok(h.session.hold.holding());
+  await play(stopAt - h.session.answeredAt - 130, line);
+  await words('them', 'Thank you for calling Micro Center, my name is');
+  assert.ok(!h.session.hold.holding(), 'she ended the hold');
+  await play(stopAt - h.session.answeredAt, line);
+  await h.session.alarm();
+  assert.deepEqual(hangups, [], 'not hung up on her');
+  assert.equal(h.values.get('stopAt'), Date.now() + 2 * 60_000, 'time to answer her and get the boards held');
+});
+
 /**
  * call_bje9ny6dv8smyujy's start: an outbound call whose recording says "we will be with you
  * shortly" 1.8s after pickup, which puts it on hold, with `credits` cents for extensions at 25c a
