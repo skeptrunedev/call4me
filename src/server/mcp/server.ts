@@ -19,6 +19,7 @@ import { getCallRecordings } from '../services/recordings';
 import { scheduledCalls, scheduledText, scheduledView, type ScheduledInput } from '../services/scheduled';
 import { errorText } from '../lib/errors';
 import { outlive } from '../lib/outlive';
+import { callTasks } from './tasks';
 
 /**
  * The call4me MCP server: the handful of tools a coding agent needs to make a phone call
@@ -98,7 +99,7 @@ The caller can only say what you give it, so everything is collected BEFORE dial
 2. For each call: pick the category and call call4me_get_requirements(category). Ask the user for every required field that isn't already known (one message, not one question at a time), plus the per-call details (reason, dates and times that work, party size...).
 3. Find the right number (search the web if needed; check it is the right location).
 4. call4me_place_call with the category and details. If it answers "Not calling yet", ask the user exactly what it lists and try again. Show its calling_number so the user knows which call4me number may ring them; if this is their first call or a different number than before, ask them to save it as a contact before the call can ring them, so call screening lets it through. It is the call4me number, not number (the business's number).
-5. Poll call4me_get_call with wait_seconds until finished. If it shows an open question, the business is waiting on the line: answer right away with call4me_answer_question. Anything new the user says for the call meanwhile ("ask about Sunday too") goes to the caller with call4me_tell_caller.
+5. Poll call4me_get_call with wait_seconds until finished. If it shows an open question, the business is waiting on the line: answer right away with call4me_answer_question. Anything new the user says for the call meanwhile ("ask about Sunday too") goes to the caller with call4me_tell_caller. If call4me_place_call comes back as a background task, skip the polling: the caller's questions go to the user, and the outcome arrives when the call ends.
 6. Tell the user the outcome in a line or two.
 
 Calls run in parallel. To ask several businesses the same thing (quotes from ten suppliers, which restaurant has a table tonight), place every call first: call4me_place_call once per business, one right after another, without waiting for any to finish. Then follow them all with call4me_get_call, together if you can make tool calls in parallel, else in turn with wait_seconds: 5 so an open question on any of them gets answered quickly. Once every call has finished, give the user one comparison of their answers. Each call holds credits for its max_minutes until it ends, so give each a max_minutes that fits the task: at the ${LIMITS.defaultMinutes}-minute default, the first calls can hold the whole balance and the rest are refused.
@@ -151,6 +152,12 @@ function callText(v: CallView): string {
     lines.push('', 'OPEN QUESTION (the business is waiting on the line; answer now with call4me_answer_question):');
     for (const q of v.open_questions) lines.push(`- [${q.id}] ${q.question}`);
   }
+  // A call run as a task puts its questions to the user in a form the agent never sees: without
+  // these, Claude took the answer it read in the transcript (call_14gm3f8ng55o2o8r) for one nobody gave.
+  if (v.answered_questions.length) {
+    lines.push('', 'questions the caller asked, and the answers it got:');
+    for (const q of v.answered_questions) lines.push(`- ${q.question} → ${q.answer}`);
+  }
   if (v.outcome) lines.push('', `outcome: ${v.outcome.result}`, v.outcome.summary, v.outcome.details ? JSON.stringify(v.outcome.details) : '');
   if (v.callback_for) lines.push('', `callback that picked up the unfinished task of ${v.callback_for}`);
   for (const c of v.callbacks) lines.push('', `they called back (${c.id}, ${c.created_at.slice(0, 16).replace('T', ' ')}): ${c.outcome ? `${c.outcome.result}. ${c.outcome.summary}` : 'in progress'}`);
@@ -168,7 +175,15 @@ export function createCall4meServer(deps: McpDeps): McpServer {
   const agents = surface === 'agents';
   const health = surface !== 'chatgpt';
   const intake = catalog(surface);
-  const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION, title: 'call4me', websiteUrl: deps.origin }, { instructions: instructions(surface, account.sales_calls === 1, account.answer_calls !== 0), jsonSchemaValidator: new CfWorkerJsonSchemaValidator() });
+  const server = new McpServer(
+    { name: SERVER_NAME, version: SERVER_VERSION, title: 'call4me', websiteUrl: deps.origin },
+    {
+      instructions: instructions(surface, account.sales_calls === 1, account.answer_calls !== 0),
+      jsonSchemaValidator: new CfWorkerJsonSchemaValidator(),
+      // A placed call is a task for clients that run tool calls as tasks; its result is call4me_get_call's.
+      extensions: [callTasks({ env, account, result: (v) => ok(callText(v), v) })],
+    },
+  );
   const sched = scheduledCalls(env.DB);
 
   // Each tool call logs one line: the tool, the account, how long it took and how it came out. Never

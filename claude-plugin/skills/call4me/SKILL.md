@@ -28,7 +28,7 @@ The caller can only say what you give it.
 
 1. Confirm with the user, then call `call4me_place_call` with `to`, `business`, `goal`, `category`, `details` (answers by field key), and `flexibility`. If it answers "Not calling yet", ask the user exactly what it lists and try again.
 2. Show the returned `calling_number`: the call4me number that may ring the user. It is not the business's number. Suggest saving it if this is their first call or a different number than before.
-3. Poll `call4me_get_call` with `wait_seconds: 30` until it is finished. If it lists `open_questions`, the business is waiting on the line: answer right away with `call4me_answer_question`. Anything new the user says for the call meanwhile ("ask about Sunday too") goes to the caller with `call4me_tell_caller`.
+3. Poll `call4me_get_call` with `wait_seconds: 30` until it is finished. If it lists `open_questions`, the business is waiting on the line: answer right away with `call4me_answer_question`. Anything new the user says for the call meanwhile ("ask about Sunday too") goes to the caller with `call4me_tell_caller`. If `call4me_place_call` comes back as a background task, skip the polling: the caller's questions go to the user, and the outcome arrives when the call ends.
 4. Tell the user the result in a line or two, including anything to note (a confirmation number, a time to show up). `call4me_get_recordings` has the audio if they want it.
 
 ## Put the user on the line
