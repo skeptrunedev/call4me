@@ -425,6 +425,37 @@ test("our caller's hum over hold music is not an answer: the hold runs on until 
   assert.deepEqual(queue.them(' Okay', s(610)), { type: 'end', at: s(600), seconds: 600 });
 });
 
+test("our caller's chatter between a queue's announcements is not an answer: the hold runs on until a person is back", async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // Orange County Clerk of Courts, Dec 10 (call_gi11qup0s8xdtsdk): between rounds of the queue's
+  // announcement, which ends "Thank you", GPT-Live filled the wait with "Yep. Waiting. Just waiting.
+  // Patient here. M-more than willing to wait." Not all of it read as only acknowledging, so it was
+  // taken for an answer to the announcement's "Thank you": the hold ended back-dated to it, and the
+  // three minutes to the next round were billed at full price.
+  const queue = new HoldMeter();
+  const round = (at: number) =>
+    [
+      queue.them('Thank you for your patience. ', s(at)),
+      queue.them('All of our service representatives are still busy. ', s(at + 4)),
+      queue.them('For faster service, please visit our enhanced website at W W W dot My Orange Clerk dot com. ', s(at + 8)),
+      queue.them('Thank', s(at + 13)),
+    ].filter(Boolean);
+  assert.deepEqual(round(0).map((c) => c!.type), ['start']);
+  queue.caller('No problem.');
+  assert.equal(queue.them(' you', s(14)), null);
+  queue.caller('Yep. Yeah. [lip smack] Waiting. Yeah. Yep. [lip smack] Just waiting. [lip smack] Still on the line. [lip smack] Yeah, still here. Patient here. [lip smack] Still holding. [lip smack] M-more than willing to wait.');
+  assert.deepEqual(round(195), []);
+  queue.caller('No problem');
+  assert.equal(queue.them(' you', s(209)), null);
+  queue.caller('. [lip smack] Just gonna keep hanging on here. [lip smack] Yeah, still here. Still here. [tongue click] Patient, waiting. Yeah.');
+  assert.deepEqual(round(390), []);
+  assert.ok(queue.holding(), 'still in the queue');
+  // A clerk who picks up and is answered for real ends it, back-dated to when she spoke, "yep" or not.
+  assert.equal(queue.them(' Okay, I have the case pulled up now.', s(500)), null);
+  queue.caller('Yep, that is the one. Can you tell me when the hearing is?');
+  assert.deepEqual(queue.them(' Sure', s(510)), { type: 'end', at: s(500), seconds: 500 });
+});
+
 test('a line that only rings or plays music after a key is a hold, from when the menu went quiet', async () => {
   const { HoldMeter } = await import('../src/server/voice/hold');
   // call_ed97qwi09r6dx1wk (Nov 30): Bingo Wholesale's "to speak with our customer service, press
