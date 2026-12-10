@@ -46,6 +46,8 @@ import {
   scheduledCallPath,
   scheduledCallsPath,
   scheduledOutput,
+  callTellPath,
+  tellInput,
   X402_CALL_MINUTES,
   x402CallInput,
   x402CallsPath,
@@ -186,6 +188,16 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
           parameters: [callId],
           requestBody: body(answerInput),
           responses: { '200': json('Sent to the caller', z.looseObject({ id: z.string(), question: z.string(), answer: z.string() })), '400': error, '401': error, '404': error },
+        },
+      },
+      [callTellPath]: {
+        post: {
+          operationId: 'tellCaller',
+          description: 'Pass the caller a new instruction from the user during a call: something to ask or say, a changed detail, more room to agree. It stands for the rest of the call, shows on the transcript as a note, and the caller acts on it at its next turn to speak. A question the caller asked goes to POST /api/calls/{call_id}/answer instead.',
+          security: bearer,
+          parameters: [callId],
+          requestBody: body(tellInput),
+          responses: { '200': json('Sent to the caller', callActionOutput.extend({ instruction: z.string() })), '400': error, '401': error, '404': error, '409': error },
         },
       },
       [callConnectPath]: {
