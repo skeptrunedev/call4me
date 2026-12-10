@@ -482,12 +482,19 @@ export function callStore(db: D1Database) {
       return results;
     },
 
-    async answer(accountId: string, callId: string, questionId: string, answer: string): Promise<Question> {
+    /**
+     * Records the answer to a question, or a new answer to one already answered while the call is
+     * live (a newer verification code), with the answer it replaces. Refusing a second answer left
+     * the newer code with the user's agent while the business waited.
+     */
+    async answer(accountId: string, callId: string, questionId: string, answer: string): Promise<Question & { previous: string | null }> {
       const call = await this.forAccount(accountId, callId);
       if (!ACTIVE.includes(call.status)) throw new CallError('the call has already ended');
-      const r = await db.prepare(`UPDATE call_questions SET answer = ?, answered_at = ? WHERE id = ? AND call_id = ? AND answer IS NULL`).bind(answer, now(), questionId, callId).run();
-      if ((r.meta.changes ?? 0) === 0) throw new CallError('no open question with that id on this call', 404);
-      return (await db.prepare(`SELECT id, question, answer, asked_at, answered_at FROM call_questions WHERE id = ?`).bind(questionId).first<Question>())!;
+      const before = await db.prepare(`SELECT answer FROM call_questions WHERE id = ? AND call_id = ?`).bind(questionId, callId).first<{ answer: string | null }>();
+      if (!before) throw new CallError('no question with that id on this call', 404);
+      if (before.answer !== answer) await db.prepare(`UPDATE call_questions SET answer = ?, answered_at = ? WHERE id = ? AND call_id = ?`).bind(answer, now(), questionId, callId).run();
+      const q = (await db.prepare(`SELECT id, question, answer, asked_at, answered_at FROM call_questions WHERE id = ?`).bind(questionId).first<Question>())!;
+      return { ...q, previous: before.answer };
     },
   };
 }

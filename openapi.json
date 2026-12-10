@@ -565,6 +565,9 @@
                           "items": {
                             "type": "object",
                             "properties": {
+                              "id": {
+                                "type": "string"
+                              },
                               "question": {
                                 "type": "string"
                               },
@@ -573,11 +576,13 @@
                               }
                             },
                             "required": [
+                              "id",
                               "question",
                               "answer"
                             ],
                             "additionalProperties": {}
-                          }
+                          },
+                          "description": "to correct an answer while the call is live (a newer code), answer its id again"
                         },
                         "talk_minutes": {
                           "type": "integer",
@@ -1630,6 +1635,9 @@
                             "items": {
                               "type": "object",
                               "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
                                 "question": {
                                   "type": "string"
                                 },
@@ -1638,11 +1646,13 @@
                                 }
                               },
                               "required": [
+                                "id",
                                 "question",
                                 "answer"
                               ],
                               "additionalProperties": {}
-                            }
+                            },
+                            "description": "to correct an answer while the call is live (a newer code), answer its id again"
                           },
                           "talk_minutes": {
                             "type": "integer",
@@ -2223,6 +2233,9 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "id": {
+                            "type": "string"
+                          },
                           "question": {
                             "type": "string"
                           },
@@ -2231,11 +2244,13 @@
                           }
                         },
                         "required": [
+                          "id",
                           "question",
                           "answer"
                         ],
                         "additionalProperties": {}
-                      }
+                      },
+                      "description": "to correct an answer while the call is live (a newer code), answer its id again"
                     },
                     "talk_minutes": {
                       "type": "integer",
@@ -2501,6 +2516,9 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "id": {
+                            "type": "string"
+                          },
                           "question": {
                             "type": "string"
                           },
@@ -2509,11 +2527,13 @@
                           }
                         },
                         "required": [
+                          "id",
                           "question",
                           "answer"
                         ],
                         "additionalProperties": {}
-                      }
+                      },
+                      "description": "to correct an answer while the call is live (a newer code), answer its id again"
                     },
                     "talk_minutes": {
                       "type": "integer",
@@ -2906,6 +2926,9 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "id": {
+                            "type": "string"
+                          },
                           "question": {
                             "type": "string"
                           },
@@ -2914,11 +2937,13 @@
                           }
                         },
                         "required": [
+                          "id",
                           "question",
                           "answer"
                         ],
                         "additionalProperties": {}
-                      }
+                      },
+                      "description": "to correct an answer while the call is live (a newer code), answer its id again"
                     },
                     "talk_minutes": {
                       "type": "integer",
@@ -3056,7 +3081,7 @@
     "/api/calls/{call_id}/answer": {
       "post": {
         "operationId": "answerQuestion",
-        "description": "Answer a question the caller asked mid-call (open_questions). The caller relays it on the line within a second or two. Answer in a few plain words.",
+        "description": "Answer a question the caller asked mid-call (open_questions). The caller relays it on the line within a second or two. Answer in a few plain words. To correct an answer while the call is live (the user has a newer code), answer the same question_id again (answered_questions): the caller passes it on as a correction.",
         "security": [
           {
             "bearerAuth": []
@@ -3119,12 +3144,16 @@
                     },
                     "answer": {
                       "type": "string"
+                    },
+                    "corrected": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "id",
                     "question",
-                    "answer"
+                    "answer",
+                    "corrected"
                   ],
                   "additionalProperties": {}
                 }

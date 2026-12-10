@@ -340,7 +340,7 @@ export class VoiceSession extends DurableObject<Env> {
   private replacing: { why: string; timer: ReturnType<typeof setTimeout> } | null = null;
   /** The call clock's latest notice, and the person's answers to ask_user, for a session that takes the call over. */
   private lastTimeNote: string | null = null;
-  private answers: { question: string; answer: string }[] = [];
+  private answers: { id: string; question: string; answer: string }[] = [];
   private framesIn = 0;
   /** The call's audio has reached us and that's recorded (or being recorded): it is billable. */
   private audioRecorded = false;
@@ -575,8 +575,8 @@ export class VoiceSession extends DurableObject<Env> {
         return new Response('ok');
       }
       case '/answer': {
-        const { id, question, answer } = (await req.json()) as { id: string; question: string; answer: string };
-        this.answerCameIn(id, question, answer);
+        const { id, question, answer, corrected } = (await req.json()) as { id: string; question: string; answer: string; corrected?: boolean };
+        this.answerCameIn(id, question, answer, corrected === true);
         return new Response('ok');
       }
       default:
@@ -2281,13 +2281,18 @@ export class VoiceSession extends DurableObject<Env> {
    * caller kept saying "I don't see it yet"). So the answer goes to the voice model itself as
    * commentary, GPT-Live's channel for information the model should speak aloud, whenever it lands.
    */
-  private answerCameIn(id: string, question: string, answer: string): void {
+  private answerCameIn(id: string, question: string, answer: string, corrected = false): void {
     if (this.ended) return;
     this.unanswered = null;
-    this.answers.push({ question, answer });
+    // A correction replaces the earlier answer, so a session that takes the call over hears only the new one.
+    const earlier = corrected ? this.answers.find((a) => a.id === id)?.answer : undefined;
+    this.answers = [...this.answers.filter((a) => a.id !== id), { id, question, answer }];
     // With the person on, it's said once they hand the call back: nothing the caller says reaches the line meanwhile.
     const when = this.personOn ? `${this.setup?.person?.name ?? 'The person'} is on the call, so say it once they hand the call back to you.` : 'Say it to them now.';
-    this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: `The answer came back for "${question.slice(0, 300)}": ${answer}. ${when}` });
+    const content = corrected
+      ? `The answer for "${question.slice(0, 300)}" was corrected: ${answer}. Use it instead of the earlier answer${earlier ? ` (${earlier.slice(0, 300)})` : ''}. ${when}`
+      : `The answer came back for "${question.slice(0, 300)}": ${answer}. ${when}`;
+    this.sendLive({ type: 'session.commentary.append', delegation_id: null, content });
     this.waiting.get(id)?.(answer);
   }
 

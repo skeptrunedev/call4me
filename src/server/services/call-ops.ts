@@ -78,7 +78,7 @@ export function callView(row: CallRow, questions: Question[], callbacks: CallRow
     callback_for: row.callback_for,
     callbacks: callbacks.map((c) => ({ id: c.id, created_at: new Date(c.created_at).toISOString(), outcome: c.outcome ? (JSON.parse(c.outcome) as Outcome) : null })),
     open_questions: questions.filter((q) => !q.answer).map((q) => ({ id: q.id, question: q.question })),
-    answered_questions: questions.filter((q) => q.answer).map((q) => ({ question: q.question, answer: q.answer })),
+    answered_questions: questions.filter((q) => q.answer).map((q) => ({ id: q.id, question: q.question, answer: q.answer })),
     talk_minutes: row.billed_seconds ? Math.ceil(row.billed_seconds / 60) : 0,
     cost: dollars(row.cost_cents ?? 0),
     cost_cents: row.cost_cents ?? 0,
@@ -273,9 +273,14 @@ export async function hangUp(env: Env, accountId: string, callId: string) {
   return { call_id: row.id, message };
 }
 
-/** Records the answer to an open question and hands it to the caller, who relays it on the line. */
+/**
+ * Records the answer to a question and hands it to the caller, who relays it on the line. A new
+ * answer to a question already answered goes to the caller as a correction; the same answer again
+ * (an agent retrying) is not passed on twice.
+ */
 export async function answerQuestion(env: Env, accountId: string, callId: string, questionId: string, answer: string) {
-  const q = await calls(env.DB).answer(accountId, callId, questionId, answer.trim());
-  await sessionFor(env, callId).fetch('https://session/answer', { method: 'POST', body: JSON.stringify({ id: q.id, question: q.question, answer: q.answer }) });
-  return { id: q.id, question: q.question, answer: q.answer };
+  const { previous, ...q } = await calls(env.DB).answer(accountId, callId, questionId, answer.trim());
+  const corrected = previous !== null && previous !== q.answer;
+  if (previous !== q.answer) await sessionFor(env, callId).fetch('https://session/answer', { method: 'POST', body: JSON.stringify({ id: q.id, question: q.question, answer: q.answer, corrected }) });
+  return { id: q.id, question: q.question, answer: q.answer!, corrected };
 }

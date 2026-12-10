@@ -308,14 +308,14 @@ export function createCall4meServer(deps: McpDeps): McpServer {
     'call4me_answer_question',
     titled({
       title: 'Answer the caller\'s question',
-      description: 'Answer a question the caller asked mid-call (listed in open_questions). The caller relays it on the line within a second or two. Answer in a few plain words.',
+      description: 'Answer a question the caller asked mid-call (listed in open_questions). The caller relays it on the line within a second or two. Answer in a few plain words. To correct an answer while the call is live (the user has a newer code), answer the same question_id again (listed in answered_questions): the caller passes it on as a correction.',
       inputSchema: answerInput.extend({ call_id: callIdArg }),
       annotations: OPEN,
     }),
     (async (args: { call_id: string; question_id: string; answer: string }) =>
       guard(async () => {
         const q = await answerQuestion(env, account.id, args.call_id, args.question_id, args.answer);
-        return ok(`sent to the caller: "${q.answer}"`, q);
+        return ok(`sent to the caller${q.corrected ? ' as a correction' : ''}: "${q.answer}"`, q);
       })()) as never,
   );
 

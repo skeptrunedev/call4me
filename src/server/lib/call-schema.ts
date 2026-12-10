@@ -135,7 +135,7 @@ export const callOutput = z.looseObject({
   callback_for: z.string().nullable().optional().describe('inbound only: the id of the outbound call whose unfinished task this callback from the business picked up'),
   callbacks: z.array(z.looseObject({ id: z.string(), created_at: z.string(), outcome: outcome.nullable() })).optional().describe('calls back from the business that picked up this call\'s task'),
   open_questions: z.array(z.looseObject({ id: z.string(), question: z.string() })).describe('the business is waiting on the line: answer right away'),
-  answered_questions: z.array(z.looseObject({ question: z.string(), answer: z.string() })),
+  answered_questions: z.array(z.looseObject({ id: z.string(), question: z.string(), answer: z.string() })).describe('to correct an answer while the call is live (a newer code), answer its id again'),
   talk_minutes: z.number().int(),
   cost: z.string(),
   cost_cents: z.number().int().describe('billed so far, in US cents; final once finished'),

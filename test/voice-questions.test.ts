@@ -169,3 +169,16 @@ test('a question finishing its database write after shutdown cannot register a n
   t.mock.timers.tick(180_000);
   assert.deepEqual(h.session.live.sent, [{ type: 'session.close' }]);
 });
+
+test('a corrected answer reaches the caller as a correction, and replaces the earlier one for a session that takes over', async (t) => {
+  const h = await harness(t);
+  const result = h.ask('What code arrived?');
+  const question = await h.pending();
+  h.session.answerCameIn(question.id, question.question, '402913');
+  assert.match(await result, /Answer: 402913/);
+  await h.session.fetch(new Request('https://session/answer', { method: 'POST', body: JSON.stringify({ id: question.id, question: question.question, answer: '518260', corrected: true }) }));
+  const said = h.session.live.sent.at(-1);
+  assert.equal(said.type, 'session.commentary.append');
+  assert.match(said.content, /was corrected: 518260\. Use it instead of the earlier answer \(402913\)\. Say it to them now\./);
+  assert.deepEqual(h.session.answers, [{ id: question.id, question: 'What code arrived?', answer: '518260' }]);
+});

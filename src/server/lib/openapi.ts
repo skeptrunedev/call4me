@@ -181,11 +181,11 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
       [callAnswerPath]: {
         post: {
           operationId: 'answerQuestion',
-          description: 'Answer a question the caller asked mid-call (open_questions). The caller relays it on the line within a second or two. Answer in a few plain words.',
+          description: 'Answer a question the caller asked mid-call (open_questions). The caller relays it on the line within a second or two. Answer in a few plain words. To correct an answer while the call is live (the user has a newer code), answer the same question_id again (answered_questions): the caller passes it on as a correction.',
           security: bearer,
           parameters: [callId],
           requestBody: body(answerInput),
-          responses: { '200': json('Sent to the caller', z.looseObject({ id: z.string(), question: z.string(), answer: z.string() })), '400': error, '401': error, '404': error },
+          responses: { '200': json('Sent to the caller', z.looseObject({ id: z.string(), question: z.string(), answer: z.string(), corrected: z.boolean() })), '400': error, '401': error, '404': error },
         },
       },
       [callConnectPath]: {
