@@ -1245,7 +1245,7 @@ export class VoiceSession extends DurableObject<Env> {
           if (!offLine) this.appendTranscript('caller', this.fillerGate.hear(delta, this.hearer()));
           if (delta) this.menuRecovery.observeCaller(delta, Date.now());
           if (!offLine) {
-            this.trackHold(this.hold.caller(delta));
+            this.trackHold(this.hold.caller(delta, Date.now()));
             this.sayAgain(this.numberGuard.caller(delta));
             this.heardTwice(this.repeatGuard.caller(delta));
           }

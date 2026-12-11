@@ -181,15 +181,15 @@ test('a Portuguese or French queue starts a hold, and the person who answers it 
   // recording ended the hold at 0s, and the time limit hung up in the same queue again.
   const retry = new HoldMeter();
   assert.equal(retry.them('Podemos resolver vários problemas pelo telefone ou chat. Para encontrar a melhor solução para seu problema, visite support ponto apple ponto com ou aguarde na linha e iremos transferi-lo para o Suporte da Apple. As chamadas são gravadas e transcritas para avaliação.', s(0))?.type, 'start');
-  retry.caller('Vendo aqui.');
+  retry.caller('Vendo aqui.', s(1));
   assert.equal(retry.them('A Garantia Limitada da Apple é somada aos seus direitos como consumidor. Para saber mais, visite apple ponto com barra legal. Deixe-me localizar alguém para ajudá-lo', s(50)), null);
-  retry.caller('Perfeito, obrigado.');
+  retry.caller('Perfeito, obrigado.', s(51));
   assert.equal(retry.them('Obrigado por ter ligado para a Apple. A chamada são respondidas na ordem em que são recebidas. Obrigado por sua paciência. A Apple tem a alegria de oferecer uma seleção de músicas enquanto você espera.', s(63)), null);
   assert.ok(retry.holding());
   // Its phone menu is part of the wait too, not someone talking to our caller.
   const menu = new HoldMeter();
   assert.equal(menu.them('Aguarde na linha enquanto transferimos sua ligação. Se você estiver ligando para falar sobre um iPhone, pressione um. Para iPad, pressione três.', s(0))?.type, 'start');
-  menu.caller('Tá, vamos ver se é esse.');
+  menu.caller('Tá, vamos ver se é esse.', s(1));
   assert.equal(menu.them('Para repetir o menu, pressione jogo da velha', s(40)), null);
   assert.ok(menu.holding());
   assert.equal(new HoldMeter().them('Você está na posição dois nesta fila; por favor, aguarde para ser atendido.', s(0))?.type, 'start');
@@ -202,10 +202,10 @@ test('a Portuguese or French queue starts a hold, and the person who answers it 
   // Walmart Laval's queue: our caller's "Oui," to the recording no longer ends the wait; the person who answers does.
   const walmart = new HoldMeter();
   assert.equal(walmart.them("Veuillez patienter. Votre appel peut être enregistré. Tous nos conseillers sont actuellement occupés. Merci de votre patience.", s(4))?.type, 'start');
-  walmart.caller('Oui,');
+  walmart.caller('Oui,', s(5));
   assert.equal(walmart.them('Nous vous remercions de votre patience, un conseiller va vous répondre sous peu.', s(60)), null);
   assert.equal(walmart.them('allô', s(134)), null);
-  walmart.caller('bonjour. Euh... vous êtes bien au Walmart Laval Ouest ? Parfait');
+  walmart.caller('bonjour. Euh... vous êtes bien au Walmart Laval Ouest ? Parfait', s(135));
   assert.deepEqual(walmart.them('Oui', s(139)), { type: 'end', at: s(134), seconds: 130 });
   // A menu offering to wait, a request for paperwork and a greeting are not holds.
   for (const line of ['Se preferir aguardar em silêncio, pressione quatro.', 'Antes de prosseguir com a ligação, tenha em mãos sua ordem de serviço ou o número do CPF.', "Merci d'appeler l'Entrepôt Costco."]) {
@@ -219,7 +219,7 @@ test('our caller telling the queue it is still holding keeps the hold', async ()
     const q = new HoldMeter();
     assert.equal(q.them('Thank you for your continued patience. All agents are still assisting other callers. Please hold.', s(0))?.type, 'start');
     assert.equal(q.them('Para continuar en espera, no cuelgue.', s(30)), null);
-    q.caller(said);
+    q.caller(said, s(31));
     assert.equal(q.them('Thank you for your continued patience. Please hold, and your call will be answered in the order it was received.', s(90)), null, said);
     assert.ok(q.holding(), said);
   }
@@ -243,7 +243,7 @@ test('the queue recordings our calls hear in English start a hold, and keep one 
     const q = new HoldMeter();
     assert.equal(q.them('Please hold for the next available agent.', s(0))?.type, 'start');
     assert.equal(q.them(line, s(60)), null, line);
-    q.caller('Yes, I am calling about an order I placed last week.');
+    q.caller('Yes, I am calling about an order I placed last week.', s(61));
     assert.equal(q.them('Thank you for your patience.', s(120)), null, line);
     assert.ok(q.holding(), line);
   }
@@ -270,16 +270,16 @@ test('the queue recordings our calls hear in Spanish start a hold, and keep one 
   const loop = `Gracias por su paciencia, sabemos que su tiempo es valioso y lamentamos la espera. ${hours} `;
   const q = new HoldMeter();
   assert.equal(q.them(loop + loop, s(38))?.type, 'start');
-  q.caller('Disculpa, ¿me podrías ayudar a reservar una cita de reumatología, por favor?');
+  q.caller('Disculpa, ¿me podrías ayudar a reservar una cita de reumatología, por favor?', s(39));
   assert.equal(q.them(hours, s(436)), null);
-  q.caller('¿Aló? Quería saber si me podrías ayudar a reservar una cita.');
+  q.caller('¿Aló? Quería saber si me podrías ayudar a reservar una cita.', s(437));
   // Cut off where our caller spoke over it, the part heard is still the same recording.
   assert.equal(q.them('Le recordamos que nuestro horario de atención telefónica es de lunes a', s(500)), null);
-  q.caller('¿Me escuchas?');
+  q.caller('¿Me escuchas?', s(501));
   assert.equal(q.them(loop, s(560)), null);
   // Our caller's "uh-huh" between the recording's words answers nobody.
   assert.equal(q.them('Gracias', s(600)), null);
-  q.caller('Ajá');
+  q.caller('Ajá', s(600.5));
   assert.equal(q.them('por su paciencia, sabemos que su tiempo es valioso y lamentamos la espera.', s(601)), null);
   assert.ok(q.holding());
   // The person who picks up ends it.
@@ -289,7 +289,7 @@ test('the queue recordings our calls hear in Spanish start a hold, and keep one 
   assert.equal(p.them('Por favor espere.', s(0))?.type, 'start');
   assert.equal(p.them('¿Hola? ¿Sí?', s(60)), null);
   assert.equal(p.them('¿Hola? ¿Sí?', s(66)), null);
-  p.caller('Hola, quería reservar una cita de reumatología.');
+  p.caller('Hola, quería reservar una cita de reumatología.', s(67));
   assert.deepEqual(p.them('Claro, ¿para qué día?', s(70)), { type: 'end', at: s(66), seconds: 66 });
 });
 
@@ -313,18 +313,18 @@ test('a Japanese agent back from a hold ends it, and a hold request in Japanese 
   assert.equal(desk.them(' お電話ありがとうございます、フリー会社設立サポート窓口の赤間と申します', s(2))?.type, 'end');
   // Asked to wait while the rep checks: our caller's polite yes keeps the hold, the rep's return ends it.
   assert.equal(desk.them('なるほどですね。少々確認いたしますので、お時間いただいてもよろしいでしょうか', s(60))?.type, 'start');
-  assert.equal(desk.caller('はい、大丈夫です、お願いします。'), null);
+  assert.equal(desk.caller('はい、大丈夫です、お願いします。', s(61)), null);
   assert.equal(desk.them('ありがとうございます。', s(73)), null);
   assert.equal(desk.them('お客様お時間いただきありがとうございます', s(250)), null);
-  const back = desk.caller('いえ、こちらこそ。') ?? desk.them('はい、で、こちらですね', s(255));
+  const back = desk.caller('いえ、こちらこそ。', s(251)) ?? desk.them('はい、で、こちらですね', s(255));
   assert.deepEqual(back, { type: 'end', at: s(250), seconds: 190 });
   // JTB: "確認をいたしますので少々お待ち…" then "お待たせいたしました".
   const jtb = new HoldMeter();
   assert.equal(jtb.them('はい。かしこまりました、ちょっと確認をいたしますので少々お待ちいただけますでしょうか', s(0))?.type, 'start');
-  assert.equal(jtb.caller('はい、お願いします。'), null);
+  assert.equal(jtb.caller('はい、お願いします。', s(1)), null);
   jtb.them('おそれ入ります、お待たせいたしました', s(68));
-  assert.equal((jtb.caller('はい。') ?? jtb.them('確認したところ、お申し込みについてなんですけれども', s(70))), null);
-  assert.equal(jtb.caller('そうなんですね、他の方法はありますか?'), null);
+  assert.equal((jtb.caller('はい。', s(69)) ?? jtb.them('確認したところ、お申し込みについてなんですけれども', s(70))), null);
+  assert.equal(jtb.caller('そうなんですね、他の方法はありますか?', s(71)), null);
   // Back-dated to the rep's return, which the rest of their sentence ran on from.
   assert.deepEqual(jtb.them('はい', s(80)), { type: 'end', at: s(68), seconds: 68 });
 });
@@ -344,7 +344,7 @@ test("a rep's return after minutes of silence ends the hold then, not at their l
   // minutes in the stockroom, and "Hello, still there" with no punctuation in between.
   const clerk = new HoldMeter();
   assert.equal(clerk.them('Okay, is it okay if I put you a brief hold while I go', s(26))?.type, 'start');
-  assert.equal(clerk.caller('Sure, no problem.'), null);
+  assert.equal(clerk.caller('Sure, no problem.', s(27)), null);
   assert.equal(clerk.them(' look', s(28)), null);
   assert.equal(clerk.them(' Okay. Alright', s(31)), null);
   assert.deepEqual(clerk.them(' Hello, still there', s(340)), { type: 'end', at: s(340), seconds: 314 });
@@ -353,8 +353,43 @@ test("a rep's return after minutes of silence ends the hold then, not at their l
   assert.equal(rep.them('Let me check in the back.', s(0))?.type, 'start');
   assert.equal(rep.them(' Alright', s(3)), null);
   assert.equal(rep.them(' so we do have the black one in small', s(300)), null);
-  assert.equal(rep.caller('Great, can you hold it for me?'), null);
+  assert.equal(rep.caller('Great, can you hold it for me?', s(301)), null);
   assert.deepEqual(rep.them(' Sure', s(310)), { type: 'end', at: s(300), seconds: 300 });
+});
+
+test('the rest of the sentence that asked us to hold, and our caller speaking into the quiet minutes later, are no one back from it', async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // UPS, Dec 11 (call_ywl494udufvtirb6): with the owner on the line, the agent said "Please be on
+  // hold, I will connect to the supervisor". The hold started at "on hold", and the rest of her
+  // sentence was taken for her talking again on hold. The owner hung up ten minutes in, our caller
+  // came back on to a quiet line, and when the supervisor said "Hello" nine minutes after that, our
+  // caller's words were taken for an answer to the end of her sentence: the hold ended back-dated to
+  // it, "off hold after 0s", and 19 minutes on hold were billed at full price.
+  const ups = new HoldMeter();
+  assert.equal(ups.them("I'm sorry, I cannot transfer to the facility, but I can transfer you to the supervisor. Please be on hold, I will", s(0))?.type, 'start');
+  assert.equal(ups.them(' connect to the supervisor', s(1)), null);
+  ups.caller("Hi, I'm back on. Sorry, I didn't catch that. Could you say that again?", s(613));
+  assert.equal(ups.them('Hello', s(1129)), null);
+  ups.caller("Hi, yes, I'm calling about two packages we need held for pickup today.", s(1130));
+  assert.deepEqual(ups.them('Mm. Hello', s(1140)), { type: 'end', at: s(1129), seconds: 1129 });
+
+  // Either alone cut a hold short. The rest of a hold request is part of it, even when our caller
+  // answers it at once...
+  const split = new HoldMeter();
+  assert.equal(split.them('Please be on hold, I', s(0))?.type, 'start');
+  assert.equal(split.them(' will connect to the supervisor', s(1)), null);
+  split.caller('Thank you. Could you also tell me when the trailer gets sorted?', s(3));
+  assert.equal(split.them(' Hello', s(300)), null);
+  assert.ok(split.holding(), 'still on hold until our caller answers the one who came back');
+
+  // ...and their words on hold are not what our caller answers when it speaks minutes later, into the quiet.
+  const rep = new HoldMeter();
+  assert.equal(rep.them('Let me check in the back.', s(0))?.type, 'start');
+  assert.equal(rep.them(' Alright', s(3)), null);
+  rep.caller('Hello? Are you still there?', s(400));
+  assert.equal(rep.them(' Yes, sorry, so we do have the black one in small', s(420)), null);
+  rep.caller('Great, can you hold it for me?', s(422));
+  assert.deepEqual(rep.them(' Sure', s(430)), { type: 'end', at: s(420), seconds: 420 });
 });
 
 test("a rep checking in mid-hold, and our caller's \"that's no problem\", keep the hold going", async () => {
@@ -367,14 +402,14 @@ test("a rep checking in mid-hold, and our caller's \"that's no problem\", keep t
   const rep = new HoldMeter();
   assert.equal(rep.them('Let me check whether we have anything earlier.', s(607))?.type, 'start');
   assert.equal(rep.them(' We are still on queue. Please bear with me. Maybe in', s(821)), null);
-  assert.equal(rep.caller("That's no problem, thank you."), null);
+  assert.equal(rep.caller("That's no problem, thank you.", s(822)), null);
   assert.equal(rep.them(' Okay, thank you so much', s(830)), null);
   assert.ok(rep.holding(), 'still on hold while she waits on the queue');
   for (const reply of ["That's fine, I'll wait.", "That's totally okay.", 'Not a problem, no rush.']) {
     const again = new HoldMeter();
     again.them('Please bear with me.', s(0));
     again.them(' Still checking, sorry', s(60));
-    again.caller(reply);
+    again.caller(reply, s(61));
     assert.equal(again.them(' Okay', s(70)), null, reply);
     assert.ok(again.holding(), reply);
   }
@@ -388,11 +423,11 @@ test("a rep talking over our caller's \"sure, no problem\" is not answered by it
   // "regarding", and the hold ended after 9s: the 2 minutes 20 she was away were billed at full price.
   const rep = new HoldMeter();
   assert.equal(rep.them('Sure, I can do that. Just give me a moment. I would put you on a brief hold, would that be okay while I get my supervisor', s(0))?.type, 'start');
-  rep.caller('Sure,');
+  rep.caller('Sure,', s(1));
   assert.equal(rep.them(' regarding', s(10), true), null);
-  rep.caller(' no');
+  rep.caller(' no', s(10.5));
   assert.equal(rep.them(' it', s(11), true), null);
-  rep.caller(' problem.');
+  rep.caller(' problem.', s(12));
   assert.equal(rep.them(' Thank you', s(14)), null);
   assert.ok(rep.holding(), 'still on hold while she gets her supervisor');
   assert.deepEqual(rep.them(" Hi, hi Alex. I'm really sorry it took me too long.", s(157)), { type: 'end', at: s(157), seconds: 157 });
@@ -400,7 +435,7 @@ test("a rep talking over our caller's \"sure, no problem\" is not answered by it
   const after = new HoldMeter();
   after.them('Let me check in the back.', s(0));
   after.them(' so we do have the black one in small', s(300));
-  after.caller('Great, can you hold it for me?');
+  after.caller('Great, can you hold it for me?', s(301));
   assert.deepEqual(after.them(' Sure', s(310)), { type: 'end', at: s(300), seconds: 300 });
 });
 
@@ -415,13 +450,13 @@ test("our caller's hum over hold music is not an answer: the hold runs on until 
   assert.equal(queue.them('All of our customer relations representatives are still assisting other customers.', s(0))?.type, 'start');
   assert.equal(queue.them(" Oh, when everything's crazy and you're feeling blue, you know that I'm the one that you can turn to.", s(20)), null);
   for (const hum of ['Mm.', 'Mmm.', 'Uh.', 'Oh.', 'Um', '[breath]']) {
-    assert.equal(queue.caller(hum), null);
+    assert.equal(queue.caller(hum, s(21)), null);
     assert.equal(queue.them(' cause I love you and you love me.', s(40)), null, `"${hum}" ended the hold`);
   }
   assert.equal(queue.holding(), true);
   // A person who is back, answered for real, still ends it, back-dated to when they spoke.
   assert.equal(queue.them(' Hi, this is Janaya. Can I get the reservation number?', s(600)), null);
-  assert.equal(queue.caller('Sure, it is seven seven four seven two.'), null);
+  assert.equal(queue.caller('Sure, it is seven seven four seven two.', s(601)), null);
   assert.deepEqual(queue.them(' Okay', s(610)), { type: 'end', at: s(600), seconds: 600 });
 });
 
@@ -441,18 +476,18 @@ test("our caller's chatter between a queue's announcements is not an answer: the
       queue.them('Thank', s(at + 13)),
     ].filter(Boolean);
   assert.deepEqual(round(0).map((c) => c!.type), ['start']);
-  queue.caller('No problem.');
+  queue.caller('No problem.', s(13.5));
   assert.equal(queue.them(' you', s(14)), null);
-  queue.caller('Yep. Yeah. [lip smack] Waiting. Yeah. Yep. [lip smack] Just waiting. [lip smack] Still on the line. [lip smack] Yeah, still here. Patient here. [lip smack] Still holding. [lip smack] M-more than willing to wait.');
+  queue.caller('Yep. Yeah. [lip smack] Waiting. Yeah. Yep. [lip smack] Just waiting. [lip smack] Still on the line. [lip smack] Yeah, still here. Patient here. [lip smack] Still holding. [lip smack] M-more than willing to wait.', s(15));
   assert.deepEqual(round(195), []);
-  queue.caller('No problem');
+  queue.caller('No problem', s(208.5));
   assert.equal(queue.them(' you', s(209)), null);
-  queue.caller('. [lip smack] Just gonna keep hanging on here. [lip smack] Yeah, still here. Still here. [tongue click] Patient, waiting. Yeah.');
+  queue.caller('. [lip smack] Just gonna keep hanging on here. [lip smack] Yeah, still here. Still here. [tongue click] Patient, waiting. Yeah.', s(210));
   assert.deepEqual(round(390), []);
   assert.ok(queue.holding(), 'still in the queue');
   // A clerk who picks up and is answered for real ends it, back-dated to when she spoke, "yep" or not.
   assert.equal(queue.them(' Okay, I have the case pulled up now.', s(500)), null);
-  queue.caller('Yep, that is the one. Can you tell me when the hearing is?');
+  queue.caller('Yep, that is the one. Can you tell me when the hearing is?', s(501));
   assert.deepEqual(queue.them(' Sure', s(510)), { type: 'end', at: s(500), seconds: 500 });
 });
 
@@ -544,17 +579,17 @@ test("a Greek queue is a hold, through the agent's own \"give me a minute\", unt
   const plaisio = new HoldMeter();
   assert.equal(plaisio.them('Για νέα παραγγελία και πληροφορίες προϊόντων, πατήστε 1.', s(9)), null);
   assert.equal(plaisio.them('Καλώς ήρθατε στο Τμήμα Εξυπηρέτησης Πελατών', s(49)), null);
-  plaisio.caller('Ευχαριστώ.');
+  plaisio.caller('Ευχαριστώ.', s(50));
   assert.equal(plaisio.them('. Παρακαλώ περιμένετε. Σας ενημερώνουμε πως ο μέγιστος χρόνος αναμονής είναι 3 λεπτά. Παρακαλώ περιμένετε', s(52))?.type, 'start');
-  plaisio.caller('Καλημέρα.');
+  plaisio.caller('Καλημέρα.', s(53));
   assert.equal(plaisio.them('Καλημέρα σας, με Δήμητρα', s(340)), null);
-  plaisio.caller('Α, καλημέρα σας, θέλω να ρωτήσω κάτι για το κατάστημά σας στη Μεσογείων.');
+  plaisio.caller('Α, καλημέρα σας, θέλω να ρωτήσω κάτι για το κατάστημά σας στη Μεσογείων.', s(341));
   const back = plaisio.them('Ναι', s(352));
   assert.deepEqual(back && { type: back.type, at: back.at }, { type: 'end', at: s(340) });
   assert.equal(plaisio.them('δώστε μου ένα λεπτό', s(368))?.type, 'start');
-  plaisio.caller('Ναι βεβαίως.');
+  plaisio.caller('Ναι βεβαίως.', s(368.5));
   assert.equal(plaisio.them('παρακαλώ να σας συνδέσω λιγάκι με πωλητή μια στιγμή', s(369)), null);
-  plaisio.caller('Α, ναι, ναι, ευχαριστώ.');
+  plaisio.caller('Α, ναι, ναι, ευχαριστώ.', s(370));
   assert.equal(plaisio.them('Καλώς ήρθατε στο τμήμα εξυπηρέτησης plaisio τελεία gr. Παρακαλώ περιμένετε.', s(379)), null);
   assert.ok(plaisio.holding(), 'still waiting in the second queue at the time limit');
 
@@ -588,12 +623,12 @@ test('a Swedish queue is a hold, through its tips going round, until someone the
     assert.equal(q.them(`Din plats i kön är ${place}. Beräknad väntetid är 16 minuter `, s(at + 20)), null);
   }
   assert.equal(q.them(tip, s(1100)), null);
-  q.caller('Hej, jag är Sams AI-assistent och det här samtalet är inspelat. Är det okej?');
+  q.caller('Hej, jag är Sams AI-assistent och det här samtalet är inspelat. Är det okej?', s(1101));
   assert.equal(q.them('Din plats i kön är 2. Beräknad väntetid är 8 minuter', s(1168)), null);
   assert.ok(q.holding(), 'still second in line at the time limit');
   // The agent who picks up, answered, ends it where she spoke.
   assert.equal(q.them('Nordic Wellness kundservice, du pratar med Emma.', s(1400)), null);
-  q.caller('Hej Emma, jag ringer för Sam om hans medlemskap.');
+  q.caller('Hej Emma, jag ringer för Sam om hans medlemskap.', s(1401));
   assert.deepEqual(q.them('Okej, vad gäller det?', s(1406)), { type: 'end', at: s(1400), seconds: 1370 });
   // Each of its waits on its own.
   for (const line of ['Du är nu placerad i kö.', 'Din plats i kön är 3.', 'Beräknad väntetid är 4 minuter.', 'Vi tar emot ditt samtal så fort vi kan.']) {
@@ -615,7 +650,7 @@ test('a hold ended by someone greeting us says when, for the time limit; one our
   assert.equal(q.them(' Let me check on that, one moment please.', s(90))?.type, 'start');
   assert.equal(q.greetedAt(), null);
   q.them(' Okay so we do have three of them', s(150));
-  q.caller('Great, can you hold them for pickup today?');
+  q.caller('Great, can you hold them for pickup today?', s(151));
   assert.equal(q.them(' Sure', s(160))?.type, 'end');
   assert.equal(q.greetedAt(), null, 'answered, not greeted');
 });
@@ -630,7 +665,7 @@ test("our caller's turn is judged in a moment however many sounds piled up in it
   const judged = (turn: string, back: string) => {
     const q = new HoldMeter();
     assert.equal(q.them('All of our representatives are still assisting other customers.', s(0))?.type, 'start');
-    q.caller(turn);
+    q.caller(turn, s(1));
     const start = performance.now();
     const change = q.them(back, s(600));
     return { change, ms: performance.now() - start, holding: q.holding() };
@@ -651,8 +686,8 @@ test("our caller's turn is judged in a moment however many sounds piled up in it
   // A person back, answered for real after the sounds, still ends it, back-dated to when they spoke.
   const back = new HoldMeter();
   back.them('All of our representatives are still assisting other customers.', s(0));
-  back.caller('[clears throat] '.repeat(12));
+  back.caller('[clears throat] '.repeat(12), s(1));
   back.them(' Hi, this is Dana. Can I get the order number?', s(600));
-  back.caller('Sure, it is four four one seven.');
+  back.caller('Sure, it is four four one seven.', s(601));
   assert.deepEqual(back.them(' Okay', s(610)), { type: 'end', at: s(600), seconds: 600 });
 });

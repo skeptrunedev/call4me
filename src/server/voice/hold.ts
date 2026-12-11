@@ -167,6 +167,8 @@ export class HoldMeter {
   private sentenceAt = 0;
   /** When their latest words came in. */
   private theirsAt = 0;
+  /** When our caller's latest words came in. */
+  private callerAt = 0;
   /** The hold under way began on the line making sound with nothing said (afterKey, afterPickup), and no queue recording has said it is one since. */
   private wordless = false;
   /** Their sentences heard on hold this call, as bare words (wordsOf). */
@@ -328,12 +330,22 @@ export class HoldMeter {
   }
 
   /**
-   * Our caller spoke. Its words stream in a few at a time and "Hmm. I'll" could still become "Hmm.
-   * I'll stay on the line", so nothing is decided here: the turn is judged whole once the other
-   * side speaks again (settleCaller). Never changes the hold state itself.
+   * Our caller spoke at `at`. Its words stream in a few at a time and "Hmm. I'll" could still become
+   * "Hmm. I'll stay on the line", so nothing is decided here: the turn is judged whole once the
+   * other side speaks again (settleCaller). Never changes the hold state itself.
+   *
+   * Words said once the line has been quiet PAUSE_MS answer nothing said before the quiet, so that
+   * is no longer where their return began, as when they break a pause themselves (them). At UPS
+   * our caller came back on to a held line ten minutes after the agent's last words, and when the
+   * supervisor said "Hello" nine minutes later, our caller's words were taken for an answer to
+   * hers: the hold ended back-dated to them, and 19 minutes on hold were billed at full price
+   * (call_ywl494udufvtirb6, Dec 11).
    */
-  caller(delta: string): HoldChange | null {
-    if (delta.trim()) this.mine += delta;
+  caller(delta: string, at: number): HoldChange | null {
+    if (!delta.trim()) return null;
+    if (at - Math.max(this.theirsAt, this.callerAt) >= PAUSE_MS) this.speechAt = null;
+    this.callerAt = at;
+    this.mine += delta;
     return null;
   }
 
@@ -382,13 +394,17 @@ export class HoldMeter {
     return this.since === null ? null : this.end(at);
   }
 
+  /**
+   * Their words stay as they are: the sentence that asked us to wait is still being said, and the
+   * rest of it is part of the request. Cut off at the start, UPS's "Please be on hold, I will" left
+   * "connect to the supervisor" to be taken for the agent talking again on hold, and the hold later
+   * ended back-dated to it after 0s (call_ywl494udufvtirb6, Dec 11).
+   */
   private start(at: number): HoldChange {
     this.since = at;
     this.greeted = null;
     this.wordless = false;
     this.speechAt = null;
-    this.theirs = '';
-    this.sentences = 0;
     this.mine = '';
     return { type: 'start', at };
   }
