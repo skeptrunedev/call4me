@@ -14,6 +14,7 @@ import { outlive } from '../lib/outlive';
 import { ProfileError, profiles } from '../services/profiles';
 import { MIN_TOPUP_CENTS, parseAmountCents, reloadOf, topups, TopupError } from '../services/topups';
 import { addCreditsAccount, addCreditsPath, validUnsubscribe } from '../services/drip';
+import { safeEqual } from '../lib/keys';
 import { validCampaignUnsubscribe } from '../services/campaign-unsubscribe';
 import { getCallRecordings, recordingUrl } from '../services/recordings';
 import { AccountPage, CallPage, NewKeyPage, type CallRecordings } from '../views/account';
@@ -410,6 +411,21 @@ pub.post('/add/:code', async (c) => {
     if (err instanceof TopupError) return c.html(<MessagePage title="discount code not valid" message={err.message} />, 400);
     throw err;
   }
+});
+
+/**
+ * An account's add-credits link, for an email Nick sends by hand: a bonus offer carries a link to
+ * pay through (npm run bonus). Signed here because only production holds BETTER_AUTH_SECRET.
+ * OPS_SECRET bearers only, as the voice Worker's /voice/reset takes SESSION_RESET_SECRET; without
+ * it the route doesn't exist.
+ */
+pub.get('/ops/add-link/:account', async (c) => {
+  if (!c.env.OPS_SECRET) return c.notFound();
+  if (!safeEqual(c.req.header('authorization') ?? '', `Bearer ${c.env.OPS_SECRET}`)) return c.text('forbidden', 403);
+  const account = await accounts(c.env.DB).byId(c.req.param('account'));
+  if (!account) return c.text('no such account', 404);
+  c.header('cache-control', 'private, no-store');
+  return c.json({ url: `https://${c.env.CANONICAL_HOST}${await addCreditsPath(c.env.BETTER_AUTH_SECRET, account.id)}` });
 });
 
 // Email unsubscribe. GET only shows a confirm button: mail scanners open every link in an

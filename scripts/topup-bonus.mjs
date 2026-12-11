@@ -11,7 +11,9 @@
  *   npm run bonus -- <email>                               show it
  *   add --local for the local D1
  *
- * Setting a bonus replaces the account's current one.
+ * Setting a bonus replaces the account's current one. It also prints the account's add-credits link
+ * (straight to Stripe Checkout, never expires) for the offer email: production signs it, as only it
+ * holds the signing secret, for CALL4ME_OPS_SECRET (its OPS_SECRET; routes/public.tsx /ops/add-link).
  */
 import { execFileSync } from 'node:child_process';
 
@@ -59,4 +61,17 @@ if (!bonus) console.log(`${email} has no top-up bonus.${sofar}`);
 else {
   const which = bonus.remaining === null ? 'every payment' : bonus.remaining === 1 ? 'their next payment' : `their next ${bonus.remaining} payments`;
   console.log(`${email}: ${which} gets ${bonus.percent}% more credits (${bonus.note}), counting payments since ${new Date(bonus.created_at).toISOString()}.${sofar}`);
+}
+
+if (where === '--remote' && !off) {
+  const secret = process.env.CALL4ME_OPS_SECRET;
+  if (!secret) console.log("add-credits link: set CALL4ME_OPS_SECRET (production's OPS_SECRET) to print it");
+  else {
+    const res = await fetch(`https://call4.me/ops/add-link/${encodeURIComponent(found.id)}`, { headers: { authorization: `Bearer ${secret}` } });
+    if (res.ok) console.log(`add-credits link: ${(await res.json()).url}`);
+    else {
+      console.error(`add-credits link: call4.me answered ${res.status} ${(await res.text()).slice(0, 200)}`);
+      process.exitCode = 1;
+    }
+  }
 }

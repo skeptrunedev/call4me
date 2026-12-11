@@ -203,3 +203,18 @@ test('a discount rejected by Stripe shows a friendly error without creating a to
     rejectedParameter = null;
   }
 });
+
+test("an account's add-credits link is signed for an OPS_SECRET bearer only, so a bonus offer can carry it", async () => {
+  // Production alone holds BETTER_AUTH_SECRET, so `npm run bonus` asks it for the link (Dec 10).
+  const ops = { ...env, OPS_SECRET: 'ops-test', CANONICAL_HOST: 'call4.me' } as unknown as Env;
+  const as = (token: string | null, e: Env = ops, id = account.id) =>
+    pub.request(`/ops/add-link/${id}`, { headers: token === null ? {} : { authorization: `Bearer ${token}` } }, e);
+  const signed = await as('ops-test');
+  assert.equal(signed.status, 200);
+  assert.equal(signed.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(await signed.json(), { url: `https://call4.me${await addCreditsPath(secret, account.id)}` });
+  assert.equal((await as('wrong')).status, 403);
+  assert.equal((await as(null)).status, 403);
+  assert.equal((await as('ops-test', ops, 'acct999zzz')).status, 404, 'no such account');
+  assert.equal((await as('', env)).status, 404, 'no route without OPS_SECRET');
+});

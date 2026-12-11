@@ -35,6 +35,8 @@ interface Env {
   VOICE_SESSION_SECONDS?: string;
   /** Voice Worker, staging only: the bearer token a test resets a call's session with, as Cloudflare resets one over its CPU limit (worker.ts /voice/reset). Unset in production, where the route doesn't exist. */
   SESSION_RESET_SECRET?: string;
+  /** The bearer token scripts sign an account's add-credits link with (routes/public.tsx /ops/add-link, npm run bonus). Unset: the route doesn't exist. */
+  OPS_SECRET?: string;
   BETTER_AUTH_SECRET: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
