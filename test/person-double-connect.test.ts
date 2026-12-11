@@ -94,6 +94,19 @@ test("a leg that isn't theirs hanging up leaves them on the call and the caller 
   assert.ok(told.some((m) => /has left the call and handed it back to you/.test(m)), 'their own hang-up hands the call back');
 });
 
+test("a ring the phone network blocks is noted as blocked, from the hangup's cause", async (t) => {
+  const { s, dials, post } = session(t);
+  const ring = post('/connect-person', { mode: 'join' });
+  await settle();
+  for (const d of dials) d.resolve();
+  await ring;
+  // What webhooks.ts forwards from Telnyx's call.hangup for jbb@scryent.com's rings (Dec 11).
+  await post('/person-left', { leg: s.personLeg, sip: '603', cause: 'network_blocked' });
+  const notes = s.transcript.filter((l: { role: string }) => l.role === 'note').map((l: { text: string }) => l.text);
+  assert.match(notes.at(-1), /^Maz's phone network blocked the call from \+16165550100 before it rang/);
+  assert.ok(!notes.some((n: string) => /declined/.test(n)), `notes: ${notes.join(' | ')}`);
+});
+
 test('an event that names no leg is taken as theirs, as the site sent before legs were named', async (t) => {
   const { s, dials, post } = session(t);
   const ring = post('/connect-person', { mode: 'join' });

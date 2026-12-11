@@ -563,8 +563,8 @@ export class VoiceSession extends DurableObject<Env> {
         return new Response('ok');
       }
       case '/person-left': {
-        const { sip, leg } = (await req.json().catch(() => ({}))) as { sip?: string | null; leg?: string };
-        if (this.theirLeg(leg)) this.personLeft(sip);
+        const { sip, cause, leg } = (await req.json().catch(() => ({}))) as { sip?: string | null; cause?: string | null; leg?: string };
+        if (this.theirLeg(leg)) this.personLeft(sip, cause);
         return new Response('ok');
       }
       case '/hang-up':
@@ -1992,8 +1992,11 @@ export class VoiceSession extends DurableObject<Env> {
     this.sendLive({ type: 'session.instructions.append', delegation_id: null, content: joinedMessage(s?.person?.name ?? 'The person') });
   }
 
-  /** Their leg ended; sip is its SIP hangup code, which says why a ring to join went unanswered. */
-  private personLeft(sip?: string | null): void {
+  /**
+   * Their leg ended; sip is its SIP hangup code and cause Telnyx's hangup_cause, which together say
+   * why a ring to join went unanswered (unreachableNote).
+   */
+  private personLeft(sip?: string | null, cause?: string | null): void {
     const ended = legEnded(this.personMode, this.personOn);
     this.personOn = false;
     this.personLeg = null;
@@ -2006,7 +2009,7 @@ export class VoiceSession extends DurableObject<Env> {
       this.note(`${name} stopped listening`);
       return;
     }
-    this.note(ended === 'left' ? `${name} left the call` : unreachableNote(name, this.setup?.person?.from, sip));
+    this.note(ended === 'left' ? `${name} left the call` : unreachableNote(name, this.setup?.person?.from, sip, cause));
     this.sendLive({ type: 'session.instructions.append', delegation_id: null, content: ended === 'left' ? leftMessage(name) : unreachableMessage(name) });
   }
 

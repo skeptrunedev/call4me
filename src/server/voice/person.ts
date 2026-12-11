@@ -94,8 +94,17 @@ export function leftMessage(owner: string): string {
  * declines the call (603, or 607/608 for a call marked unwanted) is refusing the call4me number,
  * which the person can fix. Anna's phone declined all three rings from her call4me number within
  * 0.6s (Nov 23, 2026), and each note read "no answer or voicemail", so nothing told her agent that.
+ *
+ * The same 603 also comes from a carrier refusing the call before it rings, which Telnyx's hangup
+ * names in `cause` (its hangup_cause): network_blocked. Then the phone never saw the call and
+ * nothing the person sets on it lets the number through. jbb@scryent.com's carrier refused all
+ * three rings from his new call4me number on its caller ID check ("Bad identity Info", Dec 11),
+ * and each note told his agent he had declined them.
  */
-export function unreachableNote(owner: string, from: string | undefined, sip: string | null | undefined): string {
+export function unreachableNote(owner: string, from: string | undefined, sip: string | null | undefined, cause?: string | null): string {
+  if (cause === 'network_blocked') {
+    return `${owner}'s phone network blocked the call${from ? ` from ${from}` : ''} before it rang, so it never reached ${owner}'s phone: ${owner} didn't decline it, and saving the number as a contact won't get it through`;
+  }
   if (sip === '603' || sip === '607' || sip === '608') {
     return `${owner}'s phone declined the call${from ? ` from ${from}: it may be on Do Not Disturb or blocking unknown callers, and saving ${from} as a contact lets it ring through` : ''}`;
   }
