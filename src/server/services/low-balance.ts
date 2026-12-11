@@ -27,10 +27,14 @@ const EVERY_MS = 24 * 60 * 60_000;
 /** How long a send keeps its claim, as for the low-credit hold email (services/low-credits.ts). */
 const CLAIM_MS = 2 * 60_000;
 
-/** Still worth sending at `?1`: a fresh refusal, no email in the last day, not claimed. */
+/**
+ * Still worth sending at `?1`: a fresh refusal, no email in the last day, not claimed, and no call
+ * in progress holding credits, which may come back when it ends (then the email is called off).
+ */
 const DUE = `low_balance_refused_at > ?1 - ${FRESH_MS}
   AND (low_balance_email_at IS NULL OR low_balance_email_at <= ?1 - ${EVERY_MS})
-  AND (low_balance_email_claim_until IS NULL OR low_balance_email_claim_until <= ?1)`;
+  AND (low_balance_email_claim_until IS NULL OR low_balance_email_claim_until <= ?1)
+  AND NOT EXISTS (SELECT 1 FROM calls WHERE calls.account_id = accounts.id AND calls.status IN ('queued','dialing','in_progress') AND calls.hold_cents > 0)`;
 
 const esc = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

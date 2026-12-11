@@ -81,3 +81,25 @@ test('a failed send is retried once its claim lapses', async () => {
   failure = null;
   assert.equal(await emailLowBalanceRefusals(env, messenger, at + MIN), 1);
 });
+
+test('a caller turned away while calls hold the credits is emailed about once they end, if the balance is still short', async () => {
+  // pstatev94 (Dec 10): four calls held the whole balance and ran it out, and two callers to their
+  // number were turned away at 4:15 PM PT. Nothing was recorded, so the owner never heard of them.
+  await env.DB.prepare(`UPDATE accounts SET low_balance_inbound_at = ? WHERE id = 'acct_alice'`).bind(at - MIN).run();
+  const live = (id: string) => env.DB.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, hold_cents, created_at) VALUES (?, 'acct_alice', '+14155550100', 'Northside Clinic', 'book a visit', '{}', 'in_progress', 400, 0)`).bind(id).run();
+  await live('call_one');
+  assert.equal(await emailLowBalanceRefusals(env, messenger, at), 0, 'the credits may come back when it ends');
+  assert.deepEqual(await account(), { low_balance_refused_at: at - MIN, low_balance_email_at: null, low_balance_email_claim_until: null }, 'still waiting');
+  await env.DB.prepare(`UPDATE calls SET status = 'completed' WHERE id = 'call_one'`).run();
+  assert.equal(await emailLowBalanceRefusals(env, messenger, at + MIN), 1);
+  assert.equal(sent[0].subject, "Your call4me number couldn't answer a call");
+});
+
+test('a caller turned away while a call held the credits is not emailed about when they come back', async () => {
+  await env.DB.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, hold_cents, created_at) VALUES ('call_one', 'acct_alice', '+14155550100', 'Northside Clinic', 'book a visit', '{}', 'in_progress', 400, 0)`).run();
+  assert.equal(await emailLowBalanceRefusals(env, messenger, at), 0);
+  await env.DB.prepare(`UPDATE calls SET status = 'completed' WHERE id = 'call_one'`).run();
+  await ledger(400, 'test:released');
+  assert.equal(await emailLowBalanceRefusals(env, messenger, at + MIN), 0);
+  assert.equal(sent.length, 0);
+});

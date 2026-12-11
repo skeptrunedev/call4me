@@ -323,16 +323,12 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
   const refuse = async (reason: string, accountId: string | null = null) => {
     console.log(`inbound refused account=${accountId ?? 'none'}: ${reason}`);
     await telnyx(env).reject(opts.controlId);
-    // Nor does its owner hear of it, unless we email them (services/low-balance.ts): recorded as a
-    // refused outgoing call is (services/calls.ts), and likewise not while a call in progress holds
-    // the credits, which come back when it ends.
+    // Nor does its owner hear of it, unless we email them (services/low-balance.ts). Recorded even
+    // while calls in progress hold the credits: they may spend them, and pstatev94's four calls did,
+    // with two callers turned away meanwhile that nothing recorded (Dec 10). The email waits for
+    // those calls to end, and is called off if the credits came back.
     if (reason === 'not enough credits' && accountId) {
-      await env.DB.prepare(
-        `UPDATE accounts SET low_balance_refused_at = ?1, low_balance_inbound_at = ?1 WHERE id = ?2
-         AND NOT EXISTS (SELECT 1 FROM calls WHERE account_id = ?2 AND status IN ('queued','dialing','in_progress') AND hold_cents > 0)`,
-      )
-        .bind(now(), accountId)
-        .run();
+      await env.DB.prepare(`UPDATE accounts SET low_balance_refused_at = ?1, low_balance_inbound_at = ?1 WHERE id = ?2`).bind(now(), accountId).run();
     }
   };
   try {
