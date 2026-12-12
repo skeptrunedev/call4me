@@ -102,6 +102,8 @@ export interface CallBrief extends Who {
   today: string;
   /** The person call4me works for, who can be patched into the call. */
   owner: string;
+  /** Who is patched in instead of the owner, when the call named someone (connect_name). */
+  joiner?: string;
   /** When to patch them in without being asked, e.g. "as soon as a person picks up". */
   connectWhen: string | null;
   /** Whether there is a phone to ring the owner on; without one they can't join the call. */
@@ -154,18 +156,20 @@ Do not produce any backchannel interjections while they are speaking. Backchanne
  * prompting guide asks for (these three labels). The voice model only decides *when*; the back
  * office picks the tool. Concrete triggers matter: a spoken "2" never reaches a phone menu.
  */
-function delegationPolicy(person: string, owner: string, connectWhen: string | null = null, reachable = true): string {
+function delegationPolicy(person: string, owner: string, connectWhen: string | null = null, reachable = true, joiner = owner): string {
   // With no phone to ring, promising "getting them on the line" left John Costa's Capital One rep
   // waiting in silence, until the voice model filled it with a made-up call.
   // Handing off the hang-up, the voice model filled the back office's second with "'Kay, hanging up."
   // after its goodbye, cut off mid-word by the hang-up: eleven calls in the week to Nov 29, 2026, a
   // few onto a business's voicemail (call_awlo1wxzwem7v19a, call_td77c4pjetxdk6sl).
   // What to say about who's joining comes while their phone rings (person.ts ringingMessage).
+  // A call can name someone to join in the owner's place (connect_name): asked for either, they come on.
+  const asked = joiner === owner ? owner : `${owner} or ${joiner}`;
   const join = reachable
-    ? `- ${connectWhen ? `${connectWhen} (then ${owner} gets patched in), or they` : 'They'} insist on speaking to ${owner} directly. Say "one sec" and hand off. While ${owner}'s phone rings you'll be asked to tell them who is joining and why; after that, stay quiet until ${owner} joins.`
+    ? `- ${connectWhen ? `${connectWhen} (then ${joiner} gets patched in), or they` : 'They'} insist on speaking to ${asked} directly. Say "one sec" and hand off${joiner === owner ? '' : `: ${joiner} joins in ${owner}'s place`}. While ${joiner}'s phone rings you'll be asked to tell them who is joining and why; after that, stay quiet until ${joiner} joins.`
     : `- Never delegate to bring ${owner} onto the call: there is no phone to ring them on. If they insist on speaking to ${owner} directly, say ${owner} can't join right now, then ask what ${owner} should do to reach them (a number, a time, the department) or what they can still help with.`;
   return `# Delegation policy
-Backend tools: press keys on the phone keypad; ask ${person} a question and get the answer back;${reachable ? ` ring ${owner} and patch them into this call;` : ''} hang up the call.
+Backend tools: press keys on the phone keypad; ask ${person} a question and get the answer back;${reachable ? ` ring ${joiner} and patch them into this call;` : ''} hang up the call.
 Delegate to the backend when:
 ${join}
 - A recording finishes listing options with keys ("press 1 for...", "for appointments, press 2") or asks you to enter something on the keypad. Stay silent until all options are heard, then delegate at once: after the last option, menus wait only two or three seconds before repeating or hanging up. Never say digits out loud to a menu; only the keypad works.
@@ -208,7 +212,7 @@ ${b.localTime ? `It's ${b.localTime} for them right now.` : `Today is ${b.today}
 
 ${BACKCHANNEL_POLICY}
 
-${delegationPolicy(b.onBehalfOf, b.owner, b.connectWhen, b.ownerReachable ?? true)}
+${delegationPolicy(b.onBehalfOf, b.owner, b.connectWhen, b.ownerReachable ?? true, b.joiner)}
 
 # Sound like a person making a quick call
 ${accentRule(b.voice, b.accent)}${b.announceAi
@@ -379,7 +383,7 @@ function nameSpellingRule(b: CallBrief): string {
     const at = line.indexOf(': ');
     return at > 0 && NAME_LABELS.has(line.slice(0, at)) ? namesOf(line.slice(at + 2), true) : [];
   });
-  const names = [...new Set([...namesOf(b.onBehalfOf), ...namesOf(b.owner), ...fields])];
+  const names = [...new Set([...namesOf(b.onBehalfOf), ...namesOf(b.owner), ...namesOf(b.joiner ?? ''), ...fields])];
   if (!names.length) return '';
   return `\nWhen you spell a name, read exactly these letters in this order. Never spell one from memory or from how it sounds:\n${names.map((n) => `- ${n}: ${spokenName(n)}`).join('\n')}\nWhen they read a name back, check it letter by letter against these. If a letter is missing, extra or different, don't agree: say which part is off and spell that part again. Never say it's right without checking.\n`;
 }

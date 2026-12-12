@@ -152,9 +152,17 @@ export async function settleLost(env: Env, at = Date.now()): Promise<number> {
   return settled;
 }
 
-/** The account's owner, who can be patched into any of its calls: their name and their own phone (E.164, or null when there's none to ring). */
-function personFor(origin: string, account: Account, profile: Profile, phone: string | null, from: string, connectWhen: string | null = null, listenIn = false): NonNullable<SessionSetup['person']> {
-  return { name: profile.full_name || account.display_name || 'the account owner', phone, from, webhookUrl: `${origin}/webhooks/telnyx`, connectWhen, listenIn };
+/** Who call4me works for on the account's calls. */
+function ownerName(account: Account, profile: Profile): string {
+  return profile.full_name || account.display_name || 'the account owner';
+}
+
+/**
+ * Who can be patched into a call: the account's owner, or the person the call named to join in their
+ * place (connect_name). Their phone is E.164, or null when there's none to ring.
+ */
+function personFor(origin: string, account: Account, profile: Profile, phone: string | null, from: string, connectWhen: string | null = null, listenIn = false, name: string | null = null): NonNullable<SessionSetup['person']> {
+  return { name: name || ownerName(account, profile), phone, from, webhookUrl: `${origin}/webhooks/telnyx`, connectWhen, listenIn };
 }
 
 /**
@@ -172,7 +180,7 @@ export async function placeCall(
   // Held at the destination's price; billed by the caller ID the call goes out from (callPrice).
   let price = zdrPrice(pricePerMinuteTo(env, input.to, input.from), zdrOf(account, input));
   const db = calls(env.DB);
-  const { call, secrets, to, ownerPhone } = await db.create(account, input, price, surface, execution.idempotency);
+  const { call, secrets, to, personPhone, personName } = await db.create(account, input, price, surface, execution.idempotency);
   let controlId: string | null = null;
   const brief = JSON.parse(call.brief) as Brief;
   if (!account.display_name) await accounts(env.DB).setDisplayName(account.id, brief.on_behalf_of);
@@ -188,7 +196,7 @@ export async function placeCall(
       const ring = caller.own ? (await n.callerId(account, to)).number : from;
       await env.DB.prepare(`UPDATE calls SET from_number = ?, ring_number = ? WHERE id = ?`).bind(from, caller.own ? ring : null, call.id).run();
       const profile = await profiles(env.DB).get(account.id);
-      const person = personFor(origin, account, profile, ownerPhone, ring, brief.connect_when ?? null, brief.listen_in ?? false);
+      const person = personFor(origin, account, profile, personPhone, ring, brief.connect_when ?? null, brief.listen_in ?? false, personName);
       const cb = {
         onBehalfOf: brief.on_behalf_of,
         business: call.business,
@@ -202,7 +210,8 @@ export async function placeCall(
         callbackRingsOwner: !brief.callback_number && caller.own,
         localTime: localTimeIn(brief.timezone),
         today: todayUtc(),
-        owner: person.name,
+        owner: ownerName(account, profile),
+        joiner: person.name,
         assistantName: brief.caller_name || assistantNameOf(profile),
         accent: brief.accent || accentOf(profile),
         ownerPronunciation: namePronunciationOf(profile),

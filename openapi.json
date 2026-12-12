@@ -293,13 +293,24 @@
                     "maxLength": 60
                   },
                   "connect_when": {
-                    "description": "when to ring the user and patch them into the call without being asked, e.g. \"as soon as a person picks up\" (skip the hold) or \"if they need to speak to me\". Rings their own phone: details.phone when given, else the one in their profile; a call with neither is refused. The caller goes quiet while they are on, and takes over again when they press * or hang up.",
+                    "description": "when to ring the user and patch them into the call without being asked, e.g. \"as soon as a person picks up\" (skip the hold) or \"if they need to speak to me\". Rings connect_number when given, else their own phone: details.phone when given, else the one in their profile; a call with none of these is refused. The caller goes quiet while they are on, and takes over again when they press * or hang up.",
                     "type": "string",
                     "maxLength": 300
                   },
                   "listen_in": {
-                    "description": "ring the user as soon as the business answers so they can listen in: nobody on the call hears them and the caller keeps working. They press 1 anytime to join (the caller then goes quiet until they leave), or hang up to stop listening. Rings their own phone: details.phone when given, else the one in their profile; a call with neither is refused.",
+                    "description": "ring the user as soon as the business answers so they can listen in: nobody on the call hears them and the caller keeps working. They press 1 anytime to join (the caller then goes quiet until they leave), or hang up to stop listening. Rings connect_number when given, else their own phone: details.phone when given, else the one in their profile; a call with none of these is refused.",
                     "type": "boolean"
+                  },
+                  "connect_number": {
+                    "description": "a phone to ring instead of the user's own whenever someone joins this call, e.g. a colleague who handles it: \"(415) 555-0123\". It is rung for connect_when, listen_in, the business insisting on a person, and call4me_connect_me without phone. Pass connect_name with it.",
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "connect_name": {
+                    "description": "who answers connect_number, as the caller should say it, e.g. \"Sam Lee\": the caller tells the business who is joining (default: on_behalf_of). Only with connect_number.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
                   },
                   "max_minutes": {
                     "description": "the most minutes the answered call may run, including phone menus (default 10); the payment is this many minutes at the destination's per-minute price. Minutes the call does not use stay as credits on the paying wallet's call4me account",
@@ -1973,13 +1984,24 @@
                     "maxLength": 60
                   },
                   "connect_when": {
-                    "description": "when to ring the user and patch them into the call without being asked, e.g. \"as soon as a person picks up\" (skip the hold) or \"if they need to speak to me\". Rings their own phone: details.phone when given, else the one in their profile; a call with neither is refused. The caller goes quiet while they are on, and takes over again when they press * or hang up.",
+                    "description": "when to ring the user and patch them into the call without being asked, e.g. \"as soon as a person picks up\" (skip the hold) or \"if they need to speak to me\". Rings connect_number when given, else their own phone: details.phone when given, else the one in their profile; a call with none of these is refused. The caller goes quiet while they are on, and takes over again when they press * or hang up.",
                     "type": "string",
                     "maxLength": 300
                   },
                   "listen_in": {
-                    "description": "ring the user as soon as the business answers so they can listen in: nobody on the call hears them and the caller keeps working. They press 1 anytime to join (the caller then goes quiet until they leave), or hang up to stop listening. Rings their own phone: details.phone when given, else the one in their profile; a call with neither is refused.",
+                    "description": "ring the user as soon as the business answers so they can listen in: nobody on the call hears them and the caller keeps working. They press 1 anytime to join (the caller then goes quiet until they leave), or hang up to stop listening. Rings connect_number when given, else their own phone: details.phone when given, else the one in their profile; a call with none of these is refused.",
                     "type": "boolean"
+                  },
+                  "connect_number": {
+                    "description": "a phone to ring instead of the user's own whenever someone joins this call, e.g. a colleague who handles it: \"(415) 555-0123\". It is rung for connect_when, listen_in, the business insisting on a person, and call4me_connect_me without phone. Pass connect_name with it.",
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "connect_name": {
+                    "description": "who answers connect_number, as the caller should say it, e.g. \"Sam Lee\": the caller tells the business who is joining (default: on_behalf_of). Only with connect_number.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
                   },
                   "max_minutes": {
                     "description": "optional planned length of the answered call, including phone menus; not a hard stop or a spending limit, since a call on hold or mid-conversation at it keeps going (below). Defaults to 30 minutes, or less if the available balance cannot cover it. Only credits for that cap are held. A call still on hold when it reaches the cap keeps waiting: call4me holds 15 more minutes of credits at a time while the balance covers them, up to 4 hours. One still mid-conversation at the cap gets 2 more minutes at a time to finish instead of hanging up. Set a shorter length to leave more credits free for other calls",
@@ -3594,13 +3616,24 @@
                     "maxLength": 60
                   },
                   "connect_when": {
-                    "description": "when to ring the user and patch them into the call without being asked, e.g. \"as soon as a person picks up\" (skip the hold) or \"if they need to speak to me\". Rings their own phone: details.phone when given, else the one in their profile; a call with neither is refused. The caller goes quiet while they are on, and takes over again when they press * or hang up.",
+                    "description": "when to ring the user and patch them into the call without being asked, e.g. \"as soon as a person picks up\" (skip the hold) or \"if they need to speak to me\". Rings connect_number when given, else their own phone: details.phone when given, else the one in their profile; a call with none of these is refused. The caller goes quiet while they are on, and takes over again when they press * or hang up.",
                     "type": "string",
                     "maxLength": 300
                   },
                   "listen_in": {
-                    "description": "ring the user as soon as the business answers so they can listen in: nobody on the call hears them and the caller keeps working. They press 1 anytime to join (the caller then goes quiet until they leave), or hang up to stop listening. Rings their own phone: details.phone when given, else the one in their profile; a call with neither is refused.",
+                    "description": "ring the user as soon as the business answers so they can listen in: nobody on the call hears them and the caller keeps working. They press 1 anytime to join (the caller then goes quiet until they leave), or hang up to stop listening. Rings connect_number when given, else their own phone: details.phone when given, else the one in their profile; a call with none of these is refused.",
                     "type": "boolean"
+                  },
+                  "connect_number": {
+                    "description": "a phone to ring instead of the user's own whenever someone joins this call, e.g. a colleague who handles it: \"(415) 555-0123\". It is rung for connect_when, listen_in, the business insisting on a person, and call4me_connect_me without phone. Pass connect_name with it.",
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "connect_name": {
+                    "description": "who answers connect_number, as the caller should say it, e.g. \"Sam Lee\": the caller tells the business who is joining (default: on_behalf_of). Only with connect_number.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
                   },
                   "max_minutes": {
                     "description": "optional planned length of the answered call, including phone menus; not a hard stop or a spending limit, since a call on hold or mid-conversation at it keeps going (below). Defaults to 30 minutes, or less if the available balance cannot cover it. Only credits for that cap are held. A call still on hold when it reaches the cap keeps waiting: call4me holds 15 more minutes of credits at a time while the balance covers them, up to 4 hours. One still mid-conversation at the cap gets 2 more minutes at a time to finish instead of hanging up. Set a shorter length to leave more credits free for other calls",
