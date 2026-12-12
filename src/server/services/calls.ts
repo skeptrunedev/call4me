@@ -201,6 +201,7 @@ export function calls(db: D1Database) {
         max_minutes: maxMinutes,
         connect_when: input.connect_when?.trim() || null,
         ...(input.listen_in ? { listen_in: true } : {}),
+        ...(personName && personPhone ? { connect_number: personPhone, connect_name: personName } : {}),
         ...(callerName ? { caller_name: callerName } : {}),
         ...(accent ? { accent } : {}),
         ...(callingAs ? { calling_as: callingAs } : {}),

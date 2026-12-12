@@ -25,6 +25,9 @@ export interface Brief {
   connect_when?: string | null;
   /** Ring the user to listen in as soon as the business answers. */
   listen_in?: boolean;
+  /** Who joins instead of the owner when the call named someone (connect_number, connect_name); a callback about it rings them too. */
+  connect_number?: string;
+  connect_name?: string;
   /** The first name the caller goes by ("Jordan"); none by default. */
   caller_name?: string | null;
   /** The accent or dialect the caller holds ("Austrian German"); its voice's own by default. */

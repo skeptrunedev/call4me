@@ -302,7 +302,7 @@
                     "type": "boolean"
                   },
                   "connect_number": {
-                    "description": "a phone to ring instead of the user's own whenever someone joins this call, e.g. a colleague who handles it: \"(415) 555-0123\". It is rung for connect_when, listen_in, the business insisting on a person, and call4me_connect_me without phone. Pass connect_name with it.",
+                    "description": "a phone to ring instead of the user's own whenever someone joins this call, e.g. a colleague who handles it: \"(415) 555-0123\". It is rung for connect_when, listen_in, the business insisting on a person (on this call, or when it calls back about it), and call4me_connect_me without phone. Pass connect_name with it.",
                     "type": "string",
                     "maxLength": 40
                   },
@@ -1993,7 +1993,7 @@
                     "type": "boolean"
                   },
                   "connect_number": {
-                    "description": "a phone to ring instead of the user's own whenever someone joins this call, e.g. a colleague who handles it: \"(415) 555-0123\". It is rung for connect_when, listen_in, the business insisting on a person, and call4me_connect_me without phone. Pass connect_name with it.",
+                    "description": "a phone to ring instead of the user's own whenever someone joins this call, e.g. a colleague who handles it: \"(415) 555-0123\". It is rung for connect_when, listen_in, the business insisting on a person (on this call, or when it calls back about it), and call4me_connect_me without phone. Pass connect_name with it.",
                     "type": "string",
                     "maxLength": 40
                   },
@@ -3625,7 +3625,7 @@
                     "type": "boolean"
                   },
                   "connect_number": {
-                    "description": "a phone to ring instead of the user's own whenever someone joins this call, e.g. a colleague who handles it: \"(415) 555-0123\". It is rung for connect_when, listen_in, the business insisting on a person, and call4me_connect_me without phone. Pass connect_name with it.",
+                    "description": "a phone to ring instead of the user's own whenever someone joins this call, e.g. a colleague who handles it: \"(415) 555-0123\". It is rung for connect_when, listen_in, the business insisting on a person (on this call, or when it calls back about it), and call4me_connect_me without phone. Pass connect_name with it.",
                     "type": "string",
                     "maxLength": 40
                   },

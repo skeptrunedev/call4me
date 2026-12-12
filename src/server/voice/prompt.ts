@@ -467,6 +467,8 @@ interface InboundBrief extends Who {
   recorded: boolean;
   /** call4me has a phone to ring the owner on (connect_person), as for a placed call (CallBrief.ownerReachable). */
   ownerReachable: boolean;
+  /** Who is rung instead of the owner: the person the call being returned named to join (CallBrief.joiner). */
+  joiner?: string;
 }
 
 /** The owner's standing instructions, given to both the answerer and its back office. */
@@ -589,7 +591,7 @@ ${o.owner} is calling their own call4me line from their own phone. They are the 
 
 ${o.localTime ? `It's ${o.localTime} right now.` : `Today is ${o.today} in UTC.`}
 
-${privacy}${delegationPolicy(o.owner, o.owner, null, o.ownerReachable)}
+${privacy}${delegationPolicy(o.owner, o.owner, null, o.ownerReachable, o.joiner)}
 
 ${ownerBlock}${standingBlock(o.standing)}${tasks}
 # Recent calls made from this number

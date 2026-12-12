@@ -267,6 +267,17 @@ test("a callback without zero data retention hears nothing of a call made with i
   assert.match(String(open.setup()!.instructions), /Northside Clinic/);
 });
 
+test('a callback about a task whose call named someone to join rings them, not the owner', async () => {
+  const h = await harness();
+  await h.run(`INSERT INTO profiles (account_id, fields, updated_at) VALUES ('acct_alice', ?, 0)`, JSON.stringify({ phone: '+1 415 555 0199' }));
+  await h.run(`UPDATE calls SET brief = json_set(brief, '$.connect_number', '+17145550199', '$.connect_name', 'Sam Lee') WHERE id = 'call_task'`);
+  await h.answer();
+  const setup = h.setup()!;
+  assert.deepEqual([(setup.person as { phone: string }).phone, (setup.person as { name: string }).name], ['+17145550199', 'Sam Lee']);
+  assert.match(String(setup.instructions), /insist on speaking to Alice or Sam Lee directly\. Say "one sec" and hand off: Sam Lee joins in Alice's place\./);
+  assert.match(String(setup.instructions), /ring Sam Lee and patch them into this call/);
+});
+
 test("an owner with no phone to ring is never offered: the line says they can't join, and the back office never rings", async () => {
   // call_fs6ise7lblkcs2xo (Dec 2, 2026): a dealer insisted on the owner, who had no phone saved. The
   // line said "I'm getting William Mitchell now", connect_person found no number to ring, and it

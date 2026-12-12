@@ -468,12 +468,16 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
     // Answered calls are recorded unless zero data retention is on, and the line says so when asked.
     const recorded = zdr !== 1;
     const open = ordered.map(openTask);
+    // Asked for a person, the line rings whoever the returned call named to join (connect_number), else the owner.
+    const joinPhone = likelyBrief?.connect_number ?? ringable;
+    const joinName = likelyBrief?.connect_name ?? null;
     const setup: SessionSetup = {
       callId: id,
       instructions: inboundInstructions({
         owner,
         recorded,
-        ownerReachable: Boolean(ringable),
+        ownerReachable: Boolean(joinPhone),
+        joiner: joinName ?? undefined,
         assistantName: identity.caller_name || assistantNameOf(profile),
         accent: identity.accent || accentOf(profile),
         ownerPronunciation: namePronunciationOf(profile),
@@ -493,11 +497,11 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
           theirs: Boolean(r.theirs),
         })),
       }),
-      backOffice: inboundBackOfficeInstructions(owner, open, answeringInstructionsOf(profile), Boolean(ringable)),
+      backOffice: inboundBackOfficeInstructions(owner, open, answeringInstructionsOf(profile), Boolean(joinPhone)),
       inbandKeys: inbandKeysFor(opts.from),
       // Whoever called hears the key go in (a collect call's "press 1 to accept"): send_dtmf alone is silent to a person.
       keyBeep: true,
-      person: personFor(origin, account, profile, ringable, opts.to),
+      person: personFor(origin, account, profile, joinPhone, opts.to, null, false, joinName),
       voice: voiceOf(profile),
       maxSeconds: maxMinutes * 60,
       pricePerMinuteCents: price,

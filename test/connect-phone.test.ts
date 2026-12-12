@@ -52,6 +52,8 @@ test('a call can name someone else to join, rung ahead of every phone of the own
   const db = await setup({ full_name: 'Alice Smith', phone: '(925) 555-0100' });
   const named = await calls(db).create(alice, { ...call, connect_number: '(714) 555-0199', connect_name: 'Sam Lee', details: { ...call.details, phone: '973 555 0136' } }, 25);
   assert.deepEqual([named.personPhone, named.personName], ['+17145550199', 'Sam Lee']);
+  // Kept on the call, so a callback about it rings them too.
+  assert.deepEqual(JSON.parse(named.call.brief), { ...JSON.parse(named.call.brief), connect_number: '+17145550199', connect_name: 'Sam Lee' });
   // Unnamed, it's the person the call is for.
   const unnamed = await calls(db).create(alice, { ...call, on_behalf_of: 'Bob Jones', connect_number: '(714) 555-0199' }, 25);
   assert.deepEqual([unnamed.personPhone, unnamed.personName], ['+17145550199', 'Bob Jones']);
