@@ -197,6 +197,25 @@ test("a callback hears only the calls it has shown are its own: the ones placed 
   assert.doesNotMatch(String(stranger.setup()!.instructions), /, to the number calling you now/);
 });
 
+test("a call from a number no task went to is offered the open task, never filed under it before anyone speaks", async () => {
+  // call_i6sxvcl2liqbsw7w (Dec 13, 2026): a customer's wife rang his line to try it and was answered
+  // and filed as the electronics store he'd called two weeks before, his one open task. Its recap was
+  // then judged against that store's task: "not_possible".
+  const h = await harness();
+  await h.answer('+14155550188');
+  const row = (await h.db.prepare(`SELECT business, goal, callback_for, callback_tasks FROM calls WHERE direction = 'inbound'`).first<Record<string, unknown>>())!;
+  assert.deepEqual({ ...row }, { business: 'incoming call', goal: 'finish an unfinished task, or take a message', callback_for: null, callback_tasks: '["call_task"]' });
+  const instructions = String(h.setup()!.instructions);
+  assert.match(instructions, /# Unfinished tasks\nThe caller may be calling back about one of these: once they say who they are, work out which\./);
+  assert.match(instructions, /## Task 1: Rosa Cafe/);
+
+  // From the number the task went to, it is that task's callback from the start.
+  const theirs = await harness();
+  await theirs.answer();
+  const matched = (await theirs.db.prepare(`SELECT business, callback_for, callback_tasks FROM calls WHERE direction = 'inbound'`).first<Record<string, unknown>>())!;
+  assert.deepEqual({ ...matched }, { business: 'Rosa Cafe', callback_for: 'call_task', callback_tasks: '["call_task"]' });
+});
+
 test('a callback that may finish a task placed with zero data retention gets it too: 1.5x, not recorded, never monitored', async () => {
   const bodies: Record<string, unknown>[] = [];
   const answerBodies = (h: Awaited<ReturnType<typeof harness>>) => {

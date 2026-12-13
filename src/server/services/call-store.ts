@@ -90,6 +90,8 @@ export interface CallRow {
   error: string | null;
   /** Inbound only: the outbound call whose unfinished task this callback picked up. */
   callback_for: string | null;
+  /** Inbound only: the unfinished tasks the line was told it may finish, a JSON list of call ids, in the order it heard them. */
+  callback_tasks: string | null;
   /** The Idempotency-Key the request placing it sent, and its body's fingerprint (lib/idempotency.ts). */
   idempotency_key: string | null;
   idempotency_hash: string | null;
@@ -131,9 +133,14 @@ export function openTasks<T extends Pick<CallRow, 'to_number' | 'created_at'>>(r
   return [...unique.filter((r) => r.to_number === from), ...unique.filter((r) => r.to_number !== from)];
 }
 
-/** The task a callback is about when it's clear up front: the caller's number matches, or only one is open. */
+/**
+ * The task a callback is about when it's clear up front: the one placed to the number calling in.
+ * A lone open task says nothing about who is calling: a customer's wife trying his line was answered
+ * and filed as the store he'd called two weeks before (call_i6sxvcl2liqbsw7w). From any other number
+ * the tasks are only offered, and the recap files the call under the one it turned out to be about.
+ */
 export function likelyTask<T extends Pick<CallRow, 'to_number'>>(tasks: T[], from: string): T | null {
-  return tasks.find((t) => t.to_number === from) ?? (tasks.length === 1 ? tasks[0] : null);
+  return tasks.find((t) => t.to_number === from) ?? null;
 }
 
 export interface Question {
@@ -316,6 +323,17 @@ export function callStore(db: D1Database) {
         .bind(accountId, at - CALLBACK_WINDOW_MS);
     },
 
+    /** The unfinished tasks an incoming call was offered (callback_tasks), in the order it heard them, while their content is kept. */
+    async offeredTasks(row: Pick<CallRow, 'account_id' | 'callback_tasks'>): Promise<CallRow[]> {
+      const ids = row.callback_tasks ? (JSON.parse(row.callback_tasks) as string[]) : [];
+      if (!ids.length) return [];
+      const { results } = await db
+        .prepare(`SELECT * FROM calls WHERE account_id = ? AND purged_at IS NULL AND id IN (${ids.map(() => '?').join(', ')})`)
+        .bind(row.account_id, ...ids)
+        .all<CallRow>();
+      return ids.flatMap((id) => results.filter((r) => r.id === id));
+    },
+
     /** Callbacks that picked up this call's task. */
     async callbacksFor(id: string): Promise<CallRow[]> {
       const { results } = await db.prepare(`SELECT * FROM calls WHERE callback_for = ? ORDER BY created_at`).bind(id).all<CallRow>();
@@ -348,10 +366,18 @@ export function callStore(db: D1Database) {
       await db.prepare(`UPDATE calls SET transcript = ? WHERE id = ?`).bind(JSON.stringify(lines), id).run();
     },
 
-    async saveOutcome(id: string, outcome: Outcome): Promise<void> {
+    /**
+     * The written outcome, and for an incoming call the recap found was about one of its offered
+     * tasks, that task: filed as its callback in the same write, so the incoming-call email (sent
+     * once the outcome is in) never reads the call without it.
+     */
+    async saveOutcome(id: string, outcome: Outcome, task: Pick<CallRow, 'id' | 'business' | 'goal'> | null = null): Promise<void> {
       // A zero data retention purge that ran while the recap was being written wins: the transcript
       // this outcome was read from is gone, so the summary must not put content back.
-      await db.prepare(`UPDATE calls SET outcome = ? WHERE id = ? AND purged_at IS NULL`).bind(JSON.stringify(outcome), id).run();
+      await db
+        .prepare(`UPDATE calls SET outcome = ?1, callback_for = COALESCE(?2, callback_for), business = COALESCE(?3, business), goal = COALESCE(?4, goal) WHERE id = ?5 AND purged_at IS NULL`)
+        .bind(JSON.stringify(outcome), task?.id ?? null, task?.business ?? null, task?.goal ?? null, id)
+        .run();
     },
 
     /**

@@ -383,6 +383,8 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
     const savedPhone = profile.phone?.trim() ? checkDialable(profile.phone) : null;
     const ownerCalling = (savedPhone?.ok && savedPhone.e164 === opts.from) || rowsOf(verifiedRead).length > 0;
     // A business calling back after a voicemail gets the original task finished, not a message taken.
+    // Only a call from the number a task went to is that task's callback from the start (likelyTask);
+    // any other caller is offered the tasks, and the recap files it under the one it was about.
     const tasks = ownerCalling ? [] : openTasks(rowsOf<CallRow>(unfinishedRead).filter((r) => r.from_number === opts.to), opts.from).slice(0, 3);
     const likely = likelyTask(tasks, opts.from);
     // Zero data retention when the account has it on, or when a task this call may finish was placed
@@ -428,8 +430,8 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
       env.DB.batch([
         accounts(env.DB).spendStatement(account.id, holdCents, 'hold', `hold:${id}`, `up to ${maxMinutes} min callback`),
         env.DB.prepare(
-          `INSERT INTO calls (id, account_id, direction, to_number, from_number, business, goal, brief, status, telnyx_call_control_id, hold_cents, callback_for, zdr, created_at)
-           SELECT ?, ?, 'inbound', ?, ?, ?, ?, ?, 'dialing', ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM ledger WHERE ref = ?)`,
+          `INSERT INTO calls (id, account_id, direction, to_number, from_number, business, goal, brief, status, telnyx_call_control_id, hold_cents, callback_for, callback_tasks, zdr, created_at)
+           SELECT ?, ?, 'inbound', ?, ?, ?, ?, ?, 'dialing', ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM ledger WHERE ref = ?)`,
         ).bind(
           id,
           account.id,
@@ -441,6 +443,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
           opts.controlId,
           holdCents,
           likely?.id ?? null,
+          tasks.length ? JSON.stringify(tasks.map((t) => t.id)) : null,
           zdr,
           now(),
           `hold:${id}`,
@@ -460,14 +463,14 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
       await db.finish(id, { status: 'failed', error: String(locked), pricePerMinuteCents: price });
       return;
     }
-    const ordered = likely ? [likely, ...tasks.filter((t) => t !== likely)] : tasks;
     // Asked for a number, the line gives the one the returned call named, else the owner's own phone
     // (a company line keeps its own number), else the number they rang.
     const ownPhone = profile.phone?.trim() && !identity.calling_as ? checkDialable(profile.phone) : null;
     const callbackNumber = likelyBrief?.callback_number ?? (ownPhone?.ok ? ownPhone.e164 : opts.to);
     // Answered calls are recorded unless zero data retention is on, and the line says so when asked.
     const recorded = zdr !== 1;
-    const open = ordered.map(openTask);
+    // openTasks put the one placed to this caller's number, the likely one, first.
+    const open = tasks.map(openTask);
     // Asked for a person, the line rings whoever the returned call named to join (connect_number), else the owner.
     const joinPhone = likelyBrief?.connect_number ?? ringable;
     const joinName = likelyBrief?.connect_name ?? null;

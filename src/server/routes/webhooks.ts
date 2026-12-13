@@ -21,7 +21,7 @@ import { errorText } from '../lib/errors';
 export const webhooks = new Hono<AppEnv>();
 
 /** The written outcome of an answered call, from its final transcript. */
-async function writeRecap(env: Env, callId: string): Promise<void> {
+export async function writeRecap(env: Env, callId: string): Promise<void> {
   const db = calls(env.DB);
   const row = await db.byId(callId);
   if (!row || row.outcome || row.purged_at) return;
@@ -34,9 +34,12 @@ async function writeRecap(env: Env, callId: string): Promise<void> {
     await env.RECAP_LOG.record({ accountId: row.account_id, callId, model: env.BACK_OFFICE_MODEL || 'gpt-5.5', input: prompt, output, status, durationMs: Date.now() - startedAt }).catch(() => console.warn('raindrop recap delivery failed', callId));
   };
   try {
-    prompt = summaryPrompt(row, JSON.parse(row.brief) as Brief, transcript);
-    const outcome = await summarizeCall(env, prompt);
-    await db.saveOutcome(callId, outcome);
+    // An incoming call from a number no task went to was only offered the open tasks
+    // (services/dialer.ts answerInbound): it is filed under one once its caller showed it was theirs.
+    const offered = row.direction === 'inbound' && !row.callback_for ? await db.offeredTasks(row) : [];
+    prompt = summaryPrompt(row, JSON.parse(row.brief) as Brief, transcript, offered);
+    const { outcome, task } = await summarizeCall(env, prompt, offered.length);
+    await db.saveOutcome(callId, outcome, task ? offered[task - 1] : null);
     if (outcome.result === 'done') {
       const account = await accounts(env.DB).byId(row.account_id);
       if (account) await redditConversions(env).queue(account, { trackingType: 'CUSTOM', customEventName: 'Task resolved', conversionId: `task_resolved:${callId}`, sourceRef: callId, at: row.ended_at ?? now(), website: false });
