@@ -1816,7 +1816,7 @@ export class VoiceSession extends DurableObject<Env> {
     this.backOfficeBusy = true;
     this.lastHandoffAt = Date.now();
     this.mark(`no hand-off after ${miss.reason === 'promise' ? 'a spoken promise' : miss.reason === 'voicemail_left' ? 'a voicemail message' : miss.reason === 'greeting_waiting' ? 'a voicemail greeting with no beep' : miss.reason === 'signed_off' ? 'their goodbye' : 'a phone menu'}; starting the back office`);
-    this.sendLive({ type: 'response.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: forcedHandoffMessage(miss, this.transcript, this.menuRecovery.history()) }] } });
+    this.sendLive({ type: 'response.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: forcedHandoffMessage(miss, this.transcript, this.menuRecovery.history(), Boolean(this.setup?.taskLookup)) }] } });
     this.sendLive({ type: 'response.create' });
   }
 

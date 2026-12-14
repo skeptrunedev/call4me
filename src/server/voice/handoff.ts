@@ -678,7 +678,14 @@ export function signedOff(lines: TranscriptLine[], forced: ReadonlySet<number>):
 const CALLBACK_REQUEST = /\b(?:call (?:me|him|her|us|them) back|call back|callback number|text (?:me|him|her|us|them)|email (?:me|him|her|us|them)|reply (?:by|to|at)|reach (?:(?:me|him|her|us|them) )?(?:back )?at|(?:call|text)(?: or (?:call|text))? \w+ at|please call (?:\d|zero|one|two|three|four|five|six|seven|eight|nine)|give (?:me|him|her|us|them) a call|(?:my|his|her|our|the) (?:callback )?number is|devu[eé]lva(?:me|nos)? la llamada|ll[aá]me(?:me|nos)? (?:al|a)|(?:me|nos) (?:puede|podr[ií]a) llamar|r[uü]ckruf|ruf (?:mich|uns) (?:zur[uü]ck|an)|rappel(?:ez|er|le)|joindre au|(?:mon|notre) num[ée]ro est)\b/i;
 
 /** What the back office is told when the session starts it because the voice model didn't. */
-export function forcedHandoffMessage(miss: MissedHandoff, lines: TranscriptLine[], keypadHistory = '(no keypad input has been submitted)'): string {
+/**
+ * `lookup`: an incoming call whose back office can bring up more open tasks than the line was told
+ * (session.ts open_task). Its line says "One sec, let me pull that up." before handing off for one, and
+ * when it says it and carries on instead, the hand-off it owes is that look-up: offered only ask_user,
+ * end_call and press_digits, it handed off nothing, and a business calling back about the 21st of 25
+ * open tasks had a message taken instead of the task finished (call_0zzcx7skrwoocqx2, Dec 14, 2026).
+ */
+export function forcedHandoffMessage(miss: MissedHandoff, lines: TranscriptLine[], keypadHistory = '(no keypad input has been submitted)', lookup = false): string {
   const recent = lines
     .slice(-8)
     .map((l) => `${l.role}: ${l.text.trim()}`)
@@ -694,7 +701,7 @@ export function forcedHandoffMessage(miss: MissedHandoff, lines: TranscriptLine[
       ? 'The other side said goodbye, or a recording said nobody can take the call, and the line has been silent since. The call is done: hand off end_call now, and write nothing.'
       : miss.reason !== 'promise'
       ? `The latest phone menu needs attention. ${miss.reason === 'menu_recovery' ? 'It reported missing/invalid input or led to recorded instructions instead of completing the task.' : 'Choose from the fully heard options.'} Use press_digits for an announced option that serves the task or reaches a person, and when the menu offers a person's line beside its AI assistant or automated-service line, press the person's key whichever digit it is. Wait if the options are incomplete. If a choice led to instructions only, use an announced back/main-menu option, then another relevant route such as other questions or a representative. Never assume 0, star or pound works when it was not offered. Do not repeat an unsuccessful route unchanged. Stay silent on hold or while a person speaks. A voicemail after a message was left needs end_call; at its review menu (save, listen, re-record), press the save key, never re-record. If there is no supported route left, ask_user or end_call according to the brief.\n\nFresh menu input:\n${miss.line.text}\n\nKeypad history (carrier accepted these requests; navigation may still have failed):\n${keypadHistory}`
-      : 'The caller said it would do something but never handed it off. Do it now: if they asked for something the caller does not have, ask_user; if the call is over, end_call; if a menu needs a key, press_digits.';
+      : `The caller said it would do something but never handed it off. Do it now: ${lookup ? "if it said it would pull something up, or they're returning a call, hand off to look up the task they're calling about; " : ''}if they asked for something the caller does not have, ask_user; if the call is over, end_call; if a menu needs a key, press_digits.`;
   return `${what} If nothing is actually needed, write nothing.
 
 Latest conversation:

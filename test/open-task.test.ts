@@ -114,3 +114,33 @@ test('the open_task tool is offered only to a call with tasks to look up', async
   assert.ok(tools(h.session.setup).includes('open_task'));
   assert.ok(!tools({ ...h.session.setup, taskLookup: undefined }).includes('open_task'));
 });
+
+test('a line that says it will pull the task up and then takes a message instead is told to hand off for the look-up', async () => {
+  // call_0zzcx7skrwoocqx2, Dec 14: "this is Mark from DAPS Medical, returning a missed call" was the
+  // 21st of the line's 25 open tasks. The line said "One sec, let me pull that up." and went straight
+  // on to ask for a callback number; the backstop for an unkept promise offered ask_user, end_call
+  // and press_digits, none of them a look-up, so nothing was handed off and the task went unfinished.
+  const h = await harness();
+  const at = Date.now() - 10_000;
+  h.session.transcript.push(
+    { role: 'them', text: "Hi, this is Mark calling from Elm Street Electric. We got a missed call from this number and we're returning it.", at: at - 6_000 },
+    { role: 'caller', text: 'One sec, let me pull that up.', at },
+  );
+  h.session.lastTranscriptAt = at;
+  h.session.speechEndsAt = at + 2_000;
+  h.session.checkMissedHandoff();
+  const told = h.live.sent.find((m) => m.type === 'response.item.create')?.item?.content?.[0]?.text ?? '';
+  assert.match(told, /never handed it off/, 'the unkept promise is caught');
+  assert.match(told, /look up the task they're calling about/, 'and the look-up is one of the things to hand off for');
+
+  // A call with no tasks to look up is told what it always was.
+  const plain = await harness();
+  plain.session.setup.taskLookup = undefined;
+  plain.session.transcript.push(...h.session.transcript);
+  plain.session.lastTranscriptAt = at;
+  plain.session.speechEndsAt = at + 2_000;
+  plain.session.checkMissedHandoff();
+  const plainTold = plain.live.sent.find((m) => m.type === 'response.item.create')?.item?.content?.[0]?.text ?? '';
+  assert.match(plainTold, /never handed it off/);
+  assert.doesNotMatch(plainTold, /look up the task/);
+});
