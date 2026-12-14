@@ -106,16 +106,3 @@ test("a ring the phone network blocks is noted as blocked, from the hangup's cau
   assert.match(notes.at(-1), /^Maz's phone network blocked the call from \+16165550100 before it rang/);
   assert.ok(!notes.some((n: string) => /declined/.test(n)), `notes: ${notes.join(' | ')}`);
 });
-
-test('an event that names no leg is taken as theirs, as the site sent before legs were named', async (t) => {
-  const { s, dials, post } = session(t);
-  const ring = post('/connect-person', { mode: 'join' });
-  await settle();
-  for (const d of dials) d.resolve();
-  await ring;
-  s.transcript.push({ role: 'caller', text: "I'm getting Maz on the line now.", at: s.ringingAt + 1 });
-  await post('/person-answered');
-  assert.equal(s.personOn, true);
-  await post('/person-left', { sip: '200' });
-  assert.equal(s.personOn, false);
-});

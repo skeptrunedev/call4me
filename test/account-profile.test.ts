@@ -51,15 +51,6 @@ test('saving the form updates fields and deletes emptied ones', async () => {
   assert.deepEqual(await profiles(db).get('acct_alice'), { full_name: 'Alice B. Example', phone: '+1 202 555 0123' });
 });
 
-test('an invalid value is refused with the reason and nothing changes', async () => {
-  const { db, request } = setup();
-  await seed(db);
-  const res = await request('/account/profile', 'POST', 'full_name=Someone+Else&date_of_birth=sometime');
-  assert.equal(res.status, 400);
-  assert.match(await res.text(), /date of birth: write the full date/);
-  assert.equal((await profiles(db).get('acct_alice')).full_name, 'Alice Example');
-});
-
 // Cesar filled in the whole form, saved, and got it back empty with an error about his date of birth;
 // filled it in again and got it back empty about his phone number, and gave up (Dec 7).
 test('a refused save keeps everything typed in the form and names every problem at once', async () => {

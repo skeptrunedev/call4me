@@ -129,16 +129,6 @@ async function postMeta(env: Pick<Env, 'META_PIXEL_ID' | 'META_CAPI_TOKEN'>, bod
   }
 }
 
-export async function sendMeta(
-  env: Pick<Env, 'META_PIXEL_ID' | 'META_CAPI_TOKEN'>,
-  opts: { user: MetaUser; browser: MetaBrowser | null; events: MetaEvent[]; at?: number },
-): Promise<MetaSendResult> {
-  if (opts.events.length === 0) return { status: 'sent', httpStatus: null, error: null, response: null };
-  const result = await postMeta(env, JSON.stringify(await metaPayload(opts)));
-  if (result.status === 'failed') console.warn('meta send failed', result.httpStatus, result.error, result.response?.slice(0, 300), opts.events.map((e) => e.name).join(','));
-  return result;
-}
-
 type MetaEnv = Pick<Env, 'DB' | 'META_PIXEL_ID' | 'META_CAPI_TOKEN'>;
 
 /** Durable, auditable Meta CAPI delivery. The persisted payload is safe to inspect and retry. */

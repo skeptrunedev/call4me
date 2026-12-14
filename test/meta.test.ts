@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
-import { GRAPH_API_VERSION, sendMeta } from '../src/server/lib/meta';
 import { analytics } from '../src/server/services/analytics';
 import { accounts } from '../src/server/services/accounts';
 import { d1 } from './sqlite-d1';
@@ -22,48 +21,6 @@ function captureFetch(): { bodies: Record<string, unknown>[]; urls: string[]; re
 }
 
 const browser = { fbp: 'fb.1.1596403881668.1116446470', fbc: null, ip: '203.0.113.7', userAgent: 'Mozilla/5.0', url: 'https://call4.me/welcome' };
-
-test('sendMeta sends nothing without both the Pixel id and the token', async () => {
-  const f = captureFetch();
-  try {
-    const opts = { user: { externalId: 'acct1' }, browser, events: [{ name: 'Purchase', id: 'cs_1' }] };
-    await sendMeta({}, opts);
-    await sendMeta({ META_PIXEL_ID: '123' }, opts);
-    await sendMeta({ META_CAPI_TOKEN: 'tok' }, opts);
-    assert.equal(f.bodies.length, 0);
-  } finally {
-    f.restore();
-  }
-});
-
-test('sendMeta hashes the account id, sends only browser ids, and marks website events', async () => {
-  const f = captureFetch();
-  try {
-    await sendMeta(
-      { META_PIXEL_ID: '123', META_CAPI_TOKEN: 'tok' },
-      { user: { externalId: 'acct1' }, browser, events: [{ name: 'Purchase', id: 'cs_1', customData: { currency: 'USD', value: 20 } }, { name: 'Purchase', id: 'in_1', actionSource: 'system_generated' }] },
-    );
-    assert.equal(f.urls[0], `https://graph.facebook.com/${GRAPH_API_VERSION}/123/events?access_token=tok`);
-    const [checkout, reload] = f.bodies[0].data as Record<string, unknown>[];
-    const userData = { external_id: [sha256('acct1')], fbp: browser.fbp, client_ip_address: '203.0.113.7', client_user_agent: 'Mozilla/5.0' };
-    assert.equal(typeof checkout.event_time, 'number');
-    assert.ok((checkout.event_time as number) < 1e11, 'event_time is in seconds');
-    assert.deepEqual({ ...checkout, event_time: 0 }, {
-      event_name: 'Purchase',
-      event_time: 0,
-      event_id: 'cs_1',
-      action_source: 'website',
-      event_source_url: 'https://call4.me/welcome',
-      user_data: userData,
-      custom_data: { currency: 'USD', value: 20 },
-    });
-    assert.equal(reload.action_source, 'system_generated');
-    assert.equal(reload.event_source_url, undefined);
-    assert.doesNotMatch(JSON.stringify(f.bodies[0]), /acct1|@/);
-  } finally {
-    f.restore();
-  }
-});
 
 test('analytics: sign_up reaches Meta once as CompleteRegistration; calls carry no details', async () => {
   const db = d1();

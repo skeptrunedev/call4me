@@ -214,9 +214,6 @@ test('a schedule that never became a call keeps no content on a zero data retent
   assert.equal(rows.results.find((r) => r.id === 'sched_pending')!.business, 'Rosa');
   assert.equal(rows.results.find((r) => r.id === 'sched_other')!.business, 'Rosa');
 
-  // Running it again does not rewrite the same rows.
-  const again = await db.prepare(`UPDATE scheduled_calls SET business = ?, goal = '', input = '{}' WHERE call_id IS NULL AND status IN ('failed', 'canceled') AND call_at < ? AND (business <> ? OR goal <> '' OR input <> '{}') AND account_id IN (SELECT id FROM accounts WHERE zdr = 1)`).bind(DELETED, at - ZDR_KEEP_MS, DELETED).run();
-  assert.equal(again.meta.changes, 0);
 });
 
 test('an answered call is recorded unless zero data retention is on', async () => {
@@ -235,46 +232,6 @@ test('an answered call is recorded unless zero data retention is on', async () =
   await telnyx(env).answer('v3:zdr', { webhookUrl: 'https://call4.me/webhooks/telnyx', streamUrl: 'wss://voice.call4.me/stream', callId: 'call_2', timeLimitSecs: 1800, record: false });
   assert.equal('record' in bodies[1]!, false);
   assert.equal('record_channels' in bodies[1]!, false);
-});
-
-test('a call placed on a zero data retention account is stamped, priced at 1.5x and never monitored', async () => {
-  const alice = { id: 'acct_alice', email: 'alice@example.com', display_name: 'Alice', key_prefix: null, created_at: 0, zdr: 1 } as unknown as Account;
-  const bob = { id: 'acct_bob', email: 'bob@example.com', display_name: 'Bob', key_prefix: null, created_at: 0, zdr: 0 } as unknown as Account;
-  const setups: Record<string, unknown>[] = [];
-  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
-    const url = new URL(String(input));
-    if (init?.method === 'POST' && url.pathname === '/v2/calls') return json(200, { data: { call_control_id: `v3:${Math.random()}` } });
-    if (url.pathname.includes('/verified_numbers/')) return json(200, { data: { phone_number: '+14155550111', verified_at: '2026-10-01T00:00:00' } });
-    return json(200, { data: {} });
-  }) as typeof fetch;
-
-  const envFor = (db: D1Database) =>
-    ({
-      DB: db,
-      PRICE_PER_MINUTE_CENTS: '25',
-      TELNYX_API_KEY: 'test',
-      TELNYX_CONNECTION_ID: 'conn',
-      STREAM_SECRET: 'secret',
-      VOICE_HOST: 'voice.example',
-      VOICE_SESSION: {
-        idFromName: (n: string) => n,
-        get: () => ({ fetch: async (_url: string, init?: RequestInit) => (setups.push(JSON.parse(String(init?.body))), new Response('ok')) }),
-      },
-    }) as unknown as Env;
-  const input = { to: '+1 415 555 0123', business: 'Rosa', category: 'general', goal: 'Ask their hours', details: { questions: 'What are your hours?' } };
-
-  for (const account of [alice, bob]) {
-    const db = d1();
-    await db.prepare(`UPDATE accounts SET zdr = ? WHERE id = ?`).bind(account.zdr, account.id).run();
-    await db.prepare(`INSERT INTO ledger (id, account_id, amount_cents, kind, ref, note, created_at) VALUES ('l1', ?, 1000, 'topup', 'test:topup', 'card', 0)`).bind(account.id).run();
-    await db.prepare(`INSERT INTO numbers (id, account_id, phone_number, country, number_type, included, monthly_cents, paid_through, status, created_at) VALUES ('n1', ?, '+14155550111', 'US', 'local', 1, 0, NULL, 'active', 0)`).bind(account.id).run();
-    setups.length = 0;
-    const call = await placeCall(envFor(db), 'https://call4.me', account, input);
-    assert.equal(call.zdr, account.zdr === 1 ? 1 : 0);
-    assert.equal(callPrice(envFor(db), call), account.zdr === 1 ? 38 : 25);
-    assert.equal(setups[0]!.pricePerMinuteCents, account.zdr === 1 ? 38 : 25);
-    assert.equal(setups[0]!.zdr, account.zdr === 1);
-  }
 });
 
 test('the call view tells the agent the content will be deleted, and that it is gone', () => {

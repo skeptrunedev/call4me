@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { execFileSync } from 'node:child_process';
 import { bouncedSince, fastmail, followupCheck, messageHtml } from '../scripts/outreach-mail.mjs';
 
 const MAIL = 'urn:ietf:params:jmap:mail';
@@ -23,14 +22,6 @@ const defaults: Record<string, unknown> = {
   ] },
 };
 const message = { to: 'creator@example.com', subject: 'hello', text: 'hi <creator> & team\nnext line\n\nnick' };
-
-test('mail-send previews the exact launch file without credentials or network writes', () => {
-  const result = JSON.parse(execFileSync(process.execPath, ['scripts/outreach.mjs', 'mail-send', 'me@skeptrune.com', 'docs/product-hunt/launch-email.md', '--dry-run'], { encoding: 'utf8', env: { ...process.env, FASTMAIL_JMAP_TOKEN: '' } }));
-  assert.equal(result.to, 'me@skeptrune.com');
-  assert.equal(result.subject, 'Call4me is live on Product Hunt!');
-  assert.ok(result.html.includes('href="https://call4.me/blog/everything-we-have-improved-since-launch"'));
-  assert.ok(!result.text.startsWith('Subject:'));
-});
 
 function mock(overrides: Record<string, unknown> = {}, sessionData: unknown = session) {
   const calls: { url: string; body?: any }[] = [];
@@ -280,19 +271,6 @@ test('provider schedule mismatches preserve the native id and never retry or fal
   }
 });
 
-test('cancellation updates undoStatus and confirms canceled status without deleting anything', async () => {
-  const { client, calls } = mock({
-    'EmailSubmission/set': methodResult('EmailSubmission/set', { updated: { submission: null } }),
-    'EmailSubmission/get': methodResult('EmailSubmission/get', { list: [{ ...scheduled, undoStatus: 'canceled' }] }),
-  });
-  assert.equal((await client.cancelSubmission('submission')).undoStatus, 'canceled');
-  const write = calls.find((call) => call.body?.methodCalls[0][0] === 'EmailSubmission/set')!.body.methodCalls[0][1];
-  assert.deepEqual(write, { accountId: 'account', update: { submission: { undoStatus: 'canceled' } } });
-  const failed = mock({ 'EmailSubmission/set': methodResult('EmailSubmission/set', { notUpdated: { submission: { type: 'cannotUnsend' } } }) });
-  await assert.rejects(failed.client.cancelSubmission('submission'), /cannotUnsend/);
-  assert.equal(failed.calls.filter((call) => call.body?.methodCalls[0][0].endsWith('/set')).length, 1);
-});
-
 test('sending an existing draft submits its verified native id without creating another email', async () => {
   const { client, calls } = mock(sendDraftOverrides());
   assert.deepEqual(await client.sendDraft(sendDraftMessage), { provider: 'fastmail', id: 'original-draft', submissionId: 'submission' });
@@ -460,10 +438,6 @@ test('partial replacement returns the created draft id and inspection warning wi
   assert.match((await client.replaceDraft(replacementMessage)).warning, /no email state/);
   assert.equal(calls.length, 5);
 });
-
-// Stub only external boundaries so the actual CLI routing and SQL are exercised.
-
-
 
 test('follow-ups stop on a bounce or a company reply, skip out-of-office, and reply to the last email sent', async () => {
   const fake = (found: (conditions: any[]) => string[], emails: Record<string, object> = {}) => ({

@@ -313,16 +313,6 @@ export function fastmail({ token = process.env.FASTMAIL_JMAP_TOKEN, fetchImpl = 
     return fetched.list;
   }
 
-  async function cancelSubmission(id) {
-    if (typeof id !== 'string' || !id) throw new Error('Submission id is required');
-    const session = await discover();
-    const result = await call(session, 'EmailSubmission/set', { update: { [id]: { undoStatus: 'canceled' } } });
-    if (!Object.hasOwn(result.updated ?? {}, id)) throw new Error(`Cancellation of submission ${id} failed: ${result.notUpdated?.[id]?.type ?? 'missing update confirmation'}`);
-    const verified = (await submissions([id])).list?.find((item) => item.id === id);
-    if (verified?.undoStatus !== 'canceled') throw new Error(`Cancellation of submission ${id} was not verified; inspect before submitting again`);
-    return verified;
-  }
-
   /** Call off up to 100 pending scheduled sends at once, then read each back as canceled. */
   async function cancelSubmissions(ids) {
     if (!Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some((id) => typeof id !== 'string' || !id)) throw new Error('Provide 1 to 100 submission ids');
@@ -474,7 +464,6 @@ export function fastmail({ token = process.env.FASTMAIL_JMAP_TOKEN, fetchImpl = 
     scheduleDraft,
     submissions,
     submissionsForEmail,
-    cancelSubmission,
     cancelSubmissions,
     destroyEmails,
     sendReplyDraft,
