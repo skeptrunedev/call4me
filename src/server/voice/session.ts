@@ -84,6 +84,20 @@ const WORDLESS_CALLER_MS = 90_000;
  */
 const SILENT_HOLD_MS = 10 * 60_000;
 /**
+ * How long the line may carry no sound and no words from their side, off hold, once a menu key has
+ * gone in, before the call is ended as a dead transfer (deadTransfer). A key's transfer answers
+ * within seconds with a prompt, ringback or music; a person who picks up says something, and one
+ * who needs time asks us to wait, which starts a hold (a silent hold is deadHold's, and never hung
+ * up on). With none of that the transfer went dead without hanging up, and the line only ever ended
+ * at the time limit, billed at the full rate: twice on Dec 14 a menu key led to a minute of talk and
+ * then no sound from their side for 7.5 and 12.8 minutes (call_ccjykdocy38qogpg,
+ * call_oqeihogaegkllbyr). Half of SILENT_HOLD_MS, since nobody asked us to wait, and still minutes
+ * past the seconds a live transfer takes to make a sound.
+ */
+const DEAD_TRANSFER_MS = 5 * 60_000;
+/** What the recap reads about a dead transfer (routes/webhooks.ts writeRecap), so the user knows to call again. */
+const DEAD_TRANSFER_NOTE = `the line went silent after the phone menu transfer and stayed silent ${DEAD_TRANSFER_MS / 60_000} minutes, so call4me hung up; calling again may get through`;
+/**
  * Audio from the phone normally starts within half a second of pickup. Telnyx sometimes drops the
  * stream within ~100ms of connecting and never says so (no streaming.started, no close reaching us),
  * leaving a socket that carries nothing; after this long without a frame it is reattached.
@@ -2521,6 +2535,14 @@ export class VoiceSession extends DurableObject<Env> {
       await this.hangup('nobody on the incoming call said a word');
       return;
     }
+    // A menu key put us through, and their side has made no sound since it last did, off hold.
+    const deadFor = this.deadTransfer(now);
+    if (deadFor !== null) {
+      this.mark(`line silent ${Math.round(deadFor / 1000)}s since a menu key put us through, not on hold: a dead transfer`);
+      this.note(DEAD_TRANSFER_NOTE);
+      await this.hangup('the line went silent after a phone menu transfer');
+      return;
+    }
     this.maybeRollLive(now);
     const [wrapAt, stopAt] = await Promise.all([this.ctx.storage.get<number>('wrapAt'), this.ctx.storage.get<number>('stopAt')]);
     if (stopAt && now >= stopAt) {
@@ -2663,6 +2685,19 @@ export class VoiceSession extends DurableObject<Env> {
     const rang = this.hold.wordlessFor(Date.now());
     if (rang >= SILENT_HOLD_MS) return `rang or played ${Math.round(rang / 1000)}s with nobody saying a word`;
     return null;
+  }
+
+  /**
+   * How long their side has been silent (no audible frame, no words) since a menu key put us
+   * through, once that reaches DEAD_TRANSFER_MS, or null. Not on hold: a hold is waited on, and only
+   * gets no time past the limit once silent (deadHold). Not while the person is on or being rung,
+   * whom the caller holds back for. Counted only over this instance's own frames and keys, like
+   * silentFor: after a reset it knows of no key, and the call ends at its time limit as before.
+   */
+  private deadTransfer(now: number): number | null {
+    if (!this.keySentAt || !this.firstFrameAt || this.hold.holding() || this.personHolds()) return null;
+    const quiet = now - Math.max(this.keySentAt, this.firstFrameAt, this.themAudibleAt, this.lastSpokeAt.them);
+    return quiet >= DEAD_TRANSFER_MS ? quiet : null;
   }
 
   /**

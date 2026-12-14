@@ -720,6 +720,91 @@ const lowCreditMarks = (marks: string[]) => marks.filter((m) => /low credits on 
 const music = () => ({ them: true });
 const MIN = 60_000;
 
+/**
+ * call_ccjykdocy38qogpg and call_oqeihogaegkllbyr (Dec 14): an office's menu, a key, a minute of
+ * talk, and then no sound at all from their side, nothing said and no hold, until the time limit
+ * 7.5 and 12.8 minutes later, billed at the full rate. This plays that call: the menu, the key when
+ * `key`, the talk until +50s, and from there whatever `after` puts on the line. `at` plays up to
+ * `ms` after pickup and fires the session's alarm there; `hangups` is why the session hung up.
+ */
+async function menuThenTalk(t: TestContext, key: boolean, after: (ms: number) => { them?: boolean; caller?: boolean } = () => ({})) {
+  const log = t.mock.method(console, 'log', () => {});
+  const { h, play, words } = await outboundPickup(t);
+  h.session.setup.controlId = 'test-control';
+  h.session.setup.inbandKeys = true;
+  const hangups: string[] = [];
+  h.session.hangup = async (why: string) => { hangups.push(why); };
+  await h.env.DB.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at, answered_at) VALUES ('recovery_test', 'acct_alice', '+14155550100', 'Test clinic', 'Move an appointment', '{}', 'in_progress', 0, ?)`).bind(h.session.answeredAt).run();
+  h.values.set('wrapAt', h.session.answeredAt + 20 * MIN);
+  const line = (ms: number) =>
+    ms < 6_000 || (ms >= 9_000 && ms < 20_000) || (ms >= 40_000 && ms < 50_000) ? { them: true } : ms >= 22_000 && ms < 38_000 ? { caller: true } : ms >= 50_000 ? after(ms) : {};
+  await play(5_000, line);
+  await words('them', 'Thank you for calling the clinic. For appointments, press 1.');
+  await play(7_000, line);
+  if (key) await h.session.runTool({ call_id: 'key-1', name: 'press_digits', arguments: '{"digits":"1"}' });
+  await play(12_000, line);
+  await words('them', 'Front desk. What is the patient name?');
+  await play(25_000, line);
+  await words('caller', 'Hi, this is for Sam Lee, about moving an appointment.');
+  await play(42_000, line);
+  await words('them', 'Okay, and the date of birth?');
+  await play(46_000, line);
+  await words('caller', 'March third, nineteen eighty.');
+  const at = async (ms: number) => {
+    await play(ms, line);
+    await h.session.alarm();
+  };
+  const marks = () => log.mock.calls.map((c: any) => String(c.arguments[0]));
+  return { h, at, hangups, words, marks };
+}
+
+const DEAD_TRANSFER = 'the line went silent after a phone menu transfer';
+
+test('a line that goes silent after a menu key, with nothing said and no hold, is hung up as a dead transfer 5 minutes in', async (t) => {
+  const { h, at, hangups, marks } = await menuThenTalk(t, true);
+  // Their last sound was the frame at +49.98s.
+  await at(49_980 + 5 * MIN - 20);
+  assert.deepEqual(hangups, [], 'just under 5 minutes could still be a slow transfer');
+  await at(49_980 + 5 * MIN);
+  assert.deepEqual(hangups, [DEAD_TRANSFER]);
+  assert.ok(marks().some((m) => /line silent 300s since a menu key put us through, not on hold: a dead transfer/.test(m)));
+  const note = h.session.transcript.at(-1);
+  assert.equal(note.role, 'note');
+  assert.match(note.text, /the line went silent after the phone menu transfer and stayed silent 5 minutes, so call4me hung up; calling again may get through/);
+});
+
+test('a line that goes silent without any menu key keeps waiting for the time limit', async (t) => {
+  const { at, hangups } = await menuThenTalk(t, false);
+  for (const ms of [6 * MIN, 10 * MIN]) await at(ms);
+  assert.deepEqual(hangups, []);
+});
+
+test('a line that keeps making sound after a menu key, with no words, is not a dead transfer', async (t) => {
+  const { at, hangups } = await menuThenTalk(t, true, (ms) => ({ them: ms % 1_000 < 700 }));
+  for (const ms of [6 * MIN, 10 * MIN]) await at(ms);
+  assert.deepEqual(hangups, []);
+});
+
+test('someone who comes back on a silent line after a menu key starts the 5 minutes over', async (t) => {
+  const { at, hangups, words } = await menuThenTalk(t, true, (ms) => ({ them: ms >= 4 * MIN + 50_000 && ms < 4 * MIN + 53_000 }));
+  await at(4 * MIN + 52_000);
+  await words('them', 'Sorry about that, I found the chart.');
+  await at(49_980 + 5 * MIN);
+  await at(8 * MIN);
+  assert.deepEqual(hangups, [], 'they spoke 4:50 in');
+  await at(4 * MIN + 52_980 + 5 * MIN);
+  assert.deepEqual(hangups, [DEAD_TRANSFER]);
+});
+
+test('a hold after a menu key is never hung up on for silence: it only gets no time past the limit (deadHold)', async (t) => {
+  const { h, at, hangups, words } = await menuThenTalk(t, true, (ms) => ({ them: ms < 53_000 }));
+  await at(52_000);
+  await words('them', 'Please hold while I check on that.');
+  assert.equal(h.session.hold.holding(), true);
+  for (const ms of [6 * MIN, 10 * MIN]) await at(ms);
+  assert.deepEqual(hangups, []);
+});
+
 test('a queue that answers with music and no words is a hold from pickup, and gets its extension at the time limit', async (t) => {
   // call_7ndix2v08odmh1g1 (Dec 6): Apple Omotesando answered, the carrier heard an automated
   // greeting, and then only music. With nothing said, no hold was counted: 22 minutes billed at full
