@@ -56,7 +56,7 @@ test('a call from another line is filed as the callback of the task its caller t
   const row = (await h.row())!;
   assert.deepEqual({ business: row.business, goal: row.goal, callback_for: row.callback_for, result: row.result }, { business: 'Rosa Cafe', goal: 'book a table for two', callback_for: 'call_task', result: 'done' });
   assert.equal('task' in JSON.parse(row.outcome!), false, 'the outcome keeps only what happened');
-  assert.deepEqual(await calls(h.db).unfinished('acct_alice'), []);
+  assert.deepEqual(await calls(h.db).openTasks('acct_alice', NUMBER), []);
 });
 
 test("a call that wasn't about any open task stays a message, and the task stays open", async () => {
@@ -65,7 +65,36 @@ test("a call that wasn't about any open task stays a message, and the task stays
   await writeRecap(h.env, 'call_in');
   const row = (await h.row())!;
   assert.deepEqual({ business: row.business, callback_for: row.callback_for }, { business: 'incoming call', callback_for: null });
-  assert.deepEqual((await calls(h.db).unfinished('acct_alice')).map((r) => r.id), ['call_task']);
+  assert.deepEqual((await calls(h.db).openTasks('acct_alice', NUMBER)).map((r) => r.id), ['call_task']);
+});
+
+test('a call offered more than 100 open tasks is still filed under the one it was about: D1 binds at most 100 parameters', async () => {
+  // A busy line had 114 open tasks (Dec 14, 2026), all offered to an incoming call now.
+  const h = await harness({ result: 'done', summary: 'Shop 107 gave the quote.', details: [], task: 108 });
+  const ids = ['call_task'];
+  for (let i = 0; i < 119; i++) {
+    const id = `call_shop${i}`;
+    ids.push(id);
+    await h.db
+      .prepare(`INSERT INTO calls (id, account_id, direction, to_number, from_number, business, goal, brief, status, hold_cents, outcome, created_at) VALUES (?, 'acct_alice', 'outbound', ?, ?, ?, 'get a quote', '{}', 'completed', 0, ?, 0)`)
+      .bind(id, `+1415556${String(1000 + i)}`, NUMBER, `Shop ${i}`, JSON.stringify({ result: 'voicemail', summary: 'left a voicemail' }))
+      .run();
+  }
+  await h.db.prepare(`UPDATE calls SET callback_tasks = ? WHERE id = 'call_in'`).bind(JSON.stringify(ids)).run();
+  const prepare = h.db.prepare.bind(h.db);
+  h.db.prepare = ((sql: string) => {
+    const statement = prepare(sql);
+    const bind = statement.bind.bind(statement);
+    statement.bind = (...args: unknown[]) => {
+      if (args.length > 100) throw new Error('D1_ERROR: too many SQL variables');
+      return bind(...args);
+    };
+    return statement;
+  }) as typeof h.db.prepare;
+  await writeRecap(h.env, 'call_in');
+  assert.match(h.sent[0]!.input, /^108\. Shop 106: get a quote$/m);
+  const row = (await h.row())!;
+  assert.deepEqual({ business: row.business, callback_for: row.callback_for }, { business: 'Shop 106', callback_for: 'call_shop106' });
 });
 
 test('a call with no open task to offer, or one already filed as a callback, is recapped as before', async () => {

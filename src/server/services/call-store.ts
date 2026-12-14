@@ -4,6 +4,7 @@
  * change there does not redeploy it, which locks out new calls for a few minutes each time.
  */
 import { newId, now } from '../lib/ids';
+import type { OpenTask } from '../voice/prompt';
 import { accounts } from './accounts';
 
 export type CallStatus = 'queued' | 'dialing' | 'in_progress' | 'completed' | 'no_answer' | 'busy' | 'failed' | 'canceled';
@@ -124,13 +125,27 @@ export const OPEN_RESULTS: Outcome['result'][] = ['voicemail', 'call_back_later'
 export const CALLBACK_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 /**
- * The unfinished tasks an incoming call may be about, newest first, one per business number
- * (three voicemails to one office are one task). The caller's own number goes first.
+ * An unfinished task an incoming call is offered (openTasksStatement). Its brief and last outcome
+ * come only with the tasks the line is told in full; the rest go by name until one is brought up.
  */
-export function openTasks<T extends Pick<CallRow, 'to_number' | 'created_at'>>(rows: T[], from: string): T[] {
-  const seen = new Set<string>();
-  const unique = [...rows].sort((a, b) => b.created_at - a.created_at).filter((r) => !seen.has(r.to_number) && seen.add(r.to_number));
-  return [...unique.filter((r) => r.to_number === from), ...unique.filter((r) => r.to_number !== from)];
+export type OfferedTask = Pick<CallRow, 'id' | 'to_number' | 'business' | 'goal' | 'created_at' | 'zdr'> & { brief: string | null; outcome: string | null };
+
+/** A task the line is told in full: what it may share and agree to, and how it went last time. */
+export type TaskInFull = OfferedTask & { brief: string };
+
+/** A task as the line is told it (voice/prompt.ts taskBlock); `caller` is the number calling in. */
+export function openTaskOf(t: TaskInFull, caller: string): OpenTask {
+  const b = JSON.parse(t.brief) as Brief;
+  return {
+    business: t.business,
+    goal: t.goal,
+    onBehalfOf: b.on_behalf_of,
+    facts: b.facts,
+    flexibility: b.flexibility,
+    when: new Date(t.created_at).toISOString().slice(0, 10),
+    lastResult: t.outcome ? (JSON.parse(t.outcome) as Outcome).summary : null,
+    theirs: t.to_number === caller,
+  };
 }
 
 /**
@@ -300,38 +315,77 @@ export function callStore(db: D1Database) {
       return db.prepare(`SELECT * FROM calls WHERE telnyx_call_control_id = ?`).bind(controlId).first<CallRow>();
     },
 
-    /** Outbound calls whose task is still open (see OPEN_RESULTS) and that nothing later finished. */
-    async unfinished(accountId: string, at = now()): Promise<CallRow[]> {
-      const { results } = await this.unfinishedStatement(accountId, at).all<CallRow>();
+    /** openTasksStatement's tasks, all of them told by name (none in full). */
+    async openTasks(accountId: string, line: string, caller = '', inFull = 0, at = now()): Promise<OfferedTask[]> {
+      const { results } = await this.openTasksStatement(accountId, line, caller, inFull, at).all<OfferedTask>();
       return results;
     },
 
-    /** unfinished's statement, to read in a batch with others. */
-    unfinishedStatement(accountId: string, at = now()): D1PreparedStatement {
+    /**
+     * Every task an incoming call to `line` from `caller` may be about: outbound calls placed from
+     * that line whose task is still open (OPEN_RESULTS) and that nothing later finished, one per
+     * business number (three voicemails to one office are one task, its newest), in the order the
+     * line hears them: the one placed to the caller's own number first, then newest first. The first
+     * `inFull` carry their brief and last outcome (TaskInFull); the rest are told by name only.
+     *
+     * There is no cap: a business calling back about a quote it was asked for three days before was
+     * 42nd of its line's 114 open tasks, and taken for a stranger while the line knew only the 3
+     * newest, out of the account's 20 newest across all its lines (call_nmkemvpviz1uoza8, Dec 14,
+     * 2026). What finished a task is found through indexes (calls_callback_for, calls_number) rather
+     * than every later call of the account, so a busy account's line still answers in time: a task's
+     * callbacks are its own account's and come after it, so callback_for alone finds them.
+     */
+    openTasksStatement(accountId: string, line: string, caller: string, inFull: number, at = now()): D1PreparedStatement {
       return db
         .prepare(
-          `SELECT c.* FROM calls c
-           WHERE c.account_id = ?1 AND c.direction = 'outbound' AND c.created_at > ?2
-             AND json_extract(c.outcome, '$.result') IN (${OPEN_RESULTS.map((r) => `'${r}'`).join(', ')})
-             AND NOT EXISTS (
-               SELECT 1 FROM calls d
-               WHERE d.account_id = c.account_id AND d.created_at > c.created_at
-                 AND json_extract(d.outcome, '$.result') = 'done'
-                 AND (d.callback_for = c.id OR (d.direction = 'outbound' AND d.to_number = c.to_number)))
-           ORDER BY c.created_at DESC LIMIT 20`,
+          `WITH open AS (
+             SELECT c.id, c.to_number, c.created_at, ROW_NUMBER() OVER (PARTITION BY c.to_number ORDER BY c.created_at DESC) AS nth
+             FROM calls c
+             WHERE c.account_id = ?1 AND c.direction = 'outbound' AND c.from_number = ?2 AND c.created_at > ?3
+               AND json_extract(c.outcome, '$.result') IN (${OPEN_RESULTS.map((r) => `'${r}'`).join(', ')})
+               AND NOT EXISTS (SELECT 1 FROM calls d WHERE d.callback_for = c.id AND json_extract(d.outcome, '$.result') = 'done')
+               AND NOT EXISTS (
+                 SELECT 1 FROM calls d
+                 WHERE d.to_number = c.to_number AND d.created_at > c.created_at AND d.account_id = c.account_id
+                   AND d.direction = 'outbound' AND json_extract(d.outcome, '$.result') = 'done')),
+           heard AS (SELECT id, ROW_NUMBER() OVER (ORDER BY to_number = ?4 DESC, created_at DESC) AS n FROM open WHERE nth = 1)
+           SELECT c.id, c.to_number, c.business, c.goal, c.created_at, c.zdr,
+             CASE WHEN h.n <= ?5 THEN c.brief END AS brief, CASE WHEN h.n <= ?5 THEN c.outcome END AS outcome
+           FROM heard h JOIN calls c ON c.id = h.id
+           ORDER BY h.n`,
         )
-        .bind(accountId, at - CALLBACK_WINDOW_MS);
+        .bind(accountId, line, at - CALLBACK_WINDOW_MS, caller, inFull);
     },
 
-    /** The unfinished tasks an incoming call was offered (callback_tasks), in the order it heard them, while their content is kept. */
-    async offeredTasks(row: Pick<CallRow, 'account_id' | 'callback_tasks'>): Promise<CallRow[]> {
+    /**
+     * One of the tasks an incoming call was offered by name, in full, to bring up mid-call
+     * (voice/session.ts open_task): only the call's own account's, and only while its content is kept.
+     */
+    async offeredTask(callId: string, taskId: string): Promise<TaskInFull | null> {
+      return db
+        .prepare(
+          `SELECT t.id, t.to_number, t.business, t.goal, t.created_at, t.zdr, t.brief, t.outcome
+           FROM calls t JOIN calls me ON me.account_id = t.account_id
+           WHERE me.id = ?1 AND t.id = ?2 AND t.direction = 'outbound' AND t.purged_at IS NULL`,
+        )
+        .bind(callId, taskId)
+        .first<TaskInFull>();
+    },
+
+    /**
+     * The unfinished tasks an incoming call was offered (callback_tasks), in the order it heard them,
+     * while their content is kept. The ids go as one JSON parameter: D1 binds at most 100, and a busy
+     * line offers more tasks than that.
+     */
+    async offeredTasks(row: Pick<CallRow, 'account_id' | 'callback_tasks'>): Promise<Pick<CallRow, 'id' | 'business' | 'goal'>[]> {
       const ids = row.callback_tasks ? (JSON.parse(row.callback_tasks) as string[]) : [];
       if (!ids.length) return [];
       const { results } = await db
-        .prepare(`SELECT * FROM calls WHERE account_id = ? AND purged_at IS NULL AND id IN (${ids.map(() => '?').join(', ')})`)
-        .bind(row.account_id, ...ids)
-        .all<CallRow>();
-      return ids.flatMap((id) => results.filter((r) => r.id === id));
+        .prepare(`SELECT id, business, goal FROM calls WHERE account_id = ?1 AND purged_at IS NULL AND id IN (SELECT value FROM json_each(?2))`)
+        .bind(row.account_id, JSON.stringify(ids))
+        .all<Pick<CallRow, 'id' | 'business' | 'goal'>>();
+      const byId = new Map(results.map((r) => [r.id, r]));
+      return ids.flatMap((id) => byId.get(id) ?? []);
     },
 
     /** Callbacks that picked up this call's task. */

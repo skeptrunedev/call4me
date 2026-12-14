@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Raindrop, type Interaction } from 'raindrop-ai';
-import { ACTIVE, callStore, ceilingAt, LIMITS, redact, type CallRow, type TranscriptLine } from '../services/call-store';
+import { ACTIVE, callStore, ceilingAt, LIMITS, openTaskOf, redact, type CallRow, type TranscriptLine } from '../services/call-store';
 import { callEnded, streamSlotTaken, telnyx } from '../lib/telnyx';
 import { beepFrames, dtmfFrames, FRAME_MS, pcmuAudible, pcmuMs } from './dtmf';
 import { FillerGate, TALKING_MS, type GateOut, type Line } from './filler-gate';
@@ -10,10 +10,10 @@ import { Playout } from './playout';
 import { asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, greetingWaitingUnflagged, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress } from './handoff';
 import { alreadyUnreachable, callerHoldsFor, joinDelay, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, ringingMessage, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
 import { HoldMeter, type HoldChange } from './hold';
-import { correction, NumberGuard, type Misread } from './number-guard';
+import { correction, NumberGuard, numbersToRead, type Misread } from './number-guard';
 import { heardTwice, RepeatGuard } from './repeat-guard';
 import { midConversation } from './time-limit';
-import { BACK_OFFICE_TOOLS } from './prompt';
+import { BACK_OFFICE_TOOLS, backOfficeTaskLine, OPEN_TASK_TOOL, taskBlock, taskBroughtUp } from './prompt';
 import { EDGE_COLO_HEADER } from './stub';
 import { answeredAfterScreener, INITIAL_MACHINE_STATE, MACHINE_GUIDANCE, machineTransition, screenerAskedRecently, SCREENING_NOTE, voicemailGreeting, type MachineEvent, type MachineGuidance, type MachineState } from './voicemail';
 
@@ -280,6 +280,12 @@ export interface SessionSetup {
   zdr?: boolean;
   /** The numbers in the caller's task and its callback number, to check its readings of them against (number-guard.ts). */
   numbers?: string[];
+  /**
+   * An incoming call's open tasks told to its back office by name only (services/dialer.ts
+   * answerInbound): task number `first` is ids[0]. open_task brings one to the caller, in full;
+   * `opened` are the ones brought up so far.
+   */
+  taskLookup?: { first: number; ids: string[]; opened?: string[] };
 }
 
 type Stored = SessionSetup;
@@ -1099,7 +1105,7 @@ export class VoiceSession extends DurableObject<Env> {
           responses: {
             model: this.env.BACK_OFFICE_MODEL || 'gpt-5.5',
             instructions: s.backOffice,
-            tools: BACK_OFFICE_TOOLS,
+            tools: s.taskLookup ? [...BACK_OFFICE_TOOLS, OPEN_TASK_TOOL] : BACK_OFFICE_TOOLS,
             tool_choice: 'auto',
             parallel_tool_calls: false,
             reasoning: { effort: 'low' },
@@ -2174,6 +2180,9 @@ export class VoiceSession extends DurableObject<Env> {
       case 'ask_user':
         output = await this.askUser(s, String(args.question ?? '').slice(0, 1000));
         break;
+      case 'open_task':
+        output = await this.openTask(s, Number(args.task));
+        break;
       case 'press_digits': {
         const digits = String(args.digits ?? '').replace(/[^0-9*#wW]/g, '').slice(0, 32);
         output = 'no valid digits';
@@ -2212,6 +2221,33 @@ export class VoiceSession extends DurableObject<Env> {
       this.lastHandoffAt = Date.now();
       this.sendLive({ type: 'response.create' });
     }
+  }
+
+  /**
+   * Bring the caller one of the open tasks its back office knew by name only (taskLookup), the one
+   * whoever called turned out to be about: it joins the line's instructions in full, stays in them
+   * for any session that takes the call over, and its numbers are checked as the caller reads them.
+   * Only a task offered to this call, of its own account, with its content still kept.
+   */
+  private async openTask(s: Stored, n: number): Promise<string> {
+    const lookup = s.taskLookup;
+    const id = lookup && Number.isInteger(n) ? lookup.ids[n - lookup.first] : undefined;
+    if (!lookup || !id) return `there is no task ${Number.isInteger(n) ? `${n} ` : ''}to bring up; take a message instead`;
+    if (lookup.opened?.includes(id)) return `task ${n} is already with the assistant`;
+    const row = await callStore(this.env.DB).offeredTask(s.callId, id);
+    // A call without zero data retention is never offered one placed with it (answerInbound); a row changed since isn't brought up either.
+    if (!row || (row.zdr === 1 && !s.zdr)) return `task ${n} is no longer available; take a message instead`;
+    const task = openTaskOf(row, '');
+    const block = taskBlock(task, n - 1);
+    const numbers = numbersToRead([task.goal, task.facts, task.flexibility], []);
+    s.instructions = `${s.instructions}\n\n${block}`;
+    s.backOffice = `${s.backOffice}\nBrought up on this call: ${backOfficeTaskLine(task, n)}`;
+    s.numbers = [...(s.numbers ?? []), ...numbers];
+    lookup.opened = [...(lookup.opened ?? []), id];
+    this.numberGuard.learn(numbers);
+    await this.ctx.storage.put('setup', s);
+    this.sendLive({ type: 'session.instructions.append', delegation_id: null, content: taskBroughtUp(block) });
+    return `task ${n}'s details are with the assistant now; it finishes the task with the caller`;
   }
 
   /** Whether keys go as tones in our own audio, not as Telnyx's RFC 2833 events (keysSwapped flips the call's default). */

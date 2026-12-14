@@ -454,6 +454,8 @@ interface InboundBrief extends Who {
   tasks: OpenTask[];
   /** True when the first task is known to be this call's (the caller's number matches, or it's the only one). */
   likely: boolean;
+  /** The back office can bring up more unfinished tasks than `tasks` (inboundBackOfficeInstructions, open_task). */
+  moreTasks?: boolean;
   /** The owner is calling from their own phone (their profile's or a verified one), not a business. */
   ownerCalling?: boolean;
   /** Calls placed from the number they rang; `theirs` when placed to the number now calling in. */
@@ -481,7 +483,8 @@ ${standing}
 /** Marks a call or task placed to the number now calling in. */
 const THEIRS = ', to the number calling you now';
 
-function taskBlock(t: OpenTask, i: number): string {
+/** A task as the line is told it in full: the first few up front, any other once brought up (open_task). */
+export function taskBlock(t: OpenTask, i: number): string {
   return `## Task ${i + 1}: ${t.business}, for ${t.onBehalfOf} (called ${t.when}${t.theirs ? THEIRS : ''})
 Task: ${readableNumbers(t.goal)}
 ${t.lastResult ? `Last time: ${t.lastResult}\n` : ''}What you can share if it comes up:
@@ -567,7 +570,10 @@ Anyone can ring this number. Until the caller has shown which call is theirs, yo
 ${firstTask}
 
 ${o.tasks.map(taskBlock).join('\n\n')}
-
+${o.moreTasks ? `
+# Other unfinished tasks
+${o.owner} has more unfinished tasks than these, and the back office can look any of them up. Once the caller has said who they are, if it's none of the tasks above, say "One sec, let me pull that up." and hand off. If it finds theirs, you'll be given it: finish it the way the next section says. If it finds none, take a message. Never mention that there are other tasks or how many.
+` : ''}
 # Finish the task on this call
 - When they say who they are and it's a task's business, or the task went to the number calling you now, pick it up right away: "Oh great, thanks for calling back! Yeah, I called about ${o.tasks.length === 1 ? `${o.tasks[0].goal.replace(/\.$/, '')}` : 'getting that set up'}."
 - Then do the task exactly as you would have on the first call: answer their questions from the facts, and accept anything within what you can agree to.
@@ -623,11 +629,46 @@ Never say tool names out loud or mention a back office.`;
  * to ring the owner on, connect_person only finds that out mid-call: call_fs6ise7lblkcs2xo's line
  * promised a dealer the owner was coming and stalled on "still waiting" for two minutes.
  */
-export function inboundBackOfficeInstructions(owner: string, tasks: OpenTask[] = [], standing: string | null = null, reachable = true): string {
+export function inboundBackOfficeInstructions(owner: string, tasks: OpenTask[] = [], standing: string | null = null, reachable = true, listed: ListedTask[] = []): string {
   const allowed = standing ? `\n\n${owner}'s standing instructions for answered calls. What they allow needs no ask_user: press_digits for it at once.\n${standing}` : '';
-  const context = tasks.length ? `\n\nUnfinished tasks the assistant may be finishing on this call:\n${tasks.map((t, i) => `${i + 1}. ${t.business} for ${t.onBehalfOf}: ${t.goal} Allowed without asking: ${t.flexibility.trim() || '(only exactly the task)'}`).join('\n')}` : '';
+  const context = tasks.length ? `\n\nUnfinished tasks the assistant may be finishing on this call:\n${tasks.map((t, i) => backOfficeTaskLine(t, i + 1)).join('\n')}` : '';
+  const more = listed.length
+    ? `\n\nMore unfinished tasks, which the assistant doesn't have. When it hands off to pull one up, find the one the caller showed is theirs (they named its business or person, or what it was about) and call open_task with its number. If none clearly fits, say in a few words that there's no task for them, so the assistant takes a message. Never name or list these tasks.\n${listed.map(listedTaskLine).join('\n')}`
+    : '';
   const ring = reachable ? '' : ` Never use connect_person: there is no phone to ring ${owner} on.`;
-  return `You are the silent back office for a call ${owner}'s assistant is answering. When the assistant hands off: if the call is over, end_call (the recap is written from the transcript afterwards); if a question needs ${owner}, ask_user (the answer goes straight to the assistant).${ring} ${SPOKEN_TEXT_RULE}${allowed}${context}`;
+  return `You are the silent back office for a call ${owner}'s assistant is answering. When the assistant hands off: if the call is over, end_call (the recap is written from the transcript afterwards); if a question needs ${owner}, ask_user (the answer goes straight to the assistant).${ring} ${SPOKEN_TEXT_RULE}${allowed}${context}${more}`;
+}
+
+/** A task the back office knows the assistant may be finishing: up front, or brought up mid-call (open_task). */
+export function backOfficeTaskLine(t: OpenTask, n: number): string {
+  return `${n}. ${t.business} for ${t.onBehalfOf}: ${t.goal} Allowed without asking: ${t.flexibility.trim() || '(only exactly the task)'}`;
+}
+
+/**
+ * An unfinished task an incoming call is offered by name only: its back office brings it up once the
+ * caller turns out to be about it (open_task). One line had 114 open, at a median of 3,400
+ * characters each in full (Dec 14, 2026), so only the first few are told in full.
+ */
+export interface ListedTask {
+  /** Its number, after the tasks told in full. */
+  n: number;
+  business: string;
+  /** "2026-09-28" */
+  when: string;
+  goal: string;
+}
+
+/** What it was about, enough to match a caller who names the subject rather than the business. */
+const GOAL_GIST_CHARS = 100;
+
+function listedTaskLine(t: ListedTask): string {
+  const gist = t.goal.length > GOAL_GIST_CHARS ? `${t.goal.slice(0, GOAL_GIST_CHARS).trimEnd()}…` : t.goal;
+  return `${t.n}. ${t.business} (called ${t.when}): ${gist}`;
+}
+
+/** What the line is told when the back office brings up a task the caller is about (open_task). */
+export function taskBroughtUp(block: string): string {
+  return `The back office found the task this caller is about. Pick it up now, the way "Finish the task on this call" says:\n\n${block}`;
 }
 
 /** Function tools for the Responses back office (the Responses API's function tool shape). */
@@ -669,3 +710,16 @@ export const BACK_OFFICE_TOOLS = [
     },
   },
 ] as const;
+
+/** The back office's tool for an incoming call offered more tasks than it was told in full (ListedTask). */
+export const OPEN_TASK_TOOL = {
+  type: 'function',
+  name: 'open_task',
+  description:
+    "Bring one of the more unfinished tasks listed in your instructions to the assistant, once the caller has shown it is theirs. Its details go to the assistant, which then finishes it with the caller.",
+  parameters: {
+    type: 'object',
+    properties: { task: { type: 'integer', description: "The task's number in the list." } },
+    required: ['task'],
+  },
+} as const;

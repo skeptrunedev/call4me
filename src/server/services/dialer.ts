@@ -4,7 +4,7 @@ import { hmacHex } from '../lib/keys';
 import { checkDialable, type PhoneCheck } from '../lib/phone';
 import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { telnyx, TelnyxError } from '../lib/telnyx';
-import { backOfficeInstructions, callInstructions, inboundBackOfficeInstructions, inboundInstructions, type OpenTask } from '../voice/prompt';
+import { backOfficeInstructions, callInstructions, inboundBackOfficeInstructions, inboundInstructions } from '../voice/prompt';
 import { numbersToRead } from '../voice/number-guard';
 import type { SessionSetup } from '../voice/session';
 import { sessionFor } from '../voice/stub';
@@ -14,7 +14,7 @@ import { answeringAccountId, NumberError, numbers, ringablePhone } from './numbe
 import { EEA } from '../lib/coverage';
 import { profileOf, profiles } from './profiles';
 import { accentOf, answeringInstructionsOf, assistantNameOf, namePronunciationOf, voiceOf, type Profile, type Surface } from './intake';
-import { calls, CallError, LIMITS, likelyTask, localTimeIn, openTasks, SECRET_MASK, todayUtc, zdrOf, type Brief, type CallRow, type Outcome, type PlaceCallInput } from './calls';
+import { calls, CallError, LIMITS, likelyTask, localTimeIn, openTaskOf, SECRET_MASK, todayUtc, zdrOf, type Brief, type CallRow, type OfferedTask, type Outcome, type PlaceCallInput, type TaskInFull } from './calls';
 import { analytics } from './analytics';
 import { errorText } from '../lib/errors';
 
@@ -305,6 +305,13 @@ export async function placeCall(
  */
 export const callbackMinutes = (balanceCents: number, priceCents: number) => Math.min(LIMITS.defaultMinutes, Math.floor(balanceCents / priceCents));
 
+/**
+ * How many open tasks an incoming call is told in full, the caller's own number's first: a brief runs
+ * to 3,400 characters at the median. Any others go to its back office by name, to bring up the one
+ * the caller turns out to be about (call-store.ts openTasksStatement, voice/prompt.ts ListedTask).
+ */
+const TASKS_IN_FULL = 3;
+
 /** The rows one statement of a D1 batch read. */
 const rowsOf = <T>(read: D1Result) => read.results as T[];
 
@@ -350,11 +357,11 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
       return;
     }
     const db = calls(env.DB);
-    const [accountRead, balanceRead, profileRead, unfinishedRead, recentRead, earlierRead, verifiedRead, latestRead] = await env.DB.batch([
+    const [accountRead, balanceRead, profileRead, openRead, recentRead, earlierRead, verifiedRead, latestRead] = await env.DB.batch([
       accounts(env.DB).byIdStatement(accountId),
       accounts(env.DB).balanceStatement(accountId),
       profiles(env.DB).getStatement(accountId),
-      db.unfinishedStatement(accountId),
+      db.openTasksStatement(accountId, opts.to, opts.from, TASKS_IN_FULL),
       // A callback only knows the calls placed from the number it rang, and answers as they were made:
       // an account calling for several companies gives each its own number.
       env.DB.prepare(
@@ -385,7 +392,9 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
     // A business calling back after a voicemail gets the original task finished, not a message taken.
     // Only a call from the number a task went to is that task's callback from the start (likelyTask);
     // any other caller is offered the tasks, and the recap files it under the one it was about.
-    const tasks = ownerCalling ? [] : openTasks(rowsOf<CallRow>(unfinishedRead).filter((r) => r.from_number === opts.to), opts.from).slice(0, 3);
+    // The first few are told in full (openTasksStatement gives them their briefs); the rest by name.
+    const offered = ownerCalling ? [] : rowsOf<OfferedTask>(openRead);
+    const tasks = offered.slice(0, TASKS_IN_FULL) as TaskInFull[];
     const likely = likelyTask(tasks, opts.from);
     // Zero data retention when the account has it on, or when a task this call may finish was placed
     // with it (services/zdr.ts): what was kept private on the first call stays private on its callback.
@@ -399,19 +408,8 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
     const keeps = (r: { zdr: number }) => zdr === 1 || r.zdr !== 1;
     const recent = rowsOf<{ business: string; goal: string; outcome: string | null; created_at: number; theirs: number; zdr: number }>(recentRead).filter(keeps);
     const [earlier] = rowsOf<{ business: string; zdr: number }>(earlierRead).filter(keeps);
-    const openTask = (r: CallRow): OpenTask => {
-      const b = JSON.parse(r.brief) as Brief;
-      return {
-        business: r.business,
-        goal: r.goal,
-        onBehalfOf: b.on_behalf_of,
-        facts: b.facts,
-        flexibility: b.flexibility,
-        when: new Date(r.created_at).toISOString().slice(0, 10),
-        lastResult: r.outcome ? (JSON.parse(r.outcome) as Outcome).summary : null,
-        theirs: r.to_number === opts.from,
-      };
-    };
+    // The tasks told by name only: one placed with zero data retention lends a call without it nothing, as above.
+    const listed = offered.slice(TASKS_IN_FULL).filter(keeps);
 
     // Credits up front here too: the callback holds what it may cost before it is answered.
     const maxMinutes = callbackMinutes(funds, price);
@@ -443,7 +441,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
           opts.controlId,
           holdCents,
           likely?.id ?? null,
-          tasks.length ? JSON.stringify(tasks.map((t) => t.id)) : null,
+          tasks.length ? JSON.stringify([...tasks, ...listed].map((t) => t.id)) : null,
           zdr,
           now(),
           `hold:${id}`,
@@ -469,8 +467,8 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
     const callbackNumber = likelyBrief?.callback_number ?? (ownPhone?.ok ? ownPhone.e164 : opts.to);
     // Answered calls are recorded unless zero data retention is on, and the line says so when asked.
     const recorded = zdr !== 1;
-    // openTasks put the one placed to this caller's number, the likely one, first.
-    const open = tasks.map(openTask);
+    // openTasksStatement put the one placed to this caller's number, the likely one, first.
+    const open = tasks.map((t) => openTaskOf(t, opts.from));
     // Asked for a person, the line rings whoever the returned call named to join (connect_number), else the owner.
     const joinPhone = likelyBrief?.connect_number ?? ringable;
     const joinName = likelyBrief?.connect_name ?? null;
@@ -488,6 +486,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
         callbackNumber,
         tasks: open,
         likely: Boolean(likely),
+        moreTasks: listed.length > 0,
         ownerCalling,
         localTime: localTimeIn(likelyBrief?.timezone ?? null),
         today: todayUtc(),
@@ -500,7 +499,14 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
           theirs: Boolean(r.theirs),
         })),
       }),
-      backOffice: inboundBackOfficeInstructions(owner, open, answeringInstructionsOf(profile), Boolean(joinPhone)),
+      backOffice: inboundBackOfficeInstructions(
+        owner,
+        open,
+        answeringInstructionsOf(profile),
+        Boolean(joinPhone),
+        listed.map((t, i) => ({ n: tasks.length + i + 1, business: t.business, when: new Date(t.created_at).toISOString().slice(0, 10), goal: t.goal })),
+      ),
+      taskLookup: listed.length ? { first: tasks.length + 1, ids: listed.map((t) => t.id) } : undefined,
       inbandKeys: inbandKeysFor(opts.from),
       // Whoever called hears the key go in (a collect call's "press 1 to accept"): send_dtmf alone is silent to a person.
       keyBeep: true,

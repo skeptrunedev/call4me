@@ -206,7 +206,16 @@ export class NumberGuard {
   private theirs = '';
   private corrections = new Map<string, number>();
 
-  constructor(private readonly numbers: string[]) {}
+  private readonly numbers: string[];
+
+  constructor(numbers: string[]) {
+    this.numbers = [...numbers];
+  }
+
+  /** More numbers to check, from a task brought up mid-call (session.ts openTask). */
+  learn(more: string[]): void {
+    this.numbers.push(...more);
+  }
 
   caller(delta: string): Misread[] {
     if (!this.numbers.length) return [];

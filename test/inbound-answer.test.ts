@@ -216,6 +216,87 @@ test("a call from a number no task went to is offered the open task, never filed
   assert.deepEqual({ ...matched }, { business: 'Rosa Cafe', callback_for: 'call_task', callback_tasks: '["call_task"]' });
 });
 
+/** Open tasks: a voicemail left `daysAgo` days ago on `line`, to `to`. */
+async function openTask(h: Awaited<ReturnType<typeof harness>>, id: string, business: string, to: string, daysAgo: number, line = NUMBER, zdr = 0) {
+  const at = Date.now() - daysAgo * 86_400_000;
+  await h.run(
+    `INSERT INTO calls (id, account_id, direction, to_number, from_number, business, goal, brief, status, hold_cents, outcome, answered_at, created_at, zdr) VALUES (?, 'acct_alice', 'outbound', ?, ?, ?, ?, ?, 'completed', 0, ?, ?, ?, ?)`,
+    id,
+    to,
+    line,
+    business,
+    `get a quote from ${business}`,
+    JSON.stringify({ on_behalf_of: 'Alice', facts: `${business} account 4417`, flexibility: 'any weekday', timezone: null, max_minutes: 30 }),
+    JSON.stringify({ result: 'voicemail', summary: 'left a voicemail' }),
+    at,
+    at,
+    zdr,
+  );
+}
+
+test('a call to a busy line can reach every open task on it, not only the three newest, however many tasks newer on other lines', async () => {
+  // call_nmkemvpviz1uoza8 (Dec 14, 2026): a business called back about a quote it was asked for three
+  // days before, 42nd of the line's 114 open tasks. The line heard only its three newest, and those
+  // came out of the account's 20 newest across all its lines, so it took a message.
+  const h = await harness();
+  for (let i = 0; i < 24; i++) await openTask(h, `call_other${i}`, `Other Line Shop ${i}`, `+1415555${String(1000 + i)}`, 0.5, '+14155550177');
+  await openTask(h, 'call_bay', 'Bay Dental', '+14155550201', 1);
+  await openTask(h, 'call_bakery', 'Corner Bakery', '+14155550202', 2);
+  await openTask(h, 'call_pine', 'Pine Vet', '+14155550203', 3);
+  await openTask(h, 'call_elm', 'Elm Street Electric', '+14155550204', 5);
+  // An older voicemail to the same office is the same task.
+  await openTask(h, 'call_elm_first', 'Elm Street Electric', '+14155550204', 6);
+  await h.answer('+14155550188');
+
+  const row = (await h.db.prepare(`SELECT callback_for, callback_tasks FROM calls WHERE direction = 'inbound'`).first<{ callback_for: string | null; callback_tasks: string }>())!;
+  assert.equal(row.callback_for, null);
+  assert.deepEqual(JSON.parse(row.callback_tasks), ['call_task', 'call_bay', 'call_bakery', 'call_pine', 'call_elm']);
+
+  const setup = h.setup()!;
+  // The line is told the three newest in full, and only that it can have more looked up.
+  const instructions = String(setup.instructions);
+  assert.match(instructions, /## Task 1: Rosa Cafe[\s\S]*## Task 2: Bay Dental[\s\S]*## Task 3: Corner Bakery/);
+  assert.doesNotMatch(instructions, /## Task \d+: (Pine Vet|Elm Street Electric)|Other Line Shop/);
+  assert.match(instructions, /# Other unfinished tasks\n[\s\S]*say "One sec, let me pull that up\." and hand off/);
+  // Its back office has the rest by name, to bring up the one the caller is about.
+  const backOffice = String(setup.backOffice);
+  assert.match(backOffice, /^4\. Pine Vet \(called \d{4}-\d{2}-\d{2}\): get a quote from Pine Vet$/m);
+  assert.match(backOffice, /^5\. Elm Street Electric \(called \d{4}-\d{2}-\d{2}\): get a quote from Elm Street Electric$/m);
+  assert.match(backOffice, /call open_task with its number/);
+  assert.deepEqual(setup.taskLookup, { first: 4, ids: ['call_pine', 'call_elm'] });
+
+  // With three or fewer, there is nothing to look up.
+  const few = await harness();
+  await openTask(few, 'call_bay', 'Bay Dental', '+14155550201', 1);
+  await few.answer('+14155550188');
+  assert.equal(few.setup()!.taskLookup, undefined);
+  assert.doesNotMatch(String(few.setup()!.instructions), /# Other unfinished tasks/);
+  assert.doesNotMatch(String(few.setup()!.backOffice), /open_task/);
+});
+
+test("a task placed with zero data retention is offered for look-up only on a callback that has it too", async () => {
+  // A callback without it is kept and monitored: it hears nothing of a private task, not even its business's name.
+  const kept = await harness();
+  for (const [id, name, days] of [['call_bay', 'Bay Dental', 1], ['call_bakery', 'Corner Bakery', 2], ['call_pine', 'Pine Vet', 3]] as const) {
+    await openTask(kept, id, name, `+1415555020${days}`, days);
+  }
+  await openTask(kept, 'call_clinic', 'Northside Clinic', '+14155550209', 4, NUMBER, 1);
+  await kept.answer('+14155550188');
+  assert.equal(kept.setup()!.zdr, false);
+  assert.doesNotMatch(String(kept.setup()!.backOffice), /Northside/);
+  const offered = (await kept.db.prepare(`SELECT callback_tasks FROM calls WHERE direction = 'inbound'`).first<{ callback_tasks: string }>())!;
+  assert.deepEqual(JSON.parse(offered.callback_tasks), ['call_task', 'call_bay', 'call_bakery', 'call_pine']);
+
+  const private_ = await harness();
+  await private_.run(`UPDATE accounts SET zdr = 1 WHERE id = 'acct_alice'`);
+  for (const [id, name, days] of [['call_bay', 'Bay Dental', 1], ['call_bakery', 'Corner Bakery', 2], ['call_pine', 'Pine Vet', 3]] as const) {
+    await openTask(private_, id, name, `+1415555020${days}`, days);
+  }
+  await openTask(private_, 'call_clinic', 'Northside Clinic', '+14155550209', 4, NUMBER, 1);
+  await private_.answer('+14155550188');
+  assert.match(String(private_.setup()!.backOffice), /^5\. Northside Clinic/m);
+});
+
 test('a callback that may finish a task placed with zero data retention gets it too: 1.5x, not recorded, never monitored', async () => {
   const bodies: Record<string, unknown>[] = [];
   const answerBodies = (h: Awaited<ReturnType<typeof harness>>) => {
