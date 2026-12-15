@@ -53,15 +53,20 @@ export const retryDelayMs = (attempts: number) => Math.min(RETRY_FIRST_MS * 2 **
 export async function purgeZdrCalls(env: Env, at = now()): Promise<number> {
   // A schedule cleanup that fails must not stop the calls' content from being purged.
   await purgeZdrSchedules(env, at).catch((err) => console.error('zero data retention schedule cleanup failed', String(err)));
+  // One SELECT per kind of call due, each through its own partial index (calls_zdr_pending,
+  // calls_delete_pending), which only ever hold the calls still to purge. Asked as one WHERE with an
+  // OR, SQLite could use neither and read every call ever made, every minute: the second biggest load
+  // on D1 the week it refused requests as overloaded (Dec 15, 2026). UNION drops a call due both ways.
   const { results } = await env.DB.prepare(
-    `SELECT id, zdr, telnyx_call_control_id, purge_attempts FROM calls
-      WHERE purged_at IS NULL AND ended_at IS NOT NULL
-        AND ((zdr = 1 AND ended_at < ?) OR delete_requested_at IS NOT NULL)
-        AND (purge_next_at IS NULL OR purge_next_at <= ?)
-      ORDER BY ended_at LIMIT ${BATCH}`,
+    `SELECT id, zdr, telnyx_call_control_id, purge_attempts, ended_at FROM calls
+      WHERE zdr = 1 AND purged_at IS NULL AND ended_at < ?1 AND (purge_next_at IS NULL OR purge_next_at <= ?2)
+     UNION
+     SELECT id, zdr, telnyx_call_control_id, purge_attempts, ended_at FROM calls
+      WHERE delete_requested_at IS NOT NULL AND purged_at IS NULL AND ended_at IS NOT NULL AND (purge_next_at IS NULL OR purge_next_at <= ?2)
+     ORDER BY ended_at LIMIT ${BATCH}`,
   )
     .bind(at - ZDR_KEEP_MS, at)
-    .all<Pick<CallRow, 'id' | 'zdr' | 'telnyx_call_control_id' | 'purge_attempts'>>();
+    .all<Pick<CallRow, 'id' | 'zdr' | 'telnyx_call_control_id' | 'purge_attempts' | 'ended_at'>>();
   let purged = 0;
   for (const row of results) {
     const id = row.id;
