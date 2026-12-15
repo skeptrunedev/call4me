@@ -129,24 +129,37 @@ export const LOST_AFTER_MS = 10 * 60_000;
  * are over: their hangup never reached us (it came before the call row existed, or was lost), so
  * they would hold credits and look live to the voice deploy forever. They end unbilled, since
  * without the hangup the talk time isn't known.
+ *
+ * One still dialing is hung up and ended whatever the carrier says: nothing rings past its timeout
+ * (40s out, seconds to answer one coming in), so LOST_AFTER_MS on it was never answered, or its
+ * answer never reached us or the voice session, and nobody of ours is on it either way. Telnyx kept
+ * answering is_alive true for call_fy0xpa05is539pzm (Dec 15) an hour after its ring timed out, with
+ * no initiated, answered or hangup event ever sent, and the row sat dialing all that time, holding
+ * the account's credits and keeping the voice deploy waiting.
  */
 export async function settleLost(env: Env, at = Date.now()): Promise<number> {
   const { results } = await env.DB.prepare(
-    `SELECT id, direction, to_number, from_number, zdr, telnyx_call_control_id FROM calls WHERE status IN ('dialing', 'in_progress') AND telnyx_call_control_id IS NOT NULL AND created_at < ?`,
+    `SELECT id, direction, status, to_number, from_number, zdr, telnyx_call_control_id FROM calls WHERE status IN ('dialing', 'in_progress') AND telnyx_call_control_id IS NOT NULL AND created_at < ?`,
   )
     .bind(at - LOST_AFTER_MS)
-    .all<Pick<CallRow, 'id' | 'direction' | 'to_number' | 'from_number' | 'zdr' | 'telnyx_call_control_id'>>();
+    .all<Pick<CallRow, 'id' | 'direction' | 'status' | 'to_number' | 'from_number' | 'zdr' | 'telnyx_call_control_id'>>();
   const db = calls(env.DB);
   const carrier = telnyx(env);
   let settled = 0;
   for (const row of results) {
+    const dialing = row.status === 'dialing';
     try {
-      if (await carrier.callAlive(row.telnyx_call_control_id!)) continue;
+      if (dialing) await carrier.hangup(row.telnyx_call_control_id!);
+      else if (await carrier.callAlive(row.telnyx_call_control_id!)) continue;
     } catch (err) {
-      console.error('checking a lost call failed', row.id, errorText(err));
-      continue;
+      // A call the carrier no longer knows is over, as hangup wanted.
+      if (!(dialing && err instanceof TelnyxError && err.status === 404)) {
+        console.error(dialing ? 'hanging up a lost call failed' : 'checking a lost call failed', row.id, errorText(err));
+        continue;
+      }
     }
-    await db.finish(row.id, { status: 'failed', error: 'the carrier ended this call without our hearing its hangup', pricePerMinuteCents: callPrice(env, row), at });
+    const error = dialing ? 'the carrier never said this call was answered or over, long past its ring; call4me hung it up' : 'the carrier ended this call without our hearing its hangup';
+    await db.finish(row.id, { status: 'failed', error, pricePerMinuteCents: callPrice(env, row), at });
     settled++;
   }
   return settled;

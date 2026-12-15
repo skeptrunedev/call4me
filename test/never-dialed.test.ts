@@ -67,6 +67,48 @@ test('the sweep fails never-dialed calls and releases their holds, and leaves li
   assert.equal(await failNeverDialed({ DB: db, PRICE_PER_MINUTE_CENTS: '25' } as unknown as Env, at), 0);
 });
 
+test('a call still dialing long past any ring is hung up and ended unbilled, even with the carrier still calling it alive', async () => {
+  // call_fy0xpa05is539pzm (Dec 15): dialed with a 40s ring timeout, its recording stopped 46s in and
+  // its stream closed at 3 minutes, but Telnyx sent no initiated, answered or hangup event and kept
+  // answering is_alive true. The sweep took its word, and the row sat dialing for an hour, holding
+  // the account's credits and keeping the voice deploy waiting on a call nobody was on.
+  const db = await setup(null);
+  const at = 10 * LOST_AFTER_MS;
+  const old = at - LOST_AFTER_MS - 1;
+  const realFetch = globalThis.fetch;
+  const hungUp: string[] = [];
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const path = decodeURIComponent(new URL(String(input)).pathname.split('/calls/')[1] ?? '');
+    if (init?.method === 'POST' && path.endsWith('/actions/hangup')) {
+      hungUp.push(path.replace('/actions/hangup', ''));
+      return new Response(JSON.stringify({ data: { result: 'ok' } }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ data: { is_alive: true } }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    for (const [id, status, controlId, createdAt, answeredAt] of [
+      ['call_ghost', 'dialing', 'v3:ghost', old, null],
+      ['call_ringing', 'dialing', 'v3:ringing', at - 30_000, null],
+      ['call_talking', 'in_progress', 'v3:talking', old, old + 5_000],
+    ] as const) {
+      await db
+        .prepare(`INSERT INTO calls (id, account_id, direction, to_number, business, goal, brief, status, telnyx_call_control_id, hold_cents, answered_at, created_at) VALUES (?, 'acct_alice', 'outbound', '+14155550123', 'Rosa', 'hours', '{}', ?, ?, 200, ?, ?)`)
+        .bind(id, status, controlId, answeredAt, createdAt)
+        .run();
+      await db.prepare(`INSERT INTO ledger (id, account_id, amount_cents, kind, ref, note, created_at) VALUES (?, 'acct_alice', -200, 'hold', ?, 'hold', 0)`).bind(`h_${id}`, `hold:${id}`).run();
+    }
+    const env = { DB: db, PRICE_PER_MINUTE_CENTS: '25', TELNYX_API_KEY: 'test' } as unknown as Env;
+    assert.equal(await settleLost(env, at), 1);
+    assert.deepEqual(hungUp, ['v3:ghost']);
+    const { results } = await db.prepare(`SELECT id, status, cost_cents, error FROM calls ORDER BY id`).all<{ id: string; status: string; cost_cents: number; error: string | null }>();
+    assert.deepEqual(Object.fromEntries(results.map((r) => [r.id, `${r.status}:${r.cost_cents}`])), { call_ghost: 'failed:0', call_ringing: 'dialing:null', call_talking: 'in_progress:null' });
+    assert.match(results.find((r) => r.id === 'call_ghost')!.error!, /never said this call was answered or over/);
+    assert.equal(await balance(db), 1000 - 600 + 200, 'its hold came back');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test('the sweep ends calls the carrier says are over, unbilled and with their holds released, and leaves live ones alone', async () => {
   const db = await setup(null);
   const at = 10 * LOST_AFTER_MS;
