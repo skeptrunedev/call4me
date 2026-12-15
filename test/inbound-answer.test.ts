@@ -10,7 +10,7 @@ const CALLER = '+14155550123';
  * An account with a number, a task left on the caller's voicemail, and `balance` cents; Telnyx and
  * the voice session record what reaches them, in order, with what the database held at the time.
  */
-async function harness(balance = 1000, opts: { answerFails?: boolean } = {}) {
+async function harness(balance = 1000, opts: { answerFails?: boolean; rejectFails?: boolean } = {}) {
   const db = d1();
   const run = (sql: string, ...args: unknown[]) => db.prepare(sql).bind(...args).run();
   await run(`UPDATE accounts SET display_name = 'Alice' WHERE id = 'acct_alice'`);
@@ -32,7 +32,7 @@ async function harness(balance = 1000, opts: { answerFails?: boolean } = {}) {
   globalThis.fetch = (async (input: string | URL) => {
     const action = new URL(String(input)).pathname.split('/').pop()!;
     events.push(`telnyx ${action} (holds ${await held()}, rows ${await rows()})`);
-    return opts.answerFails && action === 'answer'
+    return (opts.answerFails && action === 'answer') || (opts.rejectFails && action === 'reject')
       ? new Response(JSON.stringify({ errors: [{ code: '90018', detail: 'Call has already ended' }] }), { status: 422, headers: { 'content-type': 'application/json' } })
       : new Response(JSON.stringify({ data: {} }), { headers: { 'content-type': 'application/json' } });
   }) as typeof fetch;
@@ -394,4 +394,15 @@ test("an owner with no phone to ring is never offered: the line says they can't 
   await reachable.answer();
   assert.match(String(reachable.setup()!.instructions), /ring Alice and patch them into this call/);
   assert.doesNotMatch(String(reachable.setup()!.backOffice), /Never use connect_person/);
+});
+
+test('a caller who hangs up before we can turn them away is still recorded for the add-credits email', async () => {
+  // grigsbym06's number (Dec 15): the caller was gone by the time we rejected, Telnyx answered 422,
+  // and the throw skipped recording the refusal, so no email could tell the owner someone called.
+  // The webhook failed too, Telnyx sent it twice more, and the refusal was logged three times.
+  const h = await harness(20, { rejectFails: true });
+  await h.answer();
+  assert.deepEqual(h.events, ['session /preconnect', 'telnyx reject (holds 0, rows 0)', 'session /ended']);
+  const row = await h.db.prepare(`SELECT low_balance_refused_at AS refused FROM accounts WHERE id = 'acct_alice'`).first<{ refused: number | null }>();
+  assert.ok(row?.refused, 'the refusal is recorded');
 });

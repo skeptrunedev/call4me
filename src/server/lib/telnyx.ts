@@ -236,8 +236,17 @@ export function telnyx(env: TelnyxEnv) {
       await call(env, 'POST', `/calls/${encodeURIComponent(callControlId)}/actions/streaming_stop`, {});
     },
 
+    /**
+     * Turn an incoming call away. A caller already gone (422) is the state we wanted, as for hangup:
+     * thrown, it skipped recording the refusal for the owner's add-credits email, failed the webhook,
+     * and Telnyx's retries logged the refusal three times (grigsbym06's number, Dec 15).
+     */
     async reject(callControlId: string): Promise<void> {
-      await call(env, 'POST', `/calls/${encodeURIComponent(callControlId)}/actions/reject`, { cause: 'USER_BUSY' });
+      try {
+        await call(env, 'POST', `/calls/${encodeURIComponent(callControlId)}/actions/reject`, { cause: 'USER_BUSY' });
+      } catch (err) {
+        if (!(err instanceof TelnyxError && err.status === 422)) throw err;
+      }
     },
 
     async hangup(callControlId: string): Promise<void> {
