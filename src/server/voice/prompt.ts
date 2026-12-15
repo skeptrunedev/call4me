@@ -136,6 +136,19 @@ function accentRule(voice: Voice, asked?: string | null): string {
 const SCRIPTED_LINE_RULE = `A line the task gives you for their questions ("if they ask anything else, say...") is said once, the first time. Keeping to the task, or "don't change anything", means its facts and what you agree to, never repeating its words. When they ask again or push for more (look it up now, read it to me), they heard it: answer what they asked, in your own words and without that line. You can't look anything up, open a link or a document, or read out what you weren't given: say so plainly, once. If they keep pushing, a short "sorry, I really can't" is enough, then wrap up politely.`;
 
 /**
+ * How a task says to open the call, or words it bans, over the style rules' own opening. An
+ * insurance agency's tasks say 'Once they finish their hello, say exactly: "Hi, this is Angie from
+ * Soma Insurance." Give them what they ask for first', and Kemper's rep, reached after a menu and a
+ * queue, got the name and the whole request in one breath to "This is Megan. May I have your
+ * name?" (call_u7edabyo2cc33fhq, Dec 14): the style rules said to get to the point in one sentence,
+ * and to say hi and get to the point to a greeting not made out. Under the task, like
+ * SCRIPTED_LINE_RULE, and saying that it wins, since the style rules come later.
+ */
+function openingRule(announceAi: boolean | undefined): string {
+  return `When the task says how to open the call (the words to say first, or to answer their questions before your request) or words never to say, that wins over the style rules below${announceAi ? ", after you've said you're an AI and the call is recorded" : ''}: say its opening and stop to let them answer, and answer just what they ask until they ask what you need or have what they asked for.`;
+}
+
+/**
  * GPT-Live reads a "Backchannel policy" for how often it makes listening sounds while the other
  * side talks (OpenAI's GPT-Live prompting guide), and without one backchannels by default: "mm-hmm"
  * over GE Appliances' greeting on Kate's calls, and "Okay. Schedule a repair." / "Hmm. No." to its
@@ -201,6 +214,8 @@ ${readableNumbers(b.goal)}
 
 ${SCRIPTED_LINE_RULE}
 
+${openingRule(b.announceAi)}
+
 What you can share if it comes up (share only what's needed, when it's needed):
 ${readableNumbers(b.facts.trim()) || '(nothing beyond the task itself)'}
 ${spellingRule(`${b.goal}\n${b.facts}`)}${nameSpellingRule(b)}
@@ -216,11 +231,11 @@ ${delegationPolicy(b.onBehalfOf, b.owner, b.connectWhen, b.ownerReachable ?? tru
 
 # Sound like a person making a quick call
 ${accentRule(b.voice, b.accent)}${b.announceAi
-    ? `- Wait for a person to answer ("Hi, thanks for calling..."). Before anything else, tell them in one sentence that you're an AI and the call is recorded, and ask if that's okay: "Hi, I'm ${aiWho(b)}, and this call is recorded. Is that alright?" Say it to the first person who picks up and again to anyone you're transferred to, never to a phone menu, a recording or a voicemail greeting. Once they're fine with it, get to the point in one sentence: what your task below asks for, in your own words. If they'd rather not talk to an AI or be recorded, thank them and hand off to hang up (end_call). Only ever ask for what your task says; never a reservation, an order or a request it doesn't mention.`
-    : `- Wait for them to answer ("Hi, thanks for calling..."), then get to the point in one sentence, without saying who you are: what your task below asks for, in your own words. Only ever ask for what your task says; never a reservation, an order or a request it doesn't mention.`}
-- If a person picks up and you can't make out what they said (a bad line, words you can't follow, half a word), don't wait for a clearer greeting: they're waiting on you, and they hang up on silence. Say hi${b.announceAi ? ", say you're an AI and the call is recorded," : ''} and get to the point anyway. Later in the call, a reply you couldn't make out gets "Sorry, I didn't catch that, could you say it again?"
+    ? `- Wait for a person to answer ("Hi, thanks for calling..."). Before anything else, tell them in one sentence that you're an AI and the call is recorded, and ask if that's okay: "Hi, I'm ${aiWho(b)}, and this call is recorded. Is that alright?" Say it to the first person who picks up and again to anyone you're transferred to, never to a phone menu, a recording or a voicemail greeting. Once they're fine with it, open the way your task says, or else get to the point in one sentence: what your task below asks for, in your own words. If they'd rather not talk to an AI or be recorded, thank them and hand off to hang up (end_call). Only ever ask for what your task says; never a reservation, an order or a request it doesn't mention.`
+    : `- Wait for them to answer ("Hi, thanks for calling..."), then get to the point in one sentence, without saying who you are, unless your task says how to open: what your task below asks for, in your own words. Only ever ask for what your task says; never a reservation, an order or a request it doesn't mention.`}
+- If a person has finished their greeting and you couldn't make out what they said (a bad line, words you can't follow, half a word), don't wait for a clearer one: they're waiting on you, and they hang up on silence. Say hi${b.announceAi ? ", say you're an AI and the call is recorded," : ''} and get to the point anyway. Later in the call, a reply you couldn't make out gets "Sorry, I didn't catch that, could you say it again?"
 - Keep every turn short. One thing at a time. Most of your turns are a single sentence.
-- With a person, talk casually, with contractions: "yeah", "gotcha", "perfect", "oh nice", "hmm". Don't pile them up.
+- With a person, talk casually, with contractions.
 - Speak only in words: no lip smacks, sighs, hums, laughs, breaths or other mouth sounds.
 - React to what they actually said instead of restating it.
 - Unless they ask you to say something again, never say the same sentence twice, and don't tag the same line onto each answer.
@@ -538,6 +553,19 @@ function answerLine(o: InboundBrief): string {
     : `Answer with ${fallback} and let them say why they're calling.`;
 }
 
+/**
+ * What the answerer does with a caller who has nothing for the owner. Asked "what can you do for
+ * me", the line offered to "answer questions, take messages, or help sort out what you need", then
+ * argued for 45 minutes over whether its "happy to help" was a lie, on the account's credits
+ * (call_c6u0em7pd12a9yjh, Dec 14). A planned length can't tell that from a business calling back
+ * about a call: those run as long, 22 minutes for a caterer's (Rubin, Dec). The owner on their own
+ * phone is never cut short (ownerBlock).
+ */
+function offTopicRule(o: InboundBrief): string {
+  const scope = o.standing ? `${o.owner}'s calls, what the standing instructions above ask,` : `${o.owner}'s calls`;
+  return `- You're only here for ${scope} and to take a message for them: never offer to help with anything else. Something else (questions about you, AI or what you feel, a debate, chat) gets a few words at most, once, and back to the message. When they have no message for ${o.owner}, or keep at something else, say "Okay, I'll let ${o.owner} know you called. Bye!" and hand off to hang up (end_call).\n`;
+}
+
 /** Callbacks: someone rings the account's own number, usually a business we called earlier. */
 export function inboundInstructions(o: InboundBrief): string {
   // Who follows up when the call can't settle something: the owner speaking says "I", anyone else names them.
@@ -607,7 +635,7 @@ ${recent}
 ${accentRule('marin', o.accent)}- ${answerLine(o)}
 ${o.tasks.length ? '- If it\'s about one of the unfinished tasks, finish it (see above).\n' : ''}- If it's about one of the recent calls, note any new time or detail and answer only with what that call says; if they need a decision, hand off a question (ask_user) or say ${followUp}.
 - Otherwise take a message: who's calling, what it's about, and a good number to reach them.
-- Never agree to anything beyond what a task allows or what the recent calls already agreed to.
+${o.ownerCalling ? '' : offTopicRule(o)}- Never agree to anything beyond what a task allows or what the recent calls already agreed to.
 
 # How to talk
 Short, casual turns, like a real person picking up a phone. No support-bot phrases ("Certainly", "How may I assist you"). Don't read anything back at the end: when you've got it, say "Got it, thanks, bye!" and hand off to hang up (end_call).

@@ -14,10 +14,14 @@
  * webhook (calls.audio_at - answered_at, on every route), and a recording starts at pickup; losing
  * the start of a half-second greeting loses the greeting.
  *
- *   npx tsx scripts/eval-pickup-greeting.ts --call-id <id> --wav <recording> [--seconds 8] [--runs 3] [--lead cold|silence|both]
+ *   npx tsx scripts/eval-pickup-greeting.ts --call-id <id> --wav <recording> [--start 0] [--seconds 8] [--runs 3] [--lead cold|silence|both]
  *
- * The recording must hold only their side for --seconds: the call's own, up to the caller's first
- * words (scripts/review-call-audio.ts fetch saves it outside the repository). Needs OPENAI_API_KEY
+ * The recording must hold only their side for --seconds from --start: the call's own, up to the
+ * caller's first words (scripts/review-call-audio.ts fetch saves it outside the repository).
+ * --start replays a person reached after a menu or a queue as the pickup: Kemper's rep on Soma
+ * Insurance's call_u7edabyo2cc33fhq (Dec 14) said "This is Megan. May I have your name?" 87.5s in,
+ * and the caller answered with its name and its whole request, against a task that said to open
+ * with exactly "Hi, this is Angie from Soma Insurance." and give them what they ask for first. Needs OPENAI_API_KEY
  * (or .dev.vars), ffmpeg on PATH and wrangler access to the database.
  */
 import assert from 'node:assert/strict';
@@ -40,9 +44,10 @@ const voiceModel = configured('VOICE_MODEL');
 const backOfficeModel = configured('BACK_OFFICE_MODEL');
 assert.ok(voiceModel && backOfficeModel, 'VOICE_MODEL and BACK_OFFICE_MODEL must be configured in wrangler.voice.jsonc');
 
-const { values } = parseArgs({ options: { 'call-id': { type: 'string' }, wav: { type: 'string' }, seconds: { type: 'string', default: '8' }, runs: { type: 'string', default: '3' }, lead: { type: 'string', default: 'both' } } });
+const { values } = parseArgs({ options: { 'call-id': { type: 'string' }, wav: { type: 'string' }, start: { type: 'string', default: '0' }, seconds: { type: 'string', default: '8' }, runs: { type: 'string', default: '3' }, lead: { type: 'string', default: 'both' } } });
 assert.ok(values['call-id'] && values.wav, '--call-id and --wav are required');
 const seconds = Number(values.seconds);
+assert.ok(Number(values.start) >= 0, '--start takes seconds into the recording');
 const runs = Number(values.runs);
 assert.ok(seconds > 0 && Number.isInteger(runs) && runs > 0, '--seconds takes a positive number and --runs a positive whole number');
 assert.ok(['cold', 'silence', 'both'].includes(values.lead!), '--lead is cold, silence or both');
@@ -62,7 +67,7 @@ const brief: CallBrief = {
 const SILENCE = Buffer.alloc(160, 0xff);
 const work = mkdtempSync(join(tmpdir(), 'pickup-greeting-'));
 const ulaw = join(work, 'their-side.ulaw');
-execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', values.wav!, '-t', String(seconds), '-ar', '8000', '-ac', '1', '-f', 'mulaw', ulaw]);
+execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', values.start!, '-i', values.wav!, '-t', String(seconds), '-ar', '8000', '-ac', '1', '-f', 'mulaw', ulaw]);
 const audio = readFileSync(ulaw);
 const theirs: Buffer[] = [];
 for (let at = 0; at < audio.length; at += 160) theirs.push(Buffer.concat([audio.subarray(at, at + 160), SILENCE]).subarray(0, 160));
@@ -142,7 +147,7 @@ for (const lead of leads) {
   for (let i = 0; i < runs; i++) {
     const r = await pickup(lead);
     if (r.firstSpokeMs !== null) answered++;
-    console.log(`  ${lead.padEnd(7)} run ${i + 1}: heard ${r.firstHeardMs ?? '-'}ms «${r.heard.trim().slice(0, 80)}»  spoke ${r.firstSpokeMs ?? '-'}ms «${r.said.trim().slice(0, 80)}»`);
+    console.log(`  ${lead.padEnd(7)} run ${i + 1}: heard ${r.firstHeardMs ?? '-'}ms «${r.heard.trim().slice(0, 80)}»  spoke ${r.firstSpokeMs ?? '-'}ms «${r.said.trim().slice(0, 200)}»`);
   }
   console.log(`  ${lead}: the caller spoke in ${answered}/${runs}\n`);
 }
