@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FillerGate, judge, type GateOut, type Line } from '../src/server/voice/filler-gate';
+import { FillerGate, hearing, judge, TALKING_MS, type GateOut, type Line } from '../src/server/voice/filler-gate';
 
 // GPT-Live's audio as 100ms μ-law chunks: 0xFF is silence, 0x00 full scale. Each loud chunk is
 // numbered so a test can see which ones played.
@@ -66,6 +66,20 @@ test('"Mm-hmm." over a person still talking stays off the line; once they wait o
   assert.equal(sigh.dropped, ' [sigh]');
   const speech = run(gate, [' Yeah, the name', 6, ' is Sam.', 7, '_', '_'], 'talking');
   assert.deepEqual(speech.sounds, [6, 7], 'speech over them is the caller taking its turn: it plays');
+});
+
+test('a person reached through a phone menu is still talking in their pauses: "Yeah." stays off them', () => {
+  // Soma Insurance's underwriter, after ISC's greeting and menu (call_d8dfg1l0xlpljuao, Dec 11):
+  // "Uh, this is for Tenax Roofing and" / "Yeah." / "Construction." The carrier had called the
+  // greeting automated, and that line was taken for automated for the rest of the call.
+  const afterMenu = hearing(true, 200);
+  assert.equal(afterMenu, 'talking');
+  const over = run(new FillerGate(), [' Yeah.', '_', 1, 2, '_', '_'], afterMenu);
+  assert.deepEqual(over.sounds, []);
+  assert.equal(over.dropped, ' Yeah.');
+  assert.equal(hearing(true, TALKING_MS), 'automated', 'once they stop, "okay" and "mm-hmm" stay off an automated line, and "Yeah." answers it');
+  assert.equal(hearing(false, 200), 'talking');
+  assert.equal(hearing(false, TALKING_MS), 'waiting');
 });
 
 test('"Okay." before its answer stays off the line, and the answer plays: Kate\'s GE call', () => {

@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import { loadEnvFile } from 'node:process';
 import { BACK_OFFICE_TOOLS, backOfficeInstructions, callInstructions, type CallBrief } from '../src/server/voice/prompt';
 import { pcmuAudible, pcmuMs } from '../src/server/voice/dtmf';
-import { FillerGate, TALKING_MS, type GateOut, type Line } from '../src/server/voice/filler-gate';
+import { FillerGate, hearing, type GateOut, type Line } from '../src/server/voice/filler-gate';
 
 if (!process.env.OPENAI_API_KEY && existsSync('.dev.vars')) loadEnvFile('.dev.vars');
 const key = process.env.OPENAI_API_KEY;
@@ -103,7 +103,7 @@ function call(audio: Buffer[][]): Promise<Reply[]> {
     const gate = new FillerGate();
     let spoke = false;
     let theirSoundAt = 0;
-    const hearer = (): Line => (!spoke ? 'automated' : Date.now() - theirSoundAt < TALKING_MS ? 'talking' : 'waiting');
+    const hearer = (): Line => hearing(!spoke, Date.now() - theirSoundAt);
     let at = -1;
     let queue: Buffer[] = [];
     /** Frames of the current turn not yet sent, up to its last audible one. */

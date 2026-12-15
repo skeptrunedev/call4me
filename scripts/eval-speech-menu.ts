@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { loadEnvFile } from 'node:process';
 import { BACK_OFFICE_TOOLS, backOfficeInstructions, callInstructions, type CallBrief } from '../src/server/voice/prompt';
 import { pcmuAudible, pcmuMs } from '../src/server/voice/dtmf';
-import { FillerGate, TALKING_MS, type GateOut, type Line } from '../src/server/voice/filler-gate';
+import { FillerGate, hearing, type GateOut, type Line } from '../src/server/voice/filler-gate';
 import { MenuRecovery } from '../src/server/voice/handoff';
 import { MACHINE_GUIDANCE } from '../src/server/voice/voicemail';
 
@@ -166,9 +166,9 @@ function call(brief: CallBrief, audio: Buffer[][]): Promise<Reply[]> {
     let machine = false;
     let spoke = false;
     const holdsFiller = () => machine || !spoke;
-    /** When the menu last made a sound: before the carrier's verdict, the call hears it as a person still talking. */
+    /** When the menu last made a sound: under TALKING_MS ago, the call hears it as still talking (hearing). */
     let theirSoundAt = 0;
-    const hearer = (): Line => (holdsFiller() ? 'automated' : Date.now() - theirSoundAt < TALKING_MS ? 'talking' : 'waiting');
+    const hearer = (): Line => hearing(holdsFiller(), Date.now() - theirSoundAt);
     const onLine = (words: string) => {
       if (turn < 0 || turn >= audio.length || !words) return;
       spoke = true;

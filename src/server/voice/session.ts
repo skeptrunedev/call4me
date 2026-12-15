@@ -3,7 +3,7 @@ import { Raindrop, type Interaction } from 'raindrop-ai';
 import { ACTIVE, callStore, ceilingAt, LIMITS, openTaskOf, redact, type CallRow, type TranscriptLine } from '../services/call-store';
 import { callEnded, streamSlotTaken, telnyx } from '../lib/telnyx';
 import { beepFrames, dtmfFrames, FRAME_MS, pcmuAudible, pcmuMs } from './dtmf';
-import { FillerGate, TALKING_MS, type GateOut, type Line } from './filler-gate';
+import { FillerGate, hearing, type GateOut, type Line } from './filler-gate';
 import { InputPace } from './input-pace';
 import { kind, Tally } from './tally';
 import { Playout } from './playout';
@@ -131,7 +131,7 @@ const GREETING_QUIET_MS = 4_000;
  */
 const PERSON_GREETING_QUIET_MS = 10_000;
 /** Who the filler gate kept the caller's words from, for the call's log. */
-const HEARD_BY: Record<Line, string> = { automated: 'an automated line', talking: 'a person still talking', waiting: 'a person waiting on the caller' };
+const HEARD_BY: Record<Line, string> = { automated: 'an automated line', talking: 'a line still talking', waiting: 'a person waiting on the caller' };
 /**
  * A menu gets its keypad choice once the recording has paused: its audio quiet this long, and its
  * transcript (which trails the audio by about a second) settled too. Menus take keys while they
@@ -1843,22 +1843,18 @@ export class VoiceSession extends DurableObject<Env> {
     if (out.dropped) this.mark(`kept ${out.dropped.trim().split(/\s+/).length} filler word(s) off ${HEARD_BY[line]}`);
   }
 
-  /**
-   * Who hears the caller now (filler-gate.ts Line): an automated line (holdsFiller), else a person,
-   * still talking while their last sound is under TALKING_MS old, and otherwise waiting on the caller.
-   */
+  /** Who hears the caller now (filler-gate.ts hearing): them still talking, an automated line (holdsFiller), or a person waiting on the caller. */
   private hearer(): Line {
-    if (this.holdsFiller()) return 'automated';
-    return Date.now() - this.themAudibleAt < TALKING_MS ? 'talking' : 'waiting';
+    return hearing(this.holdsFiller(), Date.now() - this.themAudibleAt);
   }
 
   /**
    * Whether the caller's filler is kept off the line (filler-gate.ts). On an automated line: the
    * carrier heard an automated greeting (until it hears a person), or a menu has offered keys since
-   * a person last spoke. A person reached through a menu stays behind the gate, which only holds back
-   * sounds and "okay". And over any greeting before the caller's first word, a person's or a
-   * recording's: Kate's "mm-hmm" went over GE's a second before the carrier knew it was automated
-   * (call_67h6k5zknkes4ha6).
+   * a person last spoke. A person reached through a menu stays behind the gate, which holds back only
+   * sounds and "okay" once they stop talking, and listening words too while they talk (hearing).
+   * And over any greeting before the caller's first word, a person's or a recording's: Kate's
+   * "mm-hmm" went over GE's a second before the carrier knew it was automated (call_67h6k5zknkes4ha6).
    */
   private holdsFiller(): boolean {
     const phase = this.machineState?.phase ?? 'unknown';

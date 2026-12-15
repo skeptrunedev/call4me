@@ -39,6 +39,20 @@ const NOISE: Record<Line, string[]> = { automated: FILLERS, talking: [...FILLERS
  */
 export const TALKING_MS = 600;
 
+/**
+ * Who hears the caller now. Whoever made a sound under TALKING_MS ago is still talking, a person or
+ * a recording, and "yeah" and "gotcha" are kept off them along with "okay" and "mm-hmm". Past that,
+ * an `automated` line still has "okay" and "mm-hmm" kept off it, and a person waits on the caller.
+ * Telling a person still talking apart only on a line never taken for automated left everyone reached
+ * through a phone menu, or after the carrier called the greeting automated, open to "Yeah." and
+ * "Great." in their pauses for the rest of the call: Soma Insurance's underwriter and reps
+ * (call_d8dfg1l0xlpljuao, Dec 11; call_0dx6jotseg4f9k6l, Dec 14).
+ */
+export function hearing(automated: boolean, sinceTheirSoundMs: number): Line {
+  if (sinceTheirSoundMs < TALKING_MS) return 'talking';
+  return automated ? 'automated' : 'waiting';
+}
+
 /** Silence that ends a stretch: GPT-Live pauses at least this long after a sentence, not between words. */
 const GAP_MS = 160;
 /** A stretch still undecided after this much audio plays: no filler runs this long. */
