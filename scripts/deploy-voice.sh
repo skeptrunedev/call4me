@@ -17,13 +17,15 @@ LOCK_SECONDS=300        # outlasts deploy + rollout + grace; expires on its own 
 ROLLOUT_SECONDS=120     # longest to wait for the new version to answer /build
 GRACE_SECONDS=60        # Cloudflare can keep running the old version briefly after a deploy
 WAIT_SECONDS=3000       # longest to wait for calls to finish; a longer one fails this run, rerun it after
-NEVER_DIALED_SECONDS=300 # queued with no carrier call this long never dialed (NEVER_DIALED_MS)
 # Active rows older than the longest a call can last are stuck, not live. Holds stretch a call up
 # to LIMITS.maxMinutes, which every call also gives Telnyx as its time limit; the 15 minutes on
 # top cover queueing and ringing before that clock starts. A fixed 2 hours here once deployed
 # over a call that had been on hold for that long, and the deploy restarted its session.
 max_call_minutes=$(npx tsx -e 'import { LIMITS } from "./src/server/services/call-store"; console.log(LIMITS.maxMinutes)')
 STALE_SECONDS=$(( (max_call_minutes + 15) * 60 ))
+# A queued call with no carrier call this long never dialed, and one still dialing this long was never
+# answered here: the cron's sweeps end both (services/dialer.ts NEVER_DIALED_MS, LOST_AFTER_MS).
+read -r NEVER_DIALED_SECONDS LOST_SECONDS < <(npx tsx -e 'import { LOST_AFTER_MS, NEVER_DIALED_MS } from "./src/server/services/dialer"; console.log(NEVER_DIALED_MS / 1000, LOST_AFTER_MS / 1000)')
 
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
@@ -42,8 +44,13 @@ echo "voice worker $live -> $build"
 d1() { npx wrangler d1 execute callbay --remote --json --command "$1"; }
 active() {
   # A queued call with no carrier call after NEVER_DIALED_SECONDS never dialed (its request
-  # ended; the cron fails it, services/dialer.ts failNeverDialed), so it isn't live.
-  d1 "SELECT COUNT(*) AS n FROM calls WHERE status IN ('queued','dialing','in_progress') AND created_at > (unixepoch() - $STALE_SECONDS) * 1000 AND NOT (status = 'queued' AND telnyx_call_control_id IS NULL AND created_at < (unixepoch() - $NEVER_DIALED_SECONDS) * 1000)" | jq -r '.[0].results[0].n'
+  # ended; the cron fails it, services/dialer.ts failNeverDialed), so it isn't live. Nor is one
+  # still dialing after LOST_SECONDS: nothing rings that long, and no session of ours is talking
+  # on a call it was never told was answered (the cron hangs it up, services/dialer.ts settleLost).
+  # The carrier kept call_fy0xpa05is539pzm (Dec 15) alive an hour past its ring with no answer or
+  # hangup, and its row held this deploy, and the site deploy behind it, for the full wait: the
+  # sweep that ends it ships with the site.
+  d1 "SELECT COUNT(*) AS n FROM calls WHERE status IN ('queued','dialing','in_progress') AND created_at > (unixepoch() - $STALE_SECONDS) * 1000 AND NOT (status = 'queued' AND telnyx_call_control_id IS NULL AND created_at < (unixepoch() - $NEVER_DIALED_SECONDS) * 1000) AND NOT (status = 'dialing' AND created_at < (unixepoch() - $LOST_SECONDS) * 1000)" | jq -r '.[0].results[0].n'
 }
 lock() { d1 "INSERT INTO voice_deploys (id, locked_until) VALUES (1, (unixepoch() + $1) * 1000) ON CONFLICT (id) DO UPDATE SET locked_until = excluded.locked_until" >/dev/null; }
 
