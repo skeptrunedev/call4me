@@ -104,3 +104,12 @@ test('the REST list returns as many calls as asked for, past the old 50', async 
   assert.deepEqual(page.calls.map((c) => c.id), newestFirst);
   assert.equal(page.next_before, null);
 });
+
+test('a wait_seconds that is not a number is refused with the parameter named', async () => {
+  // Dec 15, 2026: an agent's own tooling sent wait_seconds=--full, and the 400 said only "expected
+  // number, received NaN", naming no parameter.
+  const res = await get(`/api/calls/${ids[0]}?wait_seconds=--full`);
+  assert.equal(res.status, 400);
+  assert.match(((await res.json()) as { error: string }).error, /→ at wait_seconds/);
+  assert.equal((await get(`/api/calls/${ids[0]}?wait_seconds=0`)).status, 200);
+});

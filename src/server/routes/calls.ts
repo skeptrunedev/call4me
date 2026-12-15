@@ -89,6 +89,7 @@ const invalid = (c: AppContext, error: z.ZodError, raw?: unknown, schema?: z.Zod
   return c.json({ error: `${lead}${z.prettifyError(error)}` }, 400);
 };
 const badId = (c: AppContext) => c.json({ error: 'invalid id' }, 400);
+const waitQuery = z.object({ wait_seconds: waitSecondsInput });
 const body = (c: AppContext) => c.req.json().catch(() => null);
 
 callRoutes.get(balancePath, async (c) => {
@@ -171,10 +172,13 @@ callRoutes.get(route(callPath), async (c) => {
   if (!account) return unauthorized(c);
   const id = followedIdArg.safeParse(c.req.param('call_id'));
   if (!id.success) return badId(c);
-  const wait = waitSecondsInput.safeParse(c.req.query('wait_seconds') === undefined ? undefined : Number(c.req.query('wait_seconds')));
+  // In an object, so a bad value's error names the parameter: an agent sent wait_seconds=--full and
+  // was told only "expected number, received NaN" (Dec 15).
+  const waitArg = c.req.query('wait_seconds');
+  const wait = waitQuery.safeParse({ wait_seconds: waitArg === undefined ? undefined : Number(waitArg) });
   if (!wait.success) return invalid(c, wait.error);
   try {
-    return c.json(followedView(await followCall(c.env, account.id, id.data, wait.data)));
+    return c.json(followedView(await followCall(c.env, account.id, id.data, wait.data.wait_seconds)));
   } catch (err) {
     return failure(c, err);
   }
