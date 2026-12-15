@@ -581,12 +581,12 @@ test('a person who picks up just before the hard stop is not hung up on before o
 
 /**
  * call_bje9ny6dv8smyujy's start: an outbound call whose recording says "we will be with you
- * shortly" 1.8s after pickup, which puts it on hold, with `credits` cents for extensions at 25c a
+ * shortly" (or `asked`) 1.8s after pickup, which puts it on hold, with `credits` cents for extensions at 25c a
  * minute and its wrap-up point `limitMs` after pickup. `marks` is what the session logged,
  * `warning` the low-credit email it queued on the call's row, and `replay` plays the line like
  * `play` while firing the session's alarm whenever it comes due, as Cloudflare does.
  */
-async function onHold(t: TestContext, limitMs: number, credits = 10_000) {
+async function onHold(t: TestContext, limitMs: number, credits = 10_000, asked = 'Thank you for calling. We will be with you shortly.') {
   const { accounts } = await import('../src/server/services/accounts');
   const log = t.mock.method(console, 'log', () => {});
   const pickup = await outboundPickup(t);
@@ -600,7 +600,7 @@ async function onHold(t: TestContext, limitMs: number, credits = 10_000) {
   h.values.set('wrapAt', wrapAt);
   await h.session.scheduleAlarm();
   await play(1_800, () => ({ them: true }));
-  await words('them', 'Thank you for calling. We will be with you shortly.');
+  await words('them', asked);
   assert.equal(h.session.hold.holding(), true);
   // The credit check the hold's start set off settles before the test goes on.
   await new Promise((resolve) => setImmediate(resolve));
@@ -626,7 +626,7 @@ test('a hold on a line gone dead gets one extension, then none once it has been 
   h.session.hangup = async (why: string) => { hangups.push(why); };
   await play(3 * 60_000, (ms) => ({ them: ms < 87_000 }));
   await h.session.alarm();
-  assert.equal(h.values.get('wrapAt'), wrapAt + 15 * 60_000, '93s of quiet could still be someone gone to look');
+  assert.equal(h.values.get('wrapAt'), wrapAt + 15 * 60_000, '93s of quiet could still be a transfer on its way');
   assert.equal(await balance(), 10_000 - 15 * 25);
 
   await play(18 * 60_000);
@@ -634,7 +634,7 @@ test('a hold on a line gone dead gets one extension, then none once it has been 
   assert.equal(h.values.get('wrapAt'), wrapAt + 15 * 60_000, 'no more time');
   assert.equal(h.values.get('stopAt'), Date.now() + 40_000);
   assert.ok(live.sent.some((m: any) => m.type === 'session.thinking.append' && /Time is almost up/.test(m.content)), 'the wrap-up note goes in');
-  assert.ok(marks().some((m) => /line silent 993s on hold at the time limit: not extending/.test(m)));
+  assert.ok(marks().some((m) => /line silent 993s on hold \(a transfer or queue\) at the time limit: not extending/.test(m)));
   assert.equal(await balance(), 10_000 - 15 * 25, 'no credits held for a second extension');
 
   await play(18 * 60_000 + 40_000);
@@ -657,7 +657,7 @@ test('a hold on queue music still gets its extension when the limit lands at the
 test('a silent hold where someone went to look still gets its extension at the time limit', async (t) => {
   // call_x25yrdf0y2pfa497: "let me go look, hold on one second" at +46s, then the line's noise floor
   // until the limit at +195s. A one-minute rule ended the call before they came back.
-  const { h, play, wrapAt, marks } = await onHold(t, 195_000);
+  const { h, play, wrapAt, marks } = await onHold(t, 195_000, 10_000, 'Okay, let me go look, hold on one second.');
   await play(195_000, (ms) => ({ them: ms < 52_000 }));
   await h.session.alarm();
   assert.equal(h.values.get('wrapAt'), wrapAt + 15 * 60_000);
@@ -665,9 +665,29 @@ test('a silent hold where someone went to look still gets its extension at the t
   assert.ok(!marks().some((m) => /not extending/.test(m)));
 });
 
-test('a hold silent for just under 10 minutes at the limit still gets its extension', async (t) => {
-  const { h, play, wrapAt, marks } = await onHold(t, 12 * 60_000);
+test('a hold a person asked for, silent for just under 10 minutes at the limit, still gets its extension', async (t) => {
+  const { h, play, wrapAt, marks } = await onHold(t, 12 * 60_000, 10_000, 'Let me check with my manager, one moment.');
   await play(12 * 60_000, (ms) => ({ them: ms < 2 * 60_000 + 1_000 }));
+  await h.session.alarm();
+  assert.equal(h.values.get('wrapAt'), wrapAt + 15 * 60_000);
+  assert.ok(!marks().some((m) => /not extending/.test(m)));
+});
+
+test('a transfer whose line has been silent 2 minutes at the limit gets no time past it, and one silent just under still does', async (t) => {
+  // call_8heaxw0oawgbbp48 (Dec 14): after Frontier's menu, a hold at +70s and a line silent from
+  // +77s, held 15 more minutes at the 5-minute limit (+255s): a 5-minute call ran 11 minutes.
+  const dead = await onHold(t, 255_000, 10_000, 'Please hold while I transfer you.');
+  await dead.play(255_000, (ms) => ({ them: ms < 77_000 }));
+  await dead.h.session.alarm();
+  assert.equal(dead.h.values.get('wrapAt'), dead.wrapAt, 'no more time');
+  assert.equal(dead.h.values.get('stopAt'), Date.now() + 40_000);
+  assert.ok(dead.marks().some((m) => /line silent 178s on hold \(a transfer or queue\) at the time limit: not extending/.test(m)));
+  assert.equal(await dead.balance(), 10_000, 'no credits held for an extension');
+});
+
+test('a transfer whose line has been silent just under 2 minutes at the limit still gets its extension', async (t) => {
+  const { h, play, wrapAt, marks } = await onHold(t, 255_000, 10_000, 'Please hold while I transfer you.');
+  await play(255_000, (ms) => ({ them: ms < 136_000 }));
   await h.session.alarm();
   assert.equal(h.values.get('wrapAt'), wrapAt + 15 * 60_000);
   assert.ok(!marks().some((m) => /not extending/.test(m)));

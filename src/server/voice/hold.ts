@@ -147,6 +147,38 @@ const wordsOf = (sentence: string) => el(sentence).replace(/[^\p{L}\p{N}]+/gu, '
  */
 const KEY_WAIT_MS = 15_000;
 
+/**
+ * Wait words that put us on a line rather than with someone we spoke with: a transfer, said by a
+ * person or a recording, or a queue's recording. Nobody we talked to is coming back to it, so a
+ * silent one is dead within minutes (session.ts deadHold), where someone who went to look ("let me
+ * go look, hold on", "please hold while I check") leaves a silent line and comes back to it. Words
+ * either may say ("please hold", "thanks for your patience") are not here: those keep a hold a
+ * person's, which is waited on longest. Saurabh's Frontier call went silent on a hold after the
+ * menu's keys and was held 15 minutes past its 5-minute limit (call_8heaxw0oawgbbp48, Dec 14).
+ */
+const LINE_WAIT = new RegExp(
+  String.raw`\b(?:` +
+    [
+      String.raw`transfer(?:r?ing|r?ed)? (?:you|your call)|(?:connect|connecting|put|putting) you (?:through|to|with)|connecting you|being (?:transferred|connected|put through)`,
+      String.raw`next available|(?:agents|representatives|reps|operators|associates|team members|specialists|advisors|lines) (?:are )?(?:all )?(?:currently )?(?:busy|assisting|helping|occupied|in use|with other|on other)`,
+      String.raw`(?:helping|assisting|serving) other (?:callers|customers|patients|clients|members|guests)|your call is (?:very )?important|in the order (?:it was|they were|calls are|calls were) received`,
+      String.raw`(?:in|on) (?:the |our )?(?:call )?queue|(?:estimated|expected|approximate|average|current) (?:hold|wait)(?:ing)?(?: time)?|call volumes?|you are (?:caller )?number|your (?:current )?position|place in (?:line|the queue)|hold your place|continue to hold`,
+      String.raw`(?:someone|somebody|we|an? (?:agent|representative|rep|operator|associate|specialist|advisor)) (?:will|'ll) be with you`,
+      String.raw`(?:le|lo|la|su llamada) (?:estamos |voy a |vamos a )?transfiri\w*|transferir(?:le|lo|la)|siendo transferid[ao]|todos nuestros \w+ (?:est[aá]n )?(?:ocupados|atendiendo)|su llamada es (?:muy )?importante|tiempo (?:estimado |aproximado )?de espera`,
+      String.raw`transferindo|(?:vou|vamos) (?:te |lhe )?transferir|sendo transferid[ao]|tempo (?:estimado )?de espera|respondidas? na ordem`,
+      String.raw`vous transf[ée]rer|transf[ée]rer votre appel|vous mettre en relation|temps d'attente|dans l'ordre`,
+    ]
+      .map((p) => `(?:${p})`)
+      .join('|') +
+    String.raw`)\b`,
+  'i',
+);
+/** The same in Greek, accents dropped (el): "σας συνδέω", "χρόνος αναμονής", "οι εκπρόσωποί μας είναι απασχολημένοι". */
+const EL_LINE_WAIT = /(?<!\p{L})(?:(?:θα |να )?σας (?:συνδεσω|συνδεω|συνδεουμε|μεταφερω|μεταφερουμε|προωθω|προωθησω)|για να συνδεθειτε|χρονος αναμονης|(?:εκπροσωποι|συνεργατες|τηλεφωνητες) μας (?:ειναι )?(?:ολοι )?(?:απασχολημενοι|κατειλημμενοι)|η κληση σας (?:ειναι )?(?:πολυ )?σημαντικη)(?!\p{L})/u;
+/** And in Japanese: putting us through (おつなぎします), a transfer, lines busy, taken in turn. */
+const JA_LINE_WAIT = /おつなぎ|お繋ぎ|転送|混み合って|込み合って|順番に/;
+const waitsOnLine = (text: string) => LINE_WAIT.test(text) || EL_LINE_WAIT.test(el(text)) || SV_WAIT.test(text) || JA_LINE_WAIT.test(text);
+
 /** A line from the other side that is part of the wait: a hold request or a queue recording. */
 function isHoldLine(text: string): boolean {
   return QUEUE_RECORDING.test(text) || WAIT_REQUEST.test(text) || JA_WAIT.test(text) || EL_WAIT.test(el(text)) || SV_WAIT.test(text) || asksUsToWait(text);
@@ -175,10 +207,16 @@ export class HoldMeter {
   private heard: string[] = [];
   /** When someone greeting us ("my name is", "how can I help") ended the latest hold. */
   private greeted: number | null = null;
+  /** The hold under way is someone we spoke with stepping away, by the latest words that asked us to wait (byPerson). */
+  private person = false;
 
-  /** Resume a hold already in progress (the session object was reset mid-call). */
+  /**
+   * Resume a hold already in progress (the session object was reset mid-call). Who asked for it is
+   * lost with the session, so it is waited on as a person's, the longest.
+   */
   constructor(since: number | null = null) {
     this.since = since;
+    this.person = since !== null;
   }
 
   holding(): boolean {
@@ -188,6 +226,17 @@ export class HoldMeter {
   /** When the hold under way started, or null. */
   holdingSince(): number | null {
     return this.since;
+  }
+
+  /**
+   * The hold under way is one a person asked for ("let me go look, hold on"), who comes back to the
+   * line however silent it goes. False for a transfer or a queue (LINE_WAIT), a line ringing or
+   * playing after a key or since pickup (afterKey, afterPickup), and when not holding. The latest
+   * words asking us to wait decide: a queue's rep who picks up and goes to look makes it a person's,
+   * and one who then transfers us makes it a transfer.
+   */
+  byPerson(): boolean {
+    return this.since !== null && this.person;
   }
 
   /** When the latest hold ended on someone greeting us, the person the wait was for; null if it didn't. */
@@ -208,7 +257,7 @@ export class HoldMeter {
     if (this.since !== null || !keyAt || this.theirsAt > keyAt + KEY_TRANSCRIPT_LAG_MS) return null;
     const quietSince = Math.max(keyAt, this.theirsAt);
     if (now - quietSince < KEY_WAIT_MS) return null;
-    const change = this.start(quietSince);
+    const change = this.start(quietSince, false);
     this.wordless = true;
     return change;
   }
@@ -223,7 +272,7 @@ export class HoldMeter {
    */
   afterPickup(answeredAt: number, now: number): HoldChange | null {
     if (this.since !== null || this.theirsAt || now - answeredAt < KEY_WAIT_MS) return null;
-    const change = this.start(answeredAt);
+    const change = this.start(answeredAt, false);
     this.wordless = true;
     return change;
   }
@@ -292,7 +341,7 @@ export class HoldMeter {
   /** One sentence of theirs, heard by `at`; `finished` when more followed it. */
   private judge(sentence: string, finished: boolean, at: number): HoldChange | null {
     // A person greeting us outranks hold words in the same breath ("thanks for holding, how can I help?").
-    if (this.since === null) return isHoldLine(sentence) && !personBack(sentence) && !asksForMessage(sentence) ? this.start(at) : null;
+    if (this.since === null) return isHoldLine(sentence) && !personBack(sentence) && !asksForMessage(sentence) ? this.start(at, !waitsOnLine(sentence)) : null;
     if (personBack(sentence)) {
       this.greeted = at;
       return this.end(this.speechAt ?? at);
@@ -305,6 +354,7 @@ export class HoldMeter {
     if ((finished || /[.?!]\s*$/.test(sentence)) && turnsAway(sentence) && !isHoldLine(sentence)) return this.end(this.sentenceAt);
     // A queue recording: whatever started the hold, it is a wait for a person.
     if (isHoldLine(sentence)) {
+      this.person = !waitsOnLine(sentence);
       this.wordless = false;
       this.speechAt = null;
       return null;
@@ -400,8 +450,9 @@ export class HoldMeter {
    * "connect to the supervisor" to be taken for the agent talking again on hold, and the hold later
    * ended back-dated to it after 0s (call_ywl494udufvtirb6, Dec 11).
    */
-  private start(at: number): HoldChange {
+  private start(at: number, person: boolean): HoldChange {
     this.since = at;
+    this.person = person;
     this.greeted = null;
     this.wordless = false;
     this.speechAt = null;

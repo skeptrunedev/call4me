@@ -76,13 +76,23 @@ const DEAD_AIR_MS = 60_000;
  */
 const WORDLESS_CALLER_MS = 90_000;
 /**
- * How long a hold may stay silent and still be waited on past the time limit. Someone who goes to
- * look, or presses a hold button with no music, is back within minutes; a line silent for longer
- * is dead. Shorter than a hold extension, so a line silent through a whole one never gets another.
+ * How long a hold a person asked for (HoldMeter.byPerson) may stay silent and still be waited on
+ * past the time limit. Someone who goes to look, or presses a hold button with no music, is back
+ * within minutes; a line silent for longer is dead. Shorter than a hold extension, so a line silent through a whole one never gets another.
  * The same goes for a line that has only rung or played since a key put us through or since
  * pickup, with nobody saying a word (deadHold).
  */
 const SILENT_HOLD_MS = 10 * 60_000;
+/**
+ * How long a hold that is a transfer or a queue (HoldMeter.byPerson false: transferred, queued, or
+ * ringing after a key or since pickup) may stay silent and still be waited on past the time limit.
+ * Nobody we spoke with is coming back to it, and a live transfer or queue makes sound: rings, music,
+ * announcements. Amazon's loop goes quiet 11.4s between plays. A person who went to look keeps
+ * SILENT_HOLD_MS. Saurabh's Frontier call was put on hold after the menu's keys, went silent 7s
+ * later, and was held 15 more minutes at its 5-minute limit, 178s into the silence
+ * (call_8heaxw0oawgbbp48, Dec 14).
+ */
+const SILENT_LINE_HOLD_MS = 2 * 60_000;
 /**
  * How long the line may carry no sound and no words from their side, off hold, once a menu key has
  * gone in, before the call is ended as a dead transfer (deadTransfer). A key's transfer answers
@@ -95,6 +105,8 @@ const SILENT_HOLD_MS = 10 * 60_000;
  * past the seconds a live transfer takes to make a sound.
  */
 const DEAD_TRANSFER_MS = 5 * 60_000;
+/** Whom a hold waits on, for the log: on a call with zero data retention it is all that tells a silent hold's two allowances apart. */
+const holdKind = (person: boolean) => (person ? 'a person asked us to wait' : 'a transfer or queue');
 /** What the recap reads about a dead transfer (routes/webhooks.ts writeRecap), so the user knows to call again. */
 const DEAD_TRANSFER_NOTE = `the line went silent after the phone menu transfer and stayed silent ${DEAD_TRANSFER_MS / 60_000} minutes, so call4me hung up; calling again may get through`;
 /**
@@ -2657,7 +2669,7 @@ export class VoiceSession extends DurableObject<Env> {
     const db = callStore(this.env.DB);
     const write = change.type === 'start' ? db.holdStarted(callId, change.at) : db.holdEnded(callId, change.at);
     write.catch((err) => console.warn('hold write failed', callId, String(err)));
-    this.mark(change.type === 'start' ? 'on hold' : `off hold after ${change.seconds}s`);
+    this.mark(change.type === 'start' ? `on hold (${holdKind(this.hold.byPerson())})` : `off hold after ${change.seconds}s`);
     // A hold that starts with the time limit already close may be short of credits for it.
     if (change.type === 'start') void this.warnBeforeLimit(s).catch((err) => console.warn('low credit check failed', callId, String(err)));
   }
@@ -2707,13 +2719,15 @@ export class VoiceSession extends DurableObject<Env> {
 
   /**
    * Why the hold under way gets no more time past the call's limit, or null: its line has been
-   * silent SILENT_HOLD_MS, or it has done nothing but ring or play that long with nobody saying a
-   * word since a key put us through or since pickup (HoldMeter.wordlessFor). A transfer nobody
-   * picks up in ten minutes is not going to be.
+   * silent SILENT_HOLD_MS when a person asked us to wait, or SILENT_LINE_HOLD_MS on a transfer or a
+   * queue (HoldMeter.byPerson), or it has done nothing but ring or play SILENT_HOLD_MS with nobody
+   * saying a word since a key put us through or since pickup (HoldMeter.wordlessFor). A transfer
+   * nobody picks up in ten minutes is not going to be.
    */
   private deadHold(): string | null {
     const silent = this.silentFor();
-    if (silent >= SILENT_HOLD_MS) return `line silent ${Math.round(silent / 1000)}s on hold`;
+    const person = this.hold.byPerson();
+    if (silent >= (person ? SILENT_HOLD_MS : SILENT_LINE_HOLD_MS)) return `line silent ${Math.round(silent / 1000)}s on hold (${holdKind(person)})`;
     const rang = this.hold.wordlessFor(Date.now());
     if (rang >= SILENT_HOLD_MS) return `rang or played ${Math.round(rang / 1000)}s with nobody saying a word`;
     return null;
@@ -2745,7 +2759,9 @@ export class VoiceSession extends DurableObject<Env> {
     // line open 2h13m, $16.88 billed as hold (call_bje9ny6dv8smyujy). But a silent hold is often a
     // person: at Five Below "let me go look, hold on one second" left the line at its noise floor,
     // and a one-minute rule ended the call at its limit 143s later, before they came back
-    // (call_x25yrdf0y2pfa497). So silence only counts past SILENT_HOLD_MS. A silent hold is never
+    // (call_x25yrdf0y2pfa497). So on a hold a person asked for silence only counts past
+    // SILENT_HOLD_MS, and on a transfer or a queue, which nobody we spoke with comes back to, past
+    // SILENT_LINE_HOLD_MS (call_8heaxw0oawgbbp48). A silent hold is never
     // ended or hung up on: it only gets no time past the call's planned length. Quiet counts only
     // over frames this instance received: after a reset the hold resumes with themAudibleAt back at
     // 0, and a live queue would look silent from pickup.

@@ -691,3 +691,38 @@ test("our caller's turn is judged in a moment however many sounds piled up in it
   back.caller('Sure, it is four four one seven.', s(601));
   assert.deepEqual(back.them(' Okay', s(610)), { type: 'end', at: s(600), seconds: 600 });
 });
+
+test('a hold says whether a person asked us to wait, or it is a transfer or a queue: the latest words asking decide', async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // Five Below (call_x25yrdf0y2pfa497): someone gone to look, who comes back to a silent line.
+  for (const words of ['Okay, let me go look, hold on one second.', 'Please hold while I check with my manager.', 'Give me just a minute to pull that up.', 'One moment please.', 'Sorry for the wait, let me check one more thing.']) {
+    const hold = new HoldMeter();
+    assert.equal(hold.them(words, s(10))?.type, 'start', words);
+    assert.equal(hold.byPerson(), true, words);
+  }
+  // Nobody we spoke with is coming back to these: a transfer, or a queue.
+  for (const words of ['Please hold while I transfer you.', "I'm going to connect you with our billing department.", 'All of our representatives are currently assisting other callers.', 'Your call is important to us.', 'Thank you for calling. We will be with you shortly.', 'The estimated wait time is 4 minutes.', 'Por favor espere mientras le estamos transfiriendo.', 'Du är nu placerad i kö.']) {
+    const hold = new HoldMeter();
+    assert.equal(hold.them(words, s(10))?.type, 'start', words);
+    assert.equal(hold.byPerson(), false, words);
+  }
+  // A line ringing or playing after a key or pickup, with nothing said.
+  const rang = new HoldMeter();
+  assert.equal(rang.them('For an agent, press 0.', s(0)), null);
+  assert.equal(rang.afterKey(s(3), s(20))?.type, 'start');
+  assert.equal(rang.byPerson(), false);
+  const music = new HoldMeter();
+  assert.equal(music.afterPickup(s(0), s(15))?.type, 'start');
+  assert.equal(music.byPerson(), false);
+  // A queue's rep who picks up and goes to look is a person's hold; a person who transfers us is a transfer.
+  const queue = new HoldMeter();
+  assert.equal(queue.them('All of our agents are busy.', s(0))?.type, 'start');
+  assert.equal(queue.them(' Let me check on that for you, one moment.', s(300)), null);
+  assert.ok(queue.holding());
+  assert.equal(queue.byPerson(), true);
+  assert.equal(queue.them(" I'm going to transfer you to claims.", s(400)), null);
+  assert.equal(queue.byPerson(), false);
+  // A hold resumed after a session reset doesn't know who asked: it is waited on as a person's.
+  assert.equal(new HoldMeter(s(0)).byPerson(), true);
+  assert.equal(new HoldMeter().byPerson(), false, 'no hold');
+});
