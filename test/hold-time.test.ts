@@ -338,6 +338,25 @@ test("someone saying they'll stay on the line until we have the details is waiti
   assert.equal(new HoldMeter().them('Remain on the line for the next available agent.', s(0))?.type, 'start');
 });
 
+test("a survey asking us to take a moment to rate the call is not a hold", async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  const { asksUsToWait } = await import('../src/server/voice/handoff');
+  // A clinic's line played its satisfaction survey once the rep left, and its "take a moment" started
+  // a person's hold: a survey's line can sit open well past a call's limit on a hold nobody returns to
+  // (call_mwa0c075yegyt7ct, Dec 16).
+  for (const line of [
+    'Your voice is important to us. Please take a moment and let us know how we did. Was your issue resolved? Press 1 for yes or 2 for no',
+    'Please take a moment to rate your experience today.',
+    'Would you take a minute to complete a short survey about this call?',
+  ]) {
+    assert.equal(new HoldMeter().them(line, s(0)), null, line);
+    assert.equal(asksUsToWait(line), false, line);
+  }
+  // Asking us to hold a moment still is one.
+  assert.equal(new HoldMeter().them('Please hold a moment while I check.', s(0))?.type, 'start');
+  assert.equal(new HoldMeter().them('Take a moment, let me look that up for you.', s(0))?.type, 'start');
+});
+
 test("someone offering to wait while we find something is waiting on us, not holding us", async () => {
   const { HoldMeter } = await import('../src/server/voice/hold');
   const { asksUsToWait } = await import('../src/server/voice/handoff');
