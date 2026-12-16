@@ -332,7 +332,7 @@ type LiveEvent =
 
 type TelnyxFrame =
   | { event: 'connected' }
-  | { event: 'start'; stream_id: string; start?: { call_control_id?: string } }
+  | { event: 'start'; stream_id: string; start?: { call_control_id?: string; media_format?: { encoding?: string } } }
   | { event: 'media'; media: { track?: string; payload: string } }
   | { event: 'dtmf'; dtmf?: { digit: string } }
   | { event: 'stop' }
@@ -374,6 +374,14 @@ export class VoiceSession extends DurableObject<Env> {
   private lastTimeNote: string | null = null;
   private answers: { id: string; question: string; answer: string }[] = [];
   private framesIn = 0;
+  /**
+   * The audio format the phone stream says it carries (its start frame), when not PCMU: the caller
+   * can't hear it. We ask for PCMU (lib/telnyx.ts STREAM), and Telnyx streams the call's own codec
+   * when it can't convert. Each stream says anew, so a reattached one replaces it.
+   */
+  private unheardFormat: string | null = null;
+  /** The call is failing on audio the caller can't hear: none of it reaches the voice model meanwhile. */
+  private foreignAudio = false;
   /** The call's audio has reached us and that's recorded (or being recorded): it is billable. */
   private audioRecorded = false;
   /** When the phone last carried audible sound (their speech, a recording, hold music). */
@@ -855,12 +863,27 @@ export class VoiceSession extends DurableObject<Env> {
     this.count(kind('phone', frame.event), raw.length);
     this.phoneHeardAt = Date.now();
     this.phoneProbe = null;
-    if (frame.event === 'media') {
+    if (frame.event === 'start') {
+      const encoding = (frame as { start?: { media_format?: { encoding?: string } } }).start?.media_format?.encoding;
+      this.unheardFormat = encoding && encoding.toUpperCase() !== 'PCMU' ? encoding : null;
+    } else if (frame.event === 'media') {
       const payload = (frame as { media: { payload: string } }).media.payload;
       // Ringback counts too: it shows the stream reaches us. A call answered without any audio
       // ever arriving is ended as failed and not billed (callStore.finish).
       if (!this.audioRecorded && this.setup) this.recordAudio(this.setup.callId);
       if (!this.answered) return; // ringback and early media are not the other person
+      // Audio in a format the caller can't hear (unheardFormat) is noise to the voice model, read as
+      // PCMU: not a word gets transcribed, the noise counts as hold music, and whoever picks up is met
+      // with silence. Samitivej Hospital's agent said hello twice to it and hung up (call_spjnxpajgvylj78l,
+      // Dec 16), on audio in about 20 bytes a frame against PCMU's 160. The call fails, free, saying why.
+      if (this.unheardFormat) {
+        const format = this.unheardFormat;
+        this.unheardFormat = null;
+        this.foreignAudio = true;
+        this.mark(`the phone stream carries ${format}, not the PCMU asked for; failing the call`);
+        void this.fail(`could not hear the line: its audio came in ${format}, a format the caller cannot hear`);
+      }
+      if (this.foreignAudio) return;
       if (this.framesIn++ === 0) this.mark('first audio from phone');
       this.firstFrameAt ||= Date.now();
       this.playout.phoneFrame(Date.now());

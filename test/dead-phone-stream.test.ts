@@ -586,3 +586,33 @@ test('the tally tells frames with sound in them from the silence Telnyx sends al
   assert.equal(lines.length, 1, lines.join('\n'));
   assert.match(lines[0], /phone audible 100\b/);
 });
+
+test("a line whose audio comes in a format the caller can't hear fails the call instead of feeding the voice model noise", async (t) => {
+  // Samitivej Hospital, Bangkok (call_spjnxpajgvylj78l and call_ua8k5moqux0w8nna, Dec 16): we ask for
+  // PCMU and Telnyx streams the call's own codec when it can't convert, about 20 bytes a frame against
+  // PCMU's 160. Read as PCMU it was noise: not a word was transcribed, the noise counted as hold
+  // music, and the agent who picked up and said hello twice got silence until he hung up.
+  const h = harness(t);
+  const failed: string[] = [];
+  t.mock.method(h.session, 'fail', async (error: string) => void failed.push(error));
+  h.phone.message({ event: 'start', stream_id: 's1', start: { media_format: { encoding: 'G729', sample_rate: 8000, channels: 1 } } });
+  h.session.live.sent.splice(0);
+  await h.frames(200);
+  assert.equal(failed.length, 1);
+  assert.match(failed[0], /G729/);
+  assert.deepEqual(h.session.live.sent.filter((m: any) => m.type === 'session.input_audio.append'), []);
+});
+
+test('a line streaming PCMU, or not saying, reaches the voice model as always', async (t) => {
+  for (const start of [{ media_format: { encoding: 'PCMU', sample_rate: 8000, channels: 1 } }, {}]) {
+    const h = harness(t);
+    const failed: string[] = [];
+    t.mock.method(h.session, 'fail', async (error: string) => void failed.push(error));
+    h.phone.message({ event: 'start', stream_id: 's1', start });
+    h.session.live.sent.splice(0);
+    await h.frames(200);
+    assert.deepEqual(failed, []);
+    assert.ok(h.session.live.sent.some((m: any) => m.type === 'session.input_audio.append'));
+    t.mock.timers.reset();
+  }
+});
