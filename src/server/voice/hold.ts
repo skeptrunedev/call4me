@@ -14,7 +14,7 @@
  * silent line billing past its limit (Fiola's events line, 12 minutes after the message was left).
  */
 import { judge as judgeFiller } from './filler-gate';
-import { asksForMessage, asksUsToWait, isPhoneMenu, JA_KEYPAD, JA_WAIT, KEY_TRANSCRIPT_LAG_MS, SENTENCE_END, turnsAway } from './handoff';
+import { asksForMessage, asksUsToWait, isPhoneMenu, JA_KEYPAD, JA_WAIT, KEY_TRANSCRIPT_LAG_MS, SENTENCE_END, turnsAway, withoutOffersToWait } from './handoff';
 
 // "Please stay on the line" asks us to wait; "I'll stay on the line until you have those details"
 // is them waiting on us. "Please continue to hold", "connecting you" and "higher than normal call
@@ -179,8 +179,9 @@ const EL_LINE_WAIT = /(?<!\p{L})(?:(?:θα |να )?σας (?:συνδεσω|συ
 const JA_LINE_WAIT = /おつなぎ|お繋ぎ|転送|混み合って|込み合って|順番に/;
 const waitsOnLine = (text: string) => LINE_WAIT.test(text) || EL_LINE_WAIT.test(el(text)) || SV_WAIT.test(text) || JA_LINE_WAIT.test(text);
 
-/** A line from the other side that is part of the wait: a hold request or a queue recording. */
-function isHoldLine(text: string): boolean {
+/** A line from the other side that is part of the wait: a hold request or a queue recording. Their offer to wait for us is not (withoutOffersToWait). */
+function isHoldLine(line: string): boolean {
+  const text = withoutOffersToWait(line);
   return QUEUE_RECORDING.test(text) || WAIT_REQUEST.test(text) || JA_WAIT.test(text) || EL_WAIT.test(el(text)) || SV_WAIT.test(text) || asksUsToWait(text);
 }
 

@@ -338,6 +338,40 @@ test("someone saying they'll stay on the line until we have the details is waiti
   assert.equal(new HoldMeter().them('Remain on the line for the next available agent.', s(0))?.type, 'start');
 });
 
+test("someone offering to wait while we find something is waiting on us, not holding us", async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  const { asksUsToWait } = await import('../src/server/voice/handoff');
+  // Apple's order line asked for the web order number and offered to wait while we found it: its "a
+  // moment" read as a request to hold, and the talk that followed was billed as a person's hold at
+  // half price until our caller answered (call_zbn22mc7kgp1vhvu, Dec 16).
+  for (const line of [
+    "Okay, please give me your web order number. If you need a moment to locate it, I'll wait.",
+    "Okay, I'll wait. Just tell me when you're ready",
+    'Take your time, I can wait a minute.',
+    "No rush. Let me know when you're ready.",
+    "If you need a few minutes to find it, we'll hold for you.",
+  ]) {
+    assert.equal(new HoldMeter().them(line, s(0)), null, line);
+    assert.equal(asksUsToWait(line), false, line);
+  }
+  // Mid-hold, their offer to wait is them talking to our caller, so our caller's answer ends the hold there.
+  const apple = new HoldMeter();
+  assert.equal(apple.them('Please hold while I look that up.', s(0))?.type, 'start');
+  assert.equal(apple.them("Okay, I found it. If you need a moment to get your zip code, I'll wait.", s(60)), null);
+  apple.caller('It is 90210.', s(62));
+  assert.deepEqual(apple.them('Thank you.', s(64)), { type: 'end', at: s(60), seconds: 60 });
+  // Asking us to wait is still a hold, said alongside an offer or not.
+  for (const line of [
+    "If you can wait a moment, I'll check with my manager.",
+    "Take your time. Actually, one moment please, I'll be right back.",
+    "Let me know when you're ready. I'm transferring you now.",
+  ]) {
+    assert.equal(new HoldMeter().them(line, s(0))?.type, 'start', line);
+  }
+  // And a queue holding our place in line is still a hold.
+  assert.equal(new HoldMeter().them("We'll hold your place in line.", s(0))?.type, 'start');
+});
+
 test("a rep's return after minutes of silence ends the hold then, not at their last words before it", async () => {
   const { HoldMeter } = await import('../src/server/voice/hold');
   // Buck Mason: "is it okay if I put you a brief hold while I go look", then "Okay. Alright", five

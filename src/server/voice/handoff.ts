@@ -63,13 +63,41 @@ export const JA_KEYPAD = /押してください/;
 /** Sentence ends: English punctuation followed by a space, or Japanese full stops, which have none. */
 export const SENTENCE_END = /[.?!]+\s+|[。？！]+/;
 
+/** A few more words of the clause, up to its end, never running on into the next ("and I'll transfer you"). */
+const CLAUSE_TAIL = String.raw`(?: (?!(?:and|then|but|so)\b)[\w']+){1,6}`;
+/**
+ * The other side offering to wait for us while we find something: "If you need a moment to locate
+ * it, I'll wait", "take your time", "just tell me when you're ready". Its "a moment" is ours to take,
+ * not theirs to ask for. Apple's order line said just that while our caller looked up a zip code,
+ * and the talk after it was billed as a person's hold (call_zbn22mc7kgp1vhvu, Dec 16). Each offer
+ * runs to the end of its clause, so a request to wait said alongside one still counts.
+ */
+const OFFER_TO_WAIT = new RegExp(
+  String.raw`\b(?:` +
+    [
+      String.raw`(?:i|we)(?:'?ll| will| can| could| don'?t mind| (?:am|'m|are|'re) (?:happy|glad|willing) to) (?:wait(?:ing)?|hold(?:ing)?|stay on the line|remain on the line)(?: (?:a|one|just a|a few|a couple(?: of)?) (?:sec(?:ond)?s?|moments?|minutes?|mins?))?(?: for you| (?:while|until) you${CLAUSE_TAIL})?`,
+      String.raw`(?:if|when|whenever|in case) you (?:need|want|would like|'d like) (?:a |an |one |some |more |a little |a few |a couple(?: of)? |just a |a bit (?:of |more )?)?(?:sec(?:ond)?s?|moments?|minutes?|mins?|time|while)(?: (?:to|for|while)${CLAUSE_TAIL})?`,
+      String.raw`take (?:all )?(?:of )?(?:your|the) time(?: you need)?|take as (?:long|much time) as you need|no (?:rush|hurry)`,
+      String.raw`(?:just )?(?:tell me|let me know) (?:when(?:ever)?|once|as soon as) you(?:'re| are) ready|(?:whenever|when) you(?:'re| are) ready`,
+    ]
+      .map((p) => `(?:${p})`)
+      .join('|') +
+    String.raw`)(?=\s*(?:$|[,.;!?]|(?:i|we)\b))`,
+  'gi',
+);
+
+/** Their words with any offer of theirs to wait for us taken out (OFFER_TO_WAIT), to judge what is left. */
+export function withoutOffersToWait(text: string): string {
+  return text.replace(OFFER_TO_WAIT, ' ');
+}
+
 /**
  * The other side's latest sentence asked us to wait (a hold, a transfer, "let me check"), so any
- * quiet that follows is theirs to break, not ours.
+ * quiet that follows is theirs to break, not ours. Their offer to wait for us is not that.
  */
 export function asksUsToWait(text: string): boolean {
   const sentences = text.trim().split(SENTENCE_END).filter(Boolean);
-  const last = sentences[sentences.length - 1] ?? '';
+  const last = withoutOffersToWait(sentences[sentences.length - 1] ?? '');
   return HOLD_REQUEST.test(last) || JA_WAIT.test(last);
 }
 
