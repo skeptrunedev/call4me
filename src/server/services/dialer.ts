@@ -3,7 +3,7 @@ import type { Idempotency } from '../lib/idempotency';
 import { hmacHex } from '../lib/keys';
 import { checkDialable, type PhoneCheck } from '../lib/phone';
 import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
-import { telnyx, TelnyxError } from '../lib/telnyx';
+import { callEnded, telnyx, TelnyxError } from '../lib/telnyx';
 import { backOfficeInstructions, callInstructions, inboundBackOfficeInstructions, inboundInstructions } from '../voice/prompt';
 import { numbersToRead } from '../voice/number-guard';
 import type { SessionSetup } from '../voice/session';
@@ -544,10 +544,18 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
       await telnyx(env).answer(opts.controlId, { webhookUrl: `${origin}/webhooks/telnyx`, streamUrl: setup.streamUrl!, callId: id, timeLimitSecs: LIMITS.maxMinutes * 60, record: recorded });
       pickedUp = true;
     } catch (err) {
-      // Most often the caller hung up while this was setting up: answering fails, and their hangup
-      // may have come before the call row existed, so nothing else would end it or release its hold.
-      console.error('answering an incoming call failed', id, errorText(err));
-      await db.finish(id, { status: 'failed', error: `could not answer: ${String(err)}`, pricePerMinuteCents: price });
+      // Their hangup may have come before the call row existed, so nothing else would end it or
+      // release its hold. Most often that is the caller hanging up while this set up, which Telnyx
+      // refuses the answer for as no longer active (callEnded): 11 of 528 incoming calls in the 30
+      // days to Dec 16, each within 2s of ringing. That is a missed call, as one hung up while it
+      // still rings is (routes/webhooks.ts), not a failure of ours with the refusal for its error.
+      if (callEnded(err)) {
+        console.log('incoming caller hung up before we picked up', id);
+        await db.finish(id, { status: 'no_answer', pricePerMinuteCents: price });
+      } else {
+        console.error('answering an incoming call failed', id, errorText(err));
+        await db.finish(id, { status: 'failed', error: `could not answer: ${String(err)}`, pricePerMinuteCents: price });
+      }
     }
   } finally {
     // A call we don't pick up, refused or failed on the way, ends its voice session now: the socket

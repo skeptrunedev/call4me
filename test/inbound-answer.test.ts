@@ -10,7 +10,7 @@ const CALLER = '+14155550123';
  * An account with a number, a task left on the caller's voicemail, and `balance` cents; Telnyx and
  * the voice session record what reaches them, in order, with what the database held at the time.
  */
-async function harness(balance = 1000, opts: { answerFails?: boolean; rejectFails?: boolean } = {}) {
+async function harness(balance = 1000, opts: { answerFails?: { status: number; detail: string }; rejectFails?: boolean } = {}) {
   const db = d1();
   const run = (sql: string, ...args: unknown[]) => db.prepare(sql).bind(...args).run();
   await run(`UPDATE accounts SET display_name = 'Alice' WHERE id = 'acct_alice'`);
@@ -32,7 +32,10 @@ async function harness(balance = 1000, opts: { answerFails?: boolean; rejectFail
   globalThis.fetch = (async (input: string | URL) => {
     const action = new URL(String(input)).pathname.split('/').pop()!;
     events.push(`telnyx ${action} (holds ${await held()}, rows ${await rows()})`);
-    return (opts.answerFails && action === 'answer') || (opts.rejectFails && action === 'reject')
+    if (opts.answerFails && action === 'answer') {
+      return new Response(JSON.stringify({ errors: [{ detail: opts.answerFails.detail }] }), { status: opts.answerFails.status, headers: { 'content-type': 'application/json' } });
+    }
+    return opts.rejectFails && action === 'reject'
       ? new Response(JSON.stringify({ errors: [{ code: '90018', detail: 'Call has already ended' }] }), { status: 422, headers: { 'content-type': 'application/json' } })
       : new Response(JSON.stringify({ data: {} }), { headers: { 'content-type': 'application/json' } });
   }) as typeof fetch;
@@ -167,11 +170,22 @@ test('a voice deploy in progress refuses the call before pickup and releases its
 });
 
 test("a call that can't be answered fails, releases its hold and ends its voice session", async () => {
-  // Most often the caller hung up while we set up.
-  const h = await harness(1000, { answerFails: true });
+  const h = await harness(1000, { answerFails: { status: 500, detail: 'Internal server error' } });
   await h.answer();
   assert.deepEqual(h.events, ['session /preconnect', 'session /setup', 'session /prewarm', 'telnyx answer (holds 1, rows 1)', 'session /ended']);
   assert.equal((await h.inbound())!.status, 'failed');
+  assert.equal(await h.balanceCents(), 1000);
+});
+
+test('a caller who hangs up while we pick up is a missed call, not a failure, and costs nothing', async () => {
+  // 11 of 528 incoming calls in the 30 days to Dec 16 (call_iaiohgpnpln7pscv among them): the caller
+  // hung up within 2s of ringing, Telnyx refused the answer as no longer active, and the call was
+  // recorded as failed with that refusal for its error, as if we had broken.
+  const h = await harness(1000, { answerFails: { status: 422, detail: "This call is no longer active and can't receive commands." } });
+  await h.answer();
+  assert.deepEqual(h.events, ['session /preconnect', 'session /setup', 'session /prewarm', 'telnyx answer (holds 1, rows 1)', 'session /ended']);
+  const row = await h.db.prepare(`SELECT status, error, cost_cents FROM calls WHERE direction = 'inbound'`).first<{ status: string; error: string | null; cost_cents: number }>();
+  assert.deepEqual({ ...row }, { status: 'no_answer', error: null, cost_cents: 0 });
   assert.equal(await h.balanceCents(), 1000);
 });
 
