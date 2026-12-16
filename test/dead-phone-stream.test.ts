@@ -291,6 +291,90 @@ test('a stream that closed because the call ended is not started again', async (
   assert.ok(h.values.get('alarm'), 'the next heartbeat still looks at the call');
 });
 
+// A Texas Comptroller hold (call_9qtfn22yaz3w2uat, Dec 16): the stream stopped answering 2.5 minutes
+// in and was given up, and Telnyx reconnected it on its own about a second later, while the
+// heartbeat's reattach was still looking at the call. The reattach stopped the call's streams anyway,
+// Telnyx sent that stop down the stream it had just reconnected, and the session took the stop for a
+// hang-up and ended the call.
+test('a stream that reconnects on its own while the heartbeat looks at the call is kept, not stopped', async (t) => {
+  const h = harness(t);
+  const db = h.session.env.DB;
+  await db.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at, answered_at) VALUES ('dead_stream_test', 'acct_alice', '+14155550100', 'Test store', 'Ask', '{}', 'in_progress', 0, ?)`).bind(Date.now()).run();
+  Object.assign(h.session.setup, { controlId: 'v3:control', streamUrl: 'wss://voice.call4.me/voice/stream/dead_stream_test/token' });
+  const telnyx: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    telnyx.push(new URL(String(input)).pathname.replace('/v2/calls/v3%3Acontrol/actions/', ''));
+    return new Response('{}', { status: 200 });
+  });
+  await h.frames(3_000);
+  await h.quiet(8_000);
+  assert.equal(h.session.phone, null);
+  // Telnyx's reconnect lands while the reattach records the call's audio lost.
+  const back = new Socket();
+  const prepare = db.prepare.bind(db);
+  db.prepare = (sql: string) => {
+    if (sql.includes('audio_lost_at = ?') && !h.session.phone) {
+      h.session.attachPhone(back);
+      back.message({ event: 'media', media: { payload: '/w==' } });
+    }
+    return prepare(sql);
+  };
+  await ticking(t, h.session.alarm());
+  assert.deepEqual(telnyx, [], 'the reconnected stream is not stopped');
+  assert.equal(h.session.phone, back);
+  assert.equal(h.session.ended, false);
+  assert.equal(h.values.has('orphanSince'), false);
+  assert.ok(h.values.get('alarm'), 'the heartbeat keeps watching the call');
+  // Its next frame marks the audio back, over the loss the reattach recorded after the first.
+  back.message({ event: 'media', media: { payload: '/w==' } });
+  await flush();
+  const row = await db.prepare(`SELECT status, audio_lost_at FROM calls WHERE id = 'dead_stream_test'`).first();
+  assert.equal(row.status, 'in_progress');
+  assert.equal(row.audio_lost_at, null, 'not billed as a call that lost its audio');
+});
+
+test("a reattach's own stop coming down a stream that reconnected meanwhile is not taken for a hang-up", async (t) => {
+  const h = harness(t);
+  const db = h.session.env.DB;
+  await db.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at, answered_at) VALUES ('dead_stream_test', 'acct_alice', '+14155550100', 'Test store', 'Ask', '{}', 'in_progress', 0, ?)`).bind(Date.now()).run();
+  Object.assign(h.session.setup, { controlId: 'v3:control', streamUrl: 'wss://voice.call4.me/voice/stream/dead_stream_test/token' });
+  const shutdown = t.mock.method(h.session, 'shutdown', async () => {});
+  const telnyx: string[] = [];
+  const back = new Socket();
+  const fresh = new Socket();
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    const action = new URL(String(input)).pathname.replace('/v2/calls/v3%3Acontrol/actions/', '');
+    telnyx.push(action);
+    if (action === 'streaming_stop') {
+      // Telnyx's own reconnect lands while the stop is on its way, and the stop comes down it.
+      h.session.attachPhone(back);
+      back.message({ event: 'stop' });
+      setTimeout(() => void h.session.fetch(new Request('https://session/stream-stopped', { method: 'POST' })), STOPPED_AFTER_MS);
+    }
+    if (action === 'streaming_start') setTimeout(() => h.session.attachPhone(fresh), 100);
+    return new Response('{}', { status: 200 });
+  });
+  await h.frames(3_000);
+  await h.quiet(8_000);
+  await ticking(t, h.session.alarm());
+  await ticking(t, new Promise((r) => setTimeout(r, 200)));
+  assert.equal(shutdown.mock.callCount(), 0, 'the call is not hung up');
+  assert.deepEqual(telnyx, ['streaming_stop', 'streaming_start'], 'the reattach carries on to its new stream');
+  assert.equal(h.session.phone, fresh);
+  const row = await db.prepare(`SELECT status FROM calls WHERE id = 'dead_stream_test'`).first();
+  assert.equal(row.status, 'in_progress');
+});
+
+test('a stop from Telnyx with no reattach under way still ends the call', async (t) => {
+  const h = harness(t);
+  const shutdown = t.mock.method(h.session, 'shutdown', async () => {});
+  await h.frames(1_000);
+  h.phone.message({ event: 'stop' });
+  await flush();
+  assert.equal(shutdown.mock.callCount(), 1);
+  assert.equal(shutdown.mock.calls[0].arguments[0], 'the phone audio stream stopped');
+});
+
 // The ABC Store (call_9wnkn3unpc0gp1bp, 2026-11-18): the stream died 54ms after it connected, while
 // the call rang. Telnyx refused the stop and the start as "has not been answered yet", which spent
 // the call's one reattach, and the business answered into 9s of silence before the call failed.

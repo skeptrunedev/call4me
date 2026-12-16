@@ -878,6 +878,11 @@ export class VoiceSession extends DurableObject<Env> {
         else if (!this.heardThem && !this.setup?.answering && !this.personOn) this.trackHold(this.hold.afterPickup(this.answeredAt, this.themAudibleAt));
       }
     } else if (frame.event === 'stop') {
+      // A reattach's own stop (recoverStream) comes down whatever stream Telnyx has on the call,
+      // one that reconnected while the stop was on its way included: that stream is gone, the call
+      // is not, and the reattach brings the next one. A hang-up meanwhile still ends the call
+      // through its webhook (/ended).
+      if (this.reattaching && this.phone) return void this.phoneLost(this.phone, "stopped by the reattach's own stop");
       void this.shutdown('the phone audio stream stopped');
     }
   }
@@ -2463,6 +2468,18 @@ export class VoiceSession extends DurableObject<Env> {
     const reattachedAt = await this.ctx.storage.get<number>('reattached');
     // The heartbeat and Telnyx's streaming.failed can both get here: one reattach at a time.
     if (this.reattaching) return;
+    // Telnyx reconnected the stream on its own while this looked at the call: a reconnect lands a
+    // second or so after the drop. Stopping it would stop the call's audio, and the stop comes down
+    // that very stream: call_9qtfn22yaz3w2uat's reattach stopped the stream Telnyx had reconnected
+    // 0.1s before, and the call was hung up 2.5 minutes into a hold (Dec 16). Its first frame
+    // marks the audio back again, over the loss just recorded.
+    if (this.phone) {
+      this.mark('the stream came back on its own; not reattaching');
+      this.audioRecorded = false;
+      await this.ctx.storage.delete('orphanSince');
+      await this.scheduleAlarm();
+      return;
+    }
     if (!reattachedAt && s.controlId && s.streamUrl) {
       this.reattaching = true;
       // Listening before the stop is sent: its webhook can reach this session before its answer does.
