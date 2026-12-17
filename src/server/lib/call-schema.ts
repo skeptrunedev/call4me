@@ -138,6 +138,7 @@ export const callOutput = z.looseObject({
   callbacks: z.array(z.looseObject({ id: z.string(), created_at: z.string(), outcome: outcome.nullable() })).optional().describe('calls back from the business that picked up this call\'s task'),
   open_questions: z.array(z.looseObject({ id: z.string(), question: z.string() })).describe('the business is waiting on the line: answer right away'),
   answered_questions: z.array(z.looseObject({ id: z.string(), question: z.string(), answer: z.string() })).describe('to correct an answer while the call is live (a newer code), answer its id again'),
+  credit_minutes_left: z.number().int().nullable().describe('when following a live call: about how many more minutes the account\'s credits pay for, once that is 5 or fewer; then the call ends, even mid-conversation. Tell the user now and have them add credits. Null otherwise'),
   talk_minutes: z.number().int(),
   cost: z.string(),
   cost_cents: z.number().int().describe('billed so far, in US cents; final once finished'),

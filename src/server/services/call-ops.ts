@@ -3,7 +3,8 @@ import { checkDialable, formatPhone } from '../lib/phone';
 import { sessionFor } from '../voice/stub';
 import { accounts, dollars, type Account } from './accounts';
 import { ACTIVE, CallError, calls, type CallRow, type Outcome, type Question, type TranscriptLine } from './calls';
-import { pricePerMinute } from './dialer';
+import { creditMinutesLeft } from './call-store';
+import { callPrice, pricePerMinute } from './dialer';
 import { PROFILE_FIELDS, type Catalog } from './intake';
 import { mayCall, numbers } from './numbers';
 import { profiles } from './profiles';
@@ -53,13 +54,25 @@ export function howItEnded(row: CallRow, transcript: TranscriptLine[]): string |
   return ended;
 }
 
-/** The shape every call operation returns: what an agent needs to decide its next step. */
-export function callView(row: CallRow, questions: Question[], callbacks: CallRow[] = []) {
+/**
+ * A live call this close to running out of credit warns the agent following it, so the user can add
+ * credits before it ends (followCall). The low-credit email (services/low-credits.ts) covers calls
+ * on hold only, and the 92 calls that ran out in the 30 days to Dec 17 mostly ended talking.
+ */
+const LOW_CREDIT_MINUTES = 5;
+
+/**
+ * The shape every call operation returns: what an agent needs to decide its next step. With
+ * `credit` (the account's funds and the call's price), a live call says how many minutes of
+ * credit it has left once that is LOW_CREDIT_MINUTES or fewer.
+ */
+export function callView(row: CallRow, questions: Question[], callbacks: CallRow[] = [], credit: { fundsCents: number; pricePerMinuteCents: number } | null = null) {
   const outcome = row.outcome ? (JSON.parse(row.outcome) as Outcome) : null;
   const transcript = row.transcript ? (JSON.parse(row.transcript) as TranscriptLine[]) : [];
   // An answered call is finished once its recap is written (seconds after hangup), or if that failed.
   const ended = !ACTIVE.includes(row.status);
   const recapPending = ended && Boolean(row.answered_at) && !outcome && !row.error && Date.now() - (row.ended_at ?? 0) < 60_000;
+  const creditLeft = credit && row.status === 'in_progress' && row.answered_at ? creditMinutesLeft(row, credit.fundsCents, credit.pricePerMinuteCents, Date.now()) : Infinity;
   return {
     id: row.id,
     status: row.status,
@@ -78,6 +91,7 @@ export function callView(row: CallRow, questions: Question[], callbacks: CallRow
     callback_for: row.callback_for,
     callbacks: callbacks.map((c) => ({ id: c.id, created_at: new Date(c.created_at).toISOString(), outcome: c.outcome ? (JSON.parse(c.outcome) as Outcome) : null })),
     open_questions: questions.filter((q) => !q.answer).map((q) => ({ id: q.id, question: q.question })),
+    credit_minutes_left: creditLeft <= LOW_CREDIT_MINUTES ? Math.max(0, creditLeft) : null,
     answered_questions: questions.filter((q) => q.answer).map((q) => ({ id: q.id, question: q.question, answer: q.answer })),
     talk_minutes: row.billed_seconds ? Math.ceil(row.billed_seconds / 60) : 0,
     cost: dollars(row.cost_cents ?? 0),
@@ -117,7 +131,8 @@ export async function followCall(env: Env, accountId: string, id: string, waitSe
     row = await db.forAccount(accountId, callId);
     qs = await db.questions(row.id);
   }
-  return { scheduled, call: callView(row, qs, await db.callbacksFor(row.id)) };
+  const credit = row.status === 'in_progress' && row.answered_at ? { fundsCents: await accounts(env.DB).fundsCents(accountId), pricePerMinuteCents: callPrice(env, row) } : null;
+  return { scheduled, call: callView(row, qs, await db.callbacksFor(row.id), credit) };
 }
 
 /** followCall's result as one object: the call (with its schedule), or a schedule not dialed yet. */

@@ -143,10 +143,16 @@ function fail(message: string): CallToolResult {
   return { content: [{ type: 'text', text: message }], isError: true };
 }
 
-function callText(v: CallView): string {
+/** `agents`: the server with call4me_add_funds; the app directories' servers send the user to the website. */
+function callText(v: CallView, agents: boolean): string {
   const lines = [`${v.id} · ${v.status}${v.finished ? '' : v.status === 'completed' ? ' (writing the recap)' : ' (in progress)'} · ${v.business} ${v.number}`];
   if (v.own_number) lines.push(`called from the user's own number ${v.own_number}: the business saw it, and callbacks go to their phone`);
   if (v.calling_number) lines.push(`call4me number: ${v.calling_number} (the number that rings the user when they join)`);
+  if (v.credit_minutes_left !== null) {
+    const left = v.credit_minutes_left < 1 ? 'less than a minute more' : `about ${v.credit_minutes_left} more minute${v.credit_minutes_left === 1 ? '' : 's'}`;
+    const add = agents ? 'call4me_add_funds gives them a checkout link' : 'they add them on the call4me website';
+    lines.push('', `LOW CREDITS: credits pay for ${left} of this call, then it ends, even mid-conversation. Tell the user now and ask them to add credits (${add}); credits added before then keep it going.`);
+  }
   if (v.open_questions.length) {
     lines.push('', 'OPEN QUESTION (the business is waiting on the line; answer now with call4me_answer_question):');
     for (const q of v.open_questions) lines.push(`- [${q.id}] ${q.question}`);
@@ -268,7 +274,7 @@ export function createCall4meServer(deps: McpDeps): McpServer {
       guard(async () => {
         const followed = await followCall(env, account.id, args.call_id, args.wait_seconds);
         const { scheduled, call } = followed;
-        const text = call ? (scheduled ? `${scheduledText(scheduled)}\n\n${callText(call)}` : callText(call)) : scheduledText(scheduled!);
+        const text = call ? (scheduled ? `${scheduledText(scheduled)}\n\n${callText(call, agents)}` : callText(call, agents)) : scheduledText(scheduled!);
         return ok(text, followedView(followed));
       })()) as never,
   );

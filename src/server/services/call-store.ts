@@ -266,6 +266,16 @@ function extension(row: Pick<CallRow, 'hold_cents'> & Metered, want: number, pri
 }
 
 /**
+ * About how many more minutes a call answered and still running at `at` can talk for: its unused
+ * held credits and the account's funds, at full price. Its extensions at the time limit hold from
+ * the same funds (extend), so this is when it ends, even mid-conversation, unless credits are
+ * added. Hold minutes bill at half, so a call on hold lasts longer. Infinite when unmetered.
+ */
+export function creditMinutesLeft(row: Pick<CallRow, 'hold_cents'> & Metered, fundsCents: number, pricePerMinuteCents: number, at: number): number {
+  return Math.floor((unusedHoldCents(row, at, pricePerMinuteCents) + fundsCents) / pricePerMinuteCents);
+}
+
+/**
  * When a call still on hold at its time limit `limitAt` wraps up for lack of credits, if none are
  * added. Each limit extends it by what `balance` and its unused held credits fund of the next
  * LIMITS.holdExtensionMinutes (as extend holds them), and it wraps up at the first limit that gets

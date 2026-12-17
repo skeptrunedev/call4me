@@ -82,22 +82,41 @@ test('a failed send is retried once its claim lapses', async () => {
   assert.equal(await emailLowBalanceRefusals(env, messenger, at + MIN), 1);
 });
 
-test('a caller turned away while calls hold the credits is emailed about once they end, if the balance is still short', async () => {
+test('a caller turned away while calls hold the credits is emailed about right away, with what they hold', async () => {
   // pstatev94 (Dec 10): four calls held the whole balance and ran it out, and two callers to their
   // number were turned away at 4:15 PM PT. Nothing was recorded, so the owner never heard of them.
   await env.DB.prepare(`UPDATE accounts SET low_balance_inbound_at = ? WHERE id = 'acct_alice'`).bind(at - MIN).run();
   const live = (id: string) => env.DB.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, hold_cents, created_at) VALUES (?, 'acct_alice', '+14155550100', 'Northside Clinic', 'book a visit', '{}', 'in_progress', 400, 0)`).bind(id).run();
   await live('call_one');
-  assert.equal(await emailLowBalanceRefusals(env, messenger, at), 0, 'the credits may come back when it ends');
-  assert.deepEqual(await account(), { low_balance_refused_at: at - MIN, low_balance_email_at: null, low_balance_email_claim_until: null }, 'still waiting');
-  await env.DB.prepare(`UPDATE calls SET status = 'completed' WHERE id = 'call_one'`).run();
-  assert.equal(await emailLowBalanceRefusals(env, messenger, at + MIN), 1);
+  assert.equal(await emailLowBalanceRefusals(env, messenger, at), 1, 'a caller turned away is news whatever the held credits do next');
+  const link = `https://call4.me${await addCreditsPath('test', 'acct_alice')}`;
   assert.equal(sent[0].subject, "Your call4me number couldn't answer a call");
+  assert.equal(sent[0].text, `Someone called your call4me number, and call4me couldn't answer: your balance is $0.12, less than a minute of calling, with $4.00 held for 1 call in progress until it ends.\n\nAdd credits so it can answer the next one: ${link}`);
+  await live('call_two');
+  await env.DB.prepare(`UPDATE accounts SET low_balance_email_at = NULL WHERE id = 'acct_alice'`).run();
+  await emailLowBalanceRefusals(env, messenger, at + MIN);
+  assert.match(sent[1].text, /with \$8\.00 held for 2 calls in progress until they end\./);
 });
 
-test('a caller turned away while a call held the credits is not emailed about when they come back', async () => {
+test('a caller turned away while a call held the credits is emailed about even once they come back', async () => {
+  // rubin11204 (Dec 17): a call answered at 10:21 AM PT held $1.50 of their $1.69, and a second
+  // caller 52 seconds later was turned away with 19 cents free. The first call ended 31 seconds
+  // after that and its unused $1.00 came back, which read as credits added: the email was called
+  // off, and they never heard of the caller.
+  await env.DB.prepare(`UPDATE accounts SET low_balance_inbound_at = ? WHERE id = 'acct_alice'`).bind(at - MIN).run();
+  await ledger(400, 'test:released');
+  assert.equal(await emailLowBalanceRefusals(env, messenger, at), 1);
+  assert.equal(sent[0].subject, "Your call4me number couldn't answer a call");
+  assert.equal(sent[0].text, "Someone called your call4me number, and call4me couldn't answer: at that moment your balance was less than a minute of calling (calls in progress hold credits until they end).\n\nYour balance is now $4.12, enough to answer the next one.");
+  assert.doesNotMatch(sent[0].html!, /href/, 'nothing to add');
+  assert.deepEqual(await account(), { low_balance_refused_at: at - MIN, low_balance_email_at: at, low_balance_email_claim_until: null });
+});
+
+test('an outgoing call refused for the balance is not emailed about once credits held by a call come back', async () => {
+  // The agent was told why, and can place it again now.
   await env.DB.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, hold_cents, created_at) VALUES ('call_one', 'acct_alice', '+14155550100', 'Northside Clinic', 'book a visit', '{}', 'in_progress', 400, 0)`).run();
-  assert.equal(await emailLowBalanceRefusals(env, messenger, at), 0);
+  assert.equal(await emailLowBalanceRefusals(env, messenger, at), 0, 'the credits may come back when it ends');
+  assert.deepEqual(await account(), { low_balance_refused_at: at - MIN, low_balance_email_at: null, low_balance_email_claim_until: null }, 'still waiting');
   await env.DB.prepare(`UPDATE calls SET status = 'completed' WHERE id = 'call_one'`).run();
   await ledger(400, 'test:released');
   assert.equal(await emailLowBalanceRefusals(env, messenger, at + MIN), 0);

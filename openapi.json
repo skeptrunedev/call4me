@@ -595,6 +595,19 @@
                           },
                           "description": "to correct an answer while the call is live (a newer code), answer its id again"
                         },
+                        "credit_minutes_left": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "when following a live call: about how many more minutes the account's credits pay for, once that is 5 or fewer; then the call ends, even mid-conversation. Tell the user now and have them add credits. Null otherwise"
+                        },
                         "talk_minutes": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -659,6 +672,7 @@
                         "outcome",
                         "open_questions",
                         "answered_questions",
+                        "credit_minutes_left",
                         "talk_minutes",
                         "cost",
                         "cost_cents",
@@ -1665,6 +1679,19 @@
                             },
                             "description": "to correct an answer while the call is live (a newer code), answer its id again"
                           },
+                          "credit_minutes_left": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "when following a live call: about how many more minutes the account's credits pay for, once that is 5 or fewer; then the call ends, even mid-conversation. Tell the user now and have them add credits. Null otherwise"
+                          },
                           "talk_minutes": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -1729,6 +1756,7 @@
                           "outcome",
                           "open_questions",
                           "answered_questions",
+                          "credit_minutes_left",
                           "talk_minutes",
                           "cost",
                           "cost_cents",
@@ -2274,6 +2302,19 @@
                       },
                       "description": "to correct an answer while the call is live (a newer code), answer its id again"
                     },
+                    "credit_minutes_left": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "when following a live call: about how many more minutes the account's credits pay for, once that is 5 or fewer; then the call ends, even mid-conversation. Tell the user now and have them add credits. Null otherwise"
+                    },
                     "talk_minutes": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -2338,6 +2379,7 @@
                     "outcome",
                     "open_questions",
                     "answered_questions",
+                    "credit_minutes_left",
                     "talk_minutes",
                     "cost",
                     "cost_cents",
@@ -2557,6 +2599,19 @@
                       },
                       "description": "to correct an answer while the call is live (a newer code), answer its id again"
                     },
+                    "credit_minutes_left": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "when following a live call: about how many more minutes the account's credits pay for, once that is 5 or fewer; then the call ends, even mid-conversation. Tell the user now and have them add credits. Null otherwise"
+                    },
                     "talk_minutes": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -2621,6 +2676,7 @@
                     "outcome",
                     "open_questions",
                     "answered_questions",
+                    "credit_minutes_left",
                     "talk_minutes",
                     "cost",
                     "cost_cents",
@@ -2967,6 +3023,19 @@
                       },
                       "description": "to correct an answer while the call is live (a newer code), answer its id again"
                     },
+                    "credit_minutes_left": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "when following a live call: about how many more minutes the account's credits pay for, once that is 5 or fewer; then the call ends, even mid-conversation. Tell the user now and have them add credits. Null otherwise"
+                    },
                     "talk_minutes": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -3031,6 +3100,7 @@
                     "outcome",
                     "open_questions",
                     "answered_questions",
+                    "credit_minutes_left",
                     "talk_minutes",
                     "cost",
                     "cost_cents",
