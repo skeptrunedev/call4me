@@ -165,6 +165,15 @@ const MAX_MENU_CHECKS = 40;
  * "Hmm." after the tool result replaced the key as the menu's answer (call_11ctp62kjbc9rb3k).
  */
 const KEY_REPLY_HOLD_MS = 8_000;
+/** 20ms of PCMU, the format the stream asks for (lib/telnyx.ts STREAM): 160 bytes, one a sample. */
+const PCMU_FRAME_BYTES = 160;
+/**
+ * Frames in a row from pickup under half a PCMU frame that show the call's audio is in another
+ * format (measureFormat): half a second. G.729, at 20 bytes a frame, is the one seen.
+ */
+const FOREIGN_FRAMES = 25;
+/** How many bytes a base64 payload holds. */
+const base64Bytes = (payload: string) => Math.floor((payload.length * 3) / 4) - (payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0);
 /** Words transcribed this soon after a key are the tail of the prompt before it, not the menu's answer. */
 /** One brief acknowledgment while an attended question is pending. */
 const HOLDING_LINE_QUIET_MS = 8_000;
@@ -332,7 +341,7 @@ type LiveEvent =
 
 type TelnyxFrame =
   | { event: 'connected' }
-  | { event: 'start'; stream_id: string; start?: { call_control_id?: string; media_format?: { encoding?: string } } }
+  | { event: 'start'; stream_id: string; start?: { call_control_id?: string } }
   | { event: 'media'; media: { track?: string; payload: string } }
   | { event: 'dtmf'; dtmf?: { digit: string } }
   | { event: 'stop' }
@@ -374,12 +383,10 @@ export class VoiceSession extends DurableObject<Env> {
   private lastTimeNote: string | null = null;
   private answers: { id: string; question: string; answer: string }[] = [];
   private framesIn = 0;
-  /**
-   * The audio format the phone stream says it carries (its start frame), when not PCMU: the caller
-   * can't hear it. We ask for PCMU (lib/telnyx.ts STREAM), and Telnyx streams the call's own codec
-   * when it can't convert. Each stream says anew, so a reattached one replaces it.
-   */
-  private unheardFormat: string | null = null;
+  /** Frames in a row from pickup too short to be PCMU (FOREIGN_FRAMES), until a full one shows it is. */
+  private shortFrames = 0;
+  /** The call's audio has shown itself PCMU, or not: no more frames are measured. */
+  private formatKnown = false;
   /** The call is failing on audio the caller can't hear: none of it reaches the voice model meanwhile. */
   private foreignAudio = false;
   /** The call's audio has reached us and that's recorded (or being recorded): it is billable. */
@@ -729,6 +736,28 @@ export class VoiceSession extends DurableObject<Env> {
     await this.recoverStream(s, Date.now());
   }
 
+  /**
+   * One frame of the call's audio from pickup, measured against PCMU's size. Audio in another format
+   * is noise to the voice model, read as PCMU: not a word gets transcribed, the noise counts as hold
+   * music, and whoever picks up is met with silence. Samitivej Hospital's carrier answered with
+   * G.729 only, Telnyx could not transcode it, and the stream passed it through under the PCMU label,
+   * its start frame saying PCMU all the same (call_spjnxpajgvylj78l, Dec 16, Telnyx ticket 1048648):
+   * the agent said hello twice and hung up. Only the size tells, so FOREIGN_FRAMES short frames in a
+   * row fail the call, free, saying why; one full frame shows the call's audio is PCMU.
+   */
+  private measureFormat(payload: string): void {
+    const bytes = base64Bytes(payload);
+    if (bytes >= PCMU_FRAME_BYTES / 2) {
+      this.formatKnown = true;
+      return;
+    }
+    if (++this.shortFrames < FOREIGN_FRAMES) return;
+    this.formatKnown = true;
+    this.foreignAudio = true;
+    this.mark(`the phone stream's frames carry ${bytes} bytes, not PCMU's ${PCMU_FRAME_BYTES}; failing the call`);
+    void this.fail(`could not hear the line: its audio came in a format other than the PCMU asked for (${bytes} bytes a frame, not ${PCMU_FRAME_BYTES}), which the caller cannot hear`);
+  }
+
   /** The stream dropped without a hang-up: drop the voice session and let the heartbeat reattach or end the call. */
   private async phoneLost(socket: WebSocket, reason: string): Promise<void> {
     if (this.phone !== socket || this.ended) return;
@@ -863,26 +892,13 @@ export class VoiceSession extends DurableObject<Env> {
     this.count(kind('phone', frame.event), raw.length);
     this.phoneHeardAt = Date.now();
     this.phoneProbe = null;
-    if (frame.event === 'start') {
-      const encoding = (frame as { start?: { media_format?: { encoding?: string } } }).start?.media_format?.encoding;
-      this.unheardFormat = encoding && encoding.toUpperCase() !== 'PCMU' ? encoding : null;
-    } else if (frame.event === 'media') {
+    if (frame.event === 'media') {
       const payload = (frame as { media: { payload: string } }).media.payload;
       // Ringback counts too: it shows the stream reaches us. A call answered without any audio
       // ever arriving is ended as failed and not billed (callStore.finish).
       if (!this.audioRecorded && this.setup) this.recordAudio(this.setup.callId);
       if (!this.answered) return; // ringback and early media are not the other person
-      // Audio in a format the caller can't hear (unheardFormat) is noise to the voice model, read as
-      // PCMU: not a word gets transcribed, the noise counts as hold music, and whoever picks up is met
-      // with silence. Samitivej Hospital's agent said hello twice to it and hung up (call_spjnxpajgvylj78l,
-      // Dec 16), on audio in about 20 bytes a frame against PCMU's 160. The call fails, free, saying why.
-      if (this.unheardFormat) {
-        const format = this.unheardFormat;
-        this.unheardFormat = null;
-        this.foreignAudio = true;
-        this.mark(`the phone stream carries ${format}, not the PCMU asked for; failing the call`);
-        void this.fail(`could not hear the line: its audio came in ${format}, a format the caller cannot hear`);
-      }
+      if (!this.formatKnown) this.measureFormat(payload);
       if (this.foreignAudio) return;
       if (this.framesIn++ === 0) this.mark('first audio from phone');
       this.firstFrameAt ||= Date.now();

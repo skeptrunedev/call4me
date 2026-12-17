@@ -33,6 +33,10 @@ class Socket extends EventTarget {
 }
 Object.defineProperty(globalThis, 'WebSocket', { value: Socket, configurable: true });
 
+/** 20ms of PCMU silence, as Telnyx streams it: 160 bytes, one a sample. */
+const PCMU_SILENCE = Buffer.alloc(160, 0xff).toString('base64');
+/** 20ms of G.729, which Telnyx passes through when it can't transcode a call's audio: 20 bytes. */
+const G729_FRAME = Buffer.alloc(20, 0x5a).toString('base64');
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
 /** How long after a stop Telnyx's streaming.stopped reaches the session: 146-161ms on the calls in ticket 917939. */
 const STOPPED_AFTER_MS = 150;
@@ -70,9 +74,9 @@ function harness(t: TestContext, { attached = true } = {}) {
   session.liveReady = true;
   const phone = new Socket();
   if (attached) session.attachPhone(phone);
-  const frames = async (ms: number, reply = (_m: any) => {}) => {
+  const frames = async (ms: number, reply = (_m: any) => {}, payload = PCMU_SILENCE) => {
     for (let at = 0; at < ms; at += 20) {
-      phone.message({ event: 'media', media: { payload: '/w==' } });
+      phone.message({ event: 'media', media: { payload } });
       t.mock.timers.tick(20);
       await flush();
       for (const m of phone.sent.splice(0)) reply(m);
@@ -315,7 +319,7 @@ test('a stream that reconnects on its own while the heartbeat looks at the call 
   db.prepare = (sql: string) => {
     if (sql.includes('audio_lost_at = ?') && !h.session.phone) {
       h.session.attachPhone(back);
-      back.message({ event: 'media', media: { payload: '/w==' } });
+      back.message({ event: 'media', media: { payload: PCMU_SILENCE } });
     }
     return prepare(sql);
   };
@@ -326,7 +330,7 @@ test('a stream that reconnects on its own while the heartbeat looks at the call 
   assert.equal(h.values.has('orphanSince'), false);
   assert.ok(h.values.get('alarm'), 'the heartbeat keeps watching the call');
   // Its next frame marks the audio back, over the loss the reattach recorded after the first.
-  back.message({ event: 'media', media: { payload: '/w==' } });
+  back.message({ event: 'media', media: { payload: PCMU_SILENCE } });
   await flush();
   const row = await db.prepare(`SELECT status, audio_lost_at FROM calls WHERE id = 'dead_stream_test'`).first();
   assert.equal(row.status, 'in_progress');
@@ -501,7 +505,7 @@ test('each ten seconds of a call is logged as counts of what came and went, neve
   assert.equal(lines.length, 1, lines.join('\n'));
   assert.match(lines[0], /^call dead_stream_test: tally over 10\.0s, timers up to \d+ms late: phone media 50\d \([\d.]+KB\), to live session\.input_audio\.append 50\d \([\d.]+KB\), phone check 10/);
   assert.match(lines[0], /; transcript 0 lines \(\+\d+ms after answer\)$/);
-  assert.ok(!lines[0].includes('/w=='), 'no audio in the log');
+  assert.ok(!lines[0].includes(PCMU_SILENCE.slice(0, 16)), 'no audio in the log');
 });
 
 test('a reattached stream that brings no audio shows in the tally', async (t) => {
@@ -579,7 +583,7 @@ test('the tally tells frames with sound in them from the silence Telnyx sends al
   // µ-law 0xFF is silence; 0x00 is as loud as it gets.
   const loud = Buffer.alloc(160, 0x00).toString('base64');
   for (let at = 0; at < 10_100; at += 20) {
-    h.phone.message({ event: 'media', media: { payload: at < 2_000 ? loud : '/w==' } });
+    h.phone.message({ event: 'media', media: { payload: at < 2_000 ? loud : PCMU_SILENCE } });
     t.mock.timers.tick(20);
     await flush();
   }
@@ -588,31 +592,31 @@ test('the tally tells frames with sound in them from the silence Telnyx sends al
 });
 
 test("a line whose audio comes in a format the caller can't hear fails the call instead of feeding the voice model noise", async (t) => {
-  // Samitivej Hospital, Bangkok (call_spjnxpajgvylj78l and call_ua8k5moqux0w8nna, Dec 16): we ask for
-  // PCMU and Telnyx streams the call's own codec when it can't convert, about 20 bytes a frame against
-  // PCMU's 160. Read as PCMU it was noise: not a word was transcribed, the noise counted as hold
-  // music, and the agent who picked up and said hello twice got silence until he hung up.
+  // Samitivej Hospital, Bangkok (call_spjnxpajgvylj78l and call_ua8k5moqux0w8nna, Dec 16): the
+  // carrier answered with G.729 only, Telnyx could not transcode it, and the stream passed G.729
+  // through under the PCMU label, its start frame saying PCMU all the same (Telnyx ticket 1048648).
+  // Read as PCMU it was noise: not a word was transcribed, the noise counted as hold music, and the
+  // agent who picked up and said hello twice got silence until he hung up.
   const h = harness(t);
   const failed: string[] = [];
   t.mock.method(h.session, 'fail', async (error: string) => void failed.push(error));
-  h.phone.message({ event: 'start', stream_id: 's1', start: { media_format: { encoding: 'G729', sample_rate: 8000, channels: 1 } } });
+  h.phone.message({ event: 'start', stream_id: 's1', start: { media_format: { encoding: 'PCMU', sample_rate: 8000, channels: 1 } } });
   h.session.live.sent.splice(0);
-  await h.frames(200);
+  await h.frames(1_000, undefined, G729_FRAME);
   assert.equal(failed.length, 1);
-  assert.match(failed[0], /G729/);
-  assert.deepEqual(h.session.live.sent.filter((m: any) => m.type === 'session.input_audio.append'), []);
+  assert.match(failed[0], /20 bytes/);
+  const appended = h.session.live.sent.filter((m: any) => m.type === 'session.input_audio.append').length;
+  assert.ok(appended < 25, `${appended} frames reached the voice model`);
 });
 
-test('a line streaming PCMU, or not saying, reaches the voice model as always', async (t) => {
-  for (const start of [{ media_format: { encoding: 'PCMU', sample_rate: 8000, channels: 1 } }, {}]) {
-    const h = harness(t);
-    const failed: string[] = [];
-    t.mock.method(h.session, 'fail', async (error: string) => void failed.push(error));
-    h.phone.message({ event: 'start', stream_id: 's1', start });
-    h.session.live.sent.splice(0);
-    await h.frames(200);
-    assert.deepEqual(failed, []);
-    assert.ok(h.session.live.sent.some((m: any) => m.type === 'session.input_audio.append'));
-    t.mock.timers.reset();
-  }
+test('a line streaming PCMU reaches the voice model as always, a short frame or two included', async (t) => {
+  const h = harness(t);
+  const failed: string[] = [];
+  t.mock.method(h.session, 'fail', async (error: string) => void failed.push(error));
+  h.session.live.sent.splice(0);
+  await h.frames(20, undefined, G729_FRAME);
+  await h.frames(1_000);
+  await h.frames(1_000, undefined, G729_FRAME);
+  assert.deepEqual(failed, []);
+  assert.equal(h.session.live.sent.filter((m: any) => m.type === 'session.input_audio.append').length, 101);
 });
