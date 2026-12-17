@@ -86,6 +86,17 @@ test("a callback's voice session is reached before anything is read, and we pick
   assert.match(String(setup.instructions), /Rosa Cafe/);
 });
 
+test("nobody is watching a call that comes in, so its questions for the user are saved without holding whoever called", async () => {
+  // Five Five Five East called back about a private dining booking and asked for an email; the
+  // question waited the two minutes for an answer nobody was there to give, the caller went quiet,
+  // and she hung up before it gave up (call_7zalwing5sohmu6t, Dec 16). In the 60 days before, 3 of
+  // 97 questions asked on incoming calls were ever answered, and 55 calls ended with whoever called
+  // hanging up while one was still waiting.
+  const h = await harness();
+  await h.answer();
+  assert.equal(h.setup()!.unattended, true);
+});
+
 test('a caller from no account, or a blocked one, is refused, and the socket dialed for it closes', async () => {
   const stranger = await harness();
   await stranger.answer(CALLER, '+14155550000');

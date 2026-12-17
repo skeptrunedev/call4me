@@ -274,7 +274,7 @@ export interface SessionSetup {
   voice: string;
   maxSeconds: number;
   pricePerMinuteCents: number;
-  /** Scheduled calls cannot assume someone is watching and ready to answer questions. */
+  /** Scheduled and incoming calls cannot assume someone is watching and ready to answer questions. */
   unattended?: boolean;
   /** Telnyx's id for the phone leg: known up front for inbound calls, after dialing for outbound. */
   controlId?: string;

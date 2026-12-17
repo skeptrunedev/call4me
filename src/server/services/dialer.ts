@@ -529,6 +529,9 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
       pricePerMinuteCents: price,
       controlId: opts.controlId,
       answering: true,
+      // Nobody's agent is watching a call that comes in: 3 of 97 questions asked on them in 60 days
+      // were ever answered, and waiting two minutes on one lost callers (call_7zalwing5sohmu6t).
+      unattended: true,
       streamUrl: await streamUrl(env, id),
       zdr: zdr === 1,
       numbers: numbersToRead(open.flatMap((t) => [t.goal, t.facts, t.flexibility]), [callbackNumber]),
