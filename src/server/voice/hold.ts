@@ -116,6 +116,14 @@ const EL_ACKNOWLEDGMENT =
  */
 const SV_WAIT = /(?<!\p{L})(?:placerad i kön?|plats i kön|beräknad väntetid|tar emot ditt samtal så (?:fort|snart) (?:vi kan|som möjligt))(?!\p{L})/iu;
 
+/**
+ * A sentence of theirs that is talk, not a word or a hum ("Okay.", "Mm-hmm."): two words or more, or
+ * four characters of a script written without spaces.
+ */
+const talksToUser = (sentence: string) =>
+  judgeFiller(sentence, true, 'automated') !== 'filler' &&
+  ((sentence.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) >= 2 || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]{4,}/u.test(sentence));
+
 const personBack = (sentence: string) => PERSON_BACK.test(sentence) || EL_PERSON_BACK.test(el(sentence));
 const acknowledges = (turn: string) => ACKNOWLEDGMENT.test(turn) || EL_ACKNOWLEDGMENT.test(el(turn));
 
@@ -210,6 +218,8 @@ export class HoldMeter {
   private greeted: number | null = null;
   /** The hold under way is someone we spoke with stepping away, by the latest words that asked us to wait (byPerson). */
   private person = false;
+  /** The user is on the call (userOnLine): they answer the business, not our caller. */
+  private userOn = false;
 
   /**
    * Resume a hold already in progress (the session object was reset mid-call). Who asked for it is
@@ -238,6 +248,17 @@ export class HoldMeter {
    */
   byPerson(): boolean {
     return this.since !== null && this.person;
+  }
+
+  /**
+   * The user joined the call (`on`) or handed it back. While they're on, our caller is silent and we
+   * can't hear them, so nothing answers the business for a hold to end on: the business talking
+   * again, in a finished sentence of more than a word that is no recording, menu or hum, ends it.
+   * DigiKey's rep said "let me check on this a little bit more" just after Nick joined, then talked
+   * with him for 14 minutes, all billed as hold at half price (call_lipwc0scdxtdawyh, Dec 16).
+   */
+  userOnLine(on: boolean): void {
+    this.userOn = on;
   }
 
   /** When the latest hold ended on someone greeting us, the person the wait was for; null if it didn't. */
@@ -377,6 +398,7 @@ export class HoldMeter {
       return null;
     }
     if (/[\p{L}\p{N}]{2,}/u.test(sentence)) this.speechAt = this.sentenceAt;
+    if (this.userOn && this.speechAt !== null && (finished || /[.?!…]\s*$/.test(sentence)) && talksToUser(sentence)) return this.end(this.speechAt);
     return null;
   }
 

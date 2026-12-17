@@ -2041,6 +2041,8 @@ export class VoiceSession extends DurableObject<Env> {
   private async personJoined(): Promise<void> {
     const s = await this.load();
     this.personOn = true;
+    // They answer the business now, not the caller: a hold ends on the business talking to them.
+    this.hold.userOnLine(true);
     // Anything the caller had queued would play over them.
     this.sendPhone({ event: 'clear' });
     this.playbackEndsAt = Date.now();
@@ -2055,6 +2057,7 @@ export class VoiceSession extends DurableObject<Env> {
   private personLeft(sip?: string | null, cause?: string | null): void {
     const ended = legEnded(this.personMode, this.personOn);
     this.personOn = false;
+    this.hold.userOnLine(false);
     this.personLeg = null;
     this.personMode = 'join';
     if (ended === 'unreachable') this.personUnreachable = true;

@@ -496,6 +496,25 @@ test("once the user joins, the caller goes quiet: none of its speech reaches the
   assert.deepEqual(h.phone.sent.at(-1), { event: 'media', media: { payload: 'BBBB' } }, 'handed back, the caller is heard again');
 });
 
+test('a hold that starts while the user is on the call ends when the business talks to them, and the caller answering ends it again once they leave', async (t) => {
+  // DigiKey (call_lipwc0scdxtdawyh, Dec 16): 14 minutes of the rep talking with Nick were billed as hold.
+  const h = harness(t);
+  h.session.live = new Socket();
+  h.session.liveReady = true;
+  h.session.setup.person = { name: 'Alex Kim' };
+  h.session.personLeg = 'person-leg';
+  await h.session.personJoined();
+  const them = (delta: string) => h.session.onLive(JSON.stringify({ type: 'session.input_transcript.delta', delta }));
+  await them('Let me check on this a little bit more. ');
+  assert.ok(h.session.hold.holding());
+  await them('Is this the shipping address you want on the order? ');
+  assert.ok(!h.session.hold.holding(), 'the rep talking to the user ends the hold');
+  h.session.personLeft();
+  await them('Let me check on this a little bit more. ');
+  await them('Is this the shipping address you want on the order? ');
+  assert.ok(h.session.hold.holding(), 'handed back, only an answer from the caller ends it');
+});
+
 test('at the time limit the user on the call gets more time while credits last, then it ends', async (t) => {
   const { accounts } = await import('../src/server/services/accounts');
   const h = harness(t);

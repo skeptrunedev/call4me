@@ -338,6 +338,33 @@ test("someone saying they'll stay on the line until we have the details is waiti
   assert.equal(new HoldMeter().them('Remain on the line for the next available agent.', s(0))?.type, 'start');
 });
 
+test('with the user on the call, the business talking again ends the hold, since the user is the one answering', async () => {
+  const { HoldMeter } = await import('../src/server/voice/hold');
+  // DigiKey (call_lipwc0scdxtdawyh, Dec 16): Nick joined, the rep said "let me check on this a little
+  // bit more" and then talked with him for 14 minutes. Our caller goes quiet while the user is on, so
+  // nothing answered the rep, and all 14 minutes were billed as hold at half price.
+  const digikey = new HoldMeter();
+  digikey.userOnLine(true);
+  assert.equal(digikey.them("Yeah, no problem. I'm still pulling up your order Let me check on this a little bit more", s(0))?.type, 'start');
+  assert.equal(digikey.them(' Mm-hmm', s(20)), null);
+  assert.deepEqual(digikey.them(' Is this eleven East Washington Street, the... A freight', s(30)), { type: 'end', at: s(30), seconds: 30 });
+  // A queue the user waits in with them stays a hold: its recordings, its menu, a word or a hum.
+  const queue = new HoldMeter();
+  queue.userOnLine(true);
+  assert.equal(queue.them('Please hold while I transfer you.', s(0))?.type, 'start');
+  for (const [line, at] of [['Your call is important to us. Please continue to hold.', 30], ['For billing, press one. ', 60], ['Okay.', 70], ['Mm-hmm. ', 80]] as const) {
+    assert.equal(queue.them(line, s(at)), null, line);
+  }
+  assert.ok(queue.holding());
+  // Once they hand the call back, our caller answers again, and a hold ends on its answer as before.
+  const back = new HoldMeter();
+  back.userOnLine(true);
+  back.userOnLine(false);
+  assert.equal(back.them('Let me check on that for you.', s(0))?.type, 'start');
+  assert.equal(back.them(' Okay, I found your order, it ships Friday.', s(40)), null);
+  assert.ok(back.holding());
+});
+
 test("a survey asking us to take a moment to rate the call is not a hold", async () => {
   const { HoldMeter } = await import('../src/server/voice/hold');
   const { asksUsToWait } = await import('../src/server/voice/handoff');
