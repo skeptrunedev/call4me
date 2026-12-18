@@ -1,6 +1,7 @@
 // Fastmail session discovery: https://www.fastmail.com/dev/
 // Email creation and submission: https://www.rfc-editor.org/rfc/rfc8621.html
 import { execFileSync } from 'node:child_process';
+import { promises as systemDns } from 'node:dns';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 
@@ -78,6 +79,55 @@ export async function bouncedSince(client, addresses, since) {
   const hits = [];
   for (const address of addresses) if (await found({ text: address.trim().toLowerCase() })) hits.push(address);
   return hits;
+}
+
+/** DNS answers that say a name has no such record, as opposed to a lookup that got no answer. */
+const NO_RECORD = new Set(['ENOTFOUND', 'ENODATA']);
+const unanswered = (host, error) => new Error(`DNS lookup for ${host} got no answer (${error.code ?? error.message}); try again`, { cause: error });
+
+/** Whether host has an IPv4 or IPv6 address. Throws when a lookup got no answer. */
+async function hasAddress(dns, host) {
+  for (const method of ['resolve4', 'resolve6']) {
+    try {
+      if ((await dns[method](host)).length) return true;
+    } catch (error) {
+      if (!NO_RECORD.has(error.code)) throw unanswered(host, error);
+    }
+  }
+  return false;
+}
+
+/**
+ * Why mail to an address would bounce, from DNS alone, or null when it has somewhere to go. Mail goes
+ * to the domain's MX hosts, or to the domain itself when it has no MX (RFC 5321 section 5.1), and an
+ * MX of "." takes no mail (RFC 7505). This catches what DNS shows, like an MX naming a host that no
+ * longer exists, not a mailbox the server turns away. A lookup that got no answer (a timeout, SERVFAIL)
+ * throws, so a network blip never marks anyone unreachable.
+ */
+export async function mailDomainProblem(address, dns = systemDns) {
+  const domain = /@([^@\s]+)$/.exec(address.trim())?.[1].toLowerCase();
+  if (!domain) return 'the address has no domain';
+  let mx;
+  try {
+    mx = await dns.resolveMx(domain);
+  } catch (error) {
+    if (error.code === 'ENOTFOUND') return `${domain} does not exist`;
+    if (error.code !== 'ENODATA') throw unanswered(domain, error);
+    mx = [];
+  }
+  if (!mx.length) return (await hasAddress(dns, domain)) ? null : `${domain} has no mail server`;
+  const hosts = mx.filter((record) => record.exchange && record.exchange !== '.').toSorted((a, b) => a.priority - b.priority).map((record) => record.exchange);
+  if (!hosts.length) return `${domain} accepts no mail`;
+  let failure;
+  for (const host of hosts) {
+    try {
+      if (await hasAddress(dns, host)) return null;
+    } catch (error) {
+      failure ??= error;
+    }
+  }
+  if (failure) throw failure;
+  return `${domain}'s mail server${hosts.length > 1 ? 's' : ''} ${hosts.join(', ')} ${hosts.length > 1 ? 'do' : 'does'} not exist`;
 }
 
 export async function readPdfAttachments(paths = []) {

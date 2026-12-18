@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bouncedSince, fastmail, followupCheck, messageHtml } from '../scripts/outreach-mail.mjs';
+import { bouncedSince, fastmail, followupCheck, mailDomainProblem, messageHtml } from '../scripts/outreach-mail.mjs';
 
 const MAIL = 'urn:ietf:params:jmap:mail';
 const SUBMISSION = 'urn:ietf:params:jmap:submission';
@@ -483,4 +483,46 @@ test('a wave stops only for bounces that name its own addresses, searched once w
 
   assert.deepEqual(await bouncedSince(client(['b@y.example']), ['a@x.example', 'B@y.example'], since), ['B@y.example']);
   assert.deepEqual(await bouncedSince(client(['someone@else.example']), ['a@x.example'], since), []);
+});
+
+test('an address whose domain or mail servers do not exist is caught before it bounces; a DNS failure is not', async () => {
+  // host -> its records; 'nx' is a name that does not exist, a string code is a lookup that got no answer.
+  const zone: Record<string, 'nx' | string | { mx?: { exchange: string; priority: number }[]; a?: string[]; aaaa?: string[] }> = {
+    'good.test': { mx: [{ exchange: 'mx.good.test', priority: 10 }] }, 'mx.good.test': { a: ['192.0.2.1'] },
+    'backup.test': { mx: [{ exchange: 'alive.backup.test', priority: 20 }, { exchange: 'dead.backup.test', priority: 10 }] },
+    'dead.backup.test': 'nx', 'alive.backup.test': { aaaa: ['2001:db8::1'] },
+    'gone.test': { mx: [{ exchange: 'gone-test.mail.protection.outlook.com', priority: 0 }] }, 'gone-test.mail.protection.outlook.com': 'nx',
+    'nowhere.test': 'nx',
+    'bare.test': { a: ['192.0.2.2'] },
+    'parked.test': {},
+    'nullmx.test': { mx: [{ exchange: '', priority: 0 }] },
+    'flaky.test': 'ETIMEOUT',
+    'half.test': { mx: [{ exchange: 'slow.half.test', priority: 10 }, { exchange: 'dead.half.test', priority: 20 }] }, 'slow.half.test': 'ESERVFAIL', 'dead.half.test': 'nx',
+    'mixed.test': { mx: [{ exchange: 'slow.mixed.test', priority: 10 }, { exchange: 'mx.good.test', priority: 20 }] }, 'slow.mixed.test': 'ESERVFAIL',
+  };
+  const lookups: string[] = [];
+  const lookup = (kind: 'mx' | 'a' | 'aaaa') => async (host: string) => {
+    lookups.push(`${kind} ${host}`);
+    const entry = zone[host];
+    const fail = (code: string) => Promise.reject(Object.assign(new Error(`query ${code} ${host}`), { code }));
+    if (entry === undefined || entry === 'nx') return fail('ENOTFOUND');
+    if (typeof entry === 'string') return fail(entry);
+    return entry[kind] ?? fail('ENODATA');
+  };
+  const dns = { resolveMx: lookup('mx'), resolve4: lookup('a'), resolve6: lookup('aaaa') };
+
+  assert.equal(await mailDomainProblem(' Ana@Good.Test ', dns), null);
+  assert.equal(await mailDomainProblem('ana@backup.test', dns), null);
+  assert.ok(lookups.indexOf('a dead.backup.test') < lookups.indexOf('a alive.backup.test'), 'MX hosts are tried in priority order');
+  assert.equal(await mailDomainProblem('ana@bare.test', dns), null, 'a domain with no MX gets mail at its own address');
+  assert.equal(await mailDomainProblem('ana@mixed.test', dns), null, 'one mail server that answers is enough');
+
+  assert.equal(await mailDomainProblem('ana@gone.test', dns), "gone.test's mail server gone-test.mail.protection.outlook.com does not exist");
+  assert.equal(await mailDomainProblem('ana@nowhere.test', dns), 'nowhere.test does not exist');
+  assert.equal(await mailDomainProblem('ana@parked.test', dns), 'parked.test has no mail server');
+  assert.equal(await mailDomainProblem('ana@nullmx.test', dns), 'nullmx.test accepts no mail');
+  assert.equal(await mailDomainProblem('ana', dns), 'the address has no domain');
+
+  await assert.rejects(mailDomainProblem('ana@flaky.test', dns), /flaky\.test.*ETIMEOUT/);
+  await assert.rejects(mailDomainProblem('ana@half.test', dns), /slow\.half\.test.*ESERVFAIL/);
 });

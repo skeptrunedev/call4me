@@ -2,13 +2,16 @@
 /**
  * Track creator, press and B2B prospect outreach in the outreach table.
  *
- *   npm run outreach -- import <file.json>            add people (skips names already there)
+ *   npm run outreach -- import <file.json>            add people (skips names already there); an email whose
+ *                                                      domain DNS shows can't take mail goes in their notes,
+ *                                                      not their email, so it can't bounce and stop a wave
  *   npm run outreach -- list [status] [x|email|other] [--json] who is where, by the channel to use
  *   npm run outreach -- show <id>                      one person, with their message
  *   npm run outreach -- draft <id> <message file>      save the message to send
  *   npm run outreach -- sent <id> [x|email|other]      mark sent (defaults to their channel)
  *   npm run outreach -- status <id> <status> [note]    replied, won, declined, ...
  *   npm run outreach -- set <id> <email|other_contact|x_handle> <value>  fill in a contact we found later
+ *                                                      (refuses an email whose domain can't take mail)
  *   npm run outreach -- email <id> <subject> [body file] [--dry-run]
  *                                                      email them from me@skeptrune.com and mark sent;
  *                                                      Fastmail when configured, otherwise gws-gmail;
@@ -54,13 +57,15 @@
  *   npm run outreach -- mail-send-reply-draft <email> <email id> <draft id> <body file> [--dry-run]
  *                                                      send the exact approved draft in its existing thread
  *
- * Add --local to any command to use the local D1. The channel is the first contact we have:
+ * Add --local to any command to use the local D1. A read D1 doesn't answer is tried again (outreach-d1.mjs).
+ * The channel is the first contact we have:
  * X, then email, then other_contact.
  */
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { bouncedSince, fastmail, followupCheck, messageHtml, parseMessage, readPdfAttachments, statusAfterDraft } from './outreach-mail.mjs';
+import { outreachD1 } from './outreach-d1.mjs';
+import { bouncedSince, fastmail, followupCheck, mailDomainProblem, messageHtml, parseMessage, readPdfAttachments, statusAfterDraft } from './outreach-mail.mjs';
 
 const STATUSES = ['new', 'drafted', 'sent', 'replied', 'won', 'declined', 'no_contact'];
 const CHANNELS = ['x', 'email', 'other'];
@@ -75,10 +80,7 @@ if (command !== 'mail-send' && rest.includes('--attach')) fail('--attach is supp
 /** A call4me key in a sent body (an install prompt carrying one) stays out of the tracker's notes, which are no place for a secret. */
 const withoutKeys = (text) => text.replace(/cb_live_[a-z0-9]+/g, 'cb_live_…');
 const sql = (v) => (v === null || v === undefined || v === '' ? 'NULL' : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
-function d1(statement) {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', where, '--json', '--command', statement], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-  return JSON.parse(out)[0].results;
-}
+const d1 = outreachD1({ where });
 const channelOf = (p) => (p.x_handle ? 'x' : p.email ? 'email' : p.other_contact ? 'other' : null);
 const contactOf = (p) => ({ x: `x.com/${p.x_handle}`, email: p.email, other: p.other_contact })[channelOf(p)] ?? '-';
 function fail(message) {
@@ -86,7 +88,7 @@ function fail(message) {
   process.exit(1);
 }
 function one(id) {
-  const [row] = d1(`SELECT * FROM outreach WHERE id = ${sql(id)}`);
+  const [row] = d1.read(`SELECT * FROM outreach WHERE id = ${sql(id)}`);
   return row ?? fail(`no outreach row ${id}`);
 }
 /** Mark a first email (or a new pitch) as sent. Someone who already replied or was won keeps that status. */
@@ -94,7 +96,7 @@ function recordEmailed(p, delivery, detail = '') {
   const now = Date.now();
   const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: emailed ${p.email}, ${delivery.provider} id ${delivery.id}${delivery.submissionId ? `, submission id ${delivery.submissionId}` : ''}${detail}${delivery.warning ? `; ${delivery.warning}` : ''}`].filter(Boolean).join('\n');
   const status = ['replied', 'won'].includes(p.status) ? p.status : 'sent';
-  d1(`UPDATE outreach SET status = ${sql(status)}, sent_via = 'email', sent_at = ${now}, notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
+  d1.write(`UPDATE outreach SET status = ${sql(status)}, sent_via = 'email', sent_at = ${now}, notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
 }
 /**
  * Reply in the thread of the last email we sent p, unless a bounce named them or anyone at their company
@@ -109,7 +111,7 @@ async function followUp(client, p, text) {
     const status = check.stop === 'replied' ? 'replied' : 'no_contact';
     if (!dryRun) {
       const notes = [p.notes, `${day}: follow-ups stopped, ${check.stop} (fastmail ${check.emailIds.join(', ')})`].join('\n');
-      d1(`UPDATE outreach SET status = ${sql(status)}, notes = ${sql(notes)}, updated_at = ${now}${status === 'replied' ? `, replied_at = ${now}` : ''} WHERE id = ${sql(p.id)}`);
+      d1.write(`UPDATE outreach SET status = ${sql(status)}, notes = ${sql(notes)}, updated_at = ${now}${status === 'replied' ? `, replied_at = ${now}` : ''} WHERE id = ${sql(p.id)}`);
     }
     return { stop: check.stop, emailIds: check.emailIds };
   }
@@ -117,7 +119,7 @@ async function followUp(client, p, text) {
   if (dryRun) return { preview: await client.replyMessage(message) };
   const delivery = await client.reply(message);
   const notes = [p.notes, `${day}: followed up on ${check.lastSentId}, fastmail id ${delivery.id}, submission id ${delivery.submissionId}; body: ${withoutKeys(text)}${delivery.warning ? `; ${delivery.warning}` : ''}`].join('\n');
-  d1(`UPDATE outreach SET notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
+  d1.write(`UPDATE outreach SET notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
   return { delivery };
 }
 /** Midnight in Pacific time today, as epoch ms. */
@@ -129,26 +131,42 @@ function pacificMidnight(now = new Date()) {
 
 if (command === 'import') {
   const people = JSON.parse(readFileSync(rest[0] ?? fail('usage: import <file.json>'), 'utf8'));
-  const existing = new Set(d1('SELECT name, kind FROM outreach').map((r) => `${r.kind}:${r.name}`));
-  const now = Date.now();
-  let added = 0;
-  for (const p of people) {
+  const existing = new Set(d1.read('SELECT name, kind FROM outreach').map((r) => `${r.kind}:${r.name}`));
+  const fresh = people.filter((p) => {
     if (!p.name || !['creator', 'press', 'prospect'].includes(p.kind)) fail(`bad row: ${JSON.stringify(p)}`);
-    if (existing.has(`${p.kind}:${p.name}`)) continue;
+    return !existing.has(`${p.kind}:${p.name}`);
+  });
+  // An email whose domain DNS shows can't take mail would only bounce and stop a wave, so it's kept in
+  // the notes instead of as their email. Every lookup runs before any write: one that gets no answer
+  // stops the import with nothing added.
+  const now = Date.now();
+  const deadMail = new Map(); // person -> why their email can't get mail
+  try {
+    for (const p of fresh.filter((p) => p.email)) {
+      const problem = await mailDomainProblem(p.email);
+      if (problem) deadMail.set(p, problem);
+    }
+  } catch (error) {
+    fail(`${error.message}; nothing imported`);
+  }
+  for (const p of fresh) {
     const handle = p.x_handle?.replace(/^@/, '') || null;
-    const status = channelOf({ ...p, x_handle: handle }) ? 'new' : 'no_contact';
-    d1(
+    const problem = deadMail.get(p);
+    const email = problem ? null : p.email;
+    const notes = [p.notes, problem && `${new Date(now).toISOString().slice(0, 10)}: ${p.email} can't get mail, ${problem}`].filter(Boolean).join('\n');
+    const status = channelOf({ ...p, x_handle: handle, email }) ? 'new' : 'no_contact';
+    d1.write(
       `INSERT INTO outreach (id, name, kind, platform, audience, profile_url, x_handle, email, other_contact, notes, status, created_at, updated_at)
        VALUES (${sql(randomUUID().replace(/-/g, '').slice(0, 12))}, ${sql(p.name)}, ${sql(p.kind)}, ${sql(p.platform)}, ${sql(p.audience)},
-               ${sql(p.profile_url)}, ${sql(handle)}, ${sql(p.email)}, ${sql(p.other_contact)}, ${sql(p.notes)}, ${sql(status)}, ${now}, ${now})`,
+               ${sql(p.profile_url)}, ${sql(handle)}, ${sql(email)}, ${sql(p.other_contact)}, ${sql(notes)}, ${sql(status)}, ${now}, ${now})`,
     );
-    added++;
+    if (problem) console.log(`NO MAIL ${p.name} <${p.email}>: ${problem}`);
   }
-  console.log(`added ${added}, skipped ${people.length - added} already there`);
+  console.log(`added ${fresh.length}${deadMail.size ? ` (${deadMail.size} without their email, which can't get mail)` : ''}, skipped ${people.length - fresh.length} already there`);
 } else if (command === 'list') {
   const status = rest.find((a) => STATUSES.includes(a));
   const channel = rest.find((a) => CHANNELS.includes(a));
-  const rows = d1(`SELECT * FROM outreach ${status ? `WHERE status = ${sql(status)}` : ''} ORDER BY kind, status, name`).filter((p) => !channel || channelOf(p) === channel);
+  const rows = d1.read(`SELECT * FROM outreach ${status ? `WHERE status = ${sql(status)}` : ''} ORDER BY kind, status, name`).filter((p) => !channel || channelOf(p) === channel);
   if (json) console.log(JSON.stringify(rows, null, 2));
   else {
     for (const p of rows) console.log([p.id, p.status.padEnd(10), (channelOf(p) ?? '-').padEnd(5), p.kind.padEnd(7), p.name.slice(0, 32).padEnd(32), contactOf(p)].join('  '));
@@ -161,14 +179,14 @@ if (command === 'import') {
   const [id, file] = rest;
   if (!file) fail('usage: draft <id> <message file>');
   one(id);
-  d1(`UPDATE outreach SET message = ${sql(readFileSync(file, 'utf8').trim())}, status = 'drafted', updated_at = ${Date.now()} WHERE id = ${sql(id)}`);
+  d1.write(`UPDATE outreach SET message = ${sql(readFileSync(file, 'utf8').trim())}, status = 'drafted', updated_at = ${Date.now()} WHERE id = ${sql(id)}`);
   console.log(`drafted ${id}`);
 } else if (command === 'sent') {
   const p = one(rest[0]);
   const via = rest[1] ?? channelOf(p);
   if (!CHANNELS.includes(via)) fail('usage: sent <id> [x|email|other]');
   const now = Date.now();
-  d1(`UPDATE outreach SET status = 'sent', sent_via = ${sql(via)}, sent_at = ${now}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
+  d1.write(`UPDATE outreach SET status = 'sent', sent_via = ${sql(via)}, sent_at = ${now}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
   console.log(`marked ${p.name} sent via ${via}`);
 } else if (command === 'status') {
   const [id, status, ...note] = rest;
@@ -176,13 +194,22 @@ if (command === 'import') {
   const p = one(id);
   const now = Date.now();
   const notes = note.length ? [p.notes, `${new Date(now).toISOString().slice(0, 10)}: ${note.join(' ')}`].filter(Boolean).join('\n') : p.notes;
-  d1(`UPDATE outreach SET status = ${sql(status)}, notes = ${sql(notes)}, updated_at = ${now}${status === 'replied' ? `, replied_at = ${now}` : ''} WHERE id = ${sql(id)}`);
+  d1.write(`UPDATE outreach SET status = ${sql(status)}, notes = ${sql(notes)}, updated_at = ${now}${status === 'replied' ? `, replied_at = ${now}` : ''} WHERE id = ${sql(id)}`);
   console.log(`${p.name}: ${status}`);
 } else if (command === 'set') {
   const [id, field, value] = rest;
   if (!['email', 'other_contact', 'x_handle'].includes(field) || !value) fail('usage: set <id> <email|other_contact|x_handle> <value>');
   const p = one(id);
-  d1(`UPDATE outreach SET ${field} = ${sql(value)}, updated_at = ${Date.now()} WHERE id = ${sql(id)}`);
+  if (field === 'email') {
+    let problem;
+    try {
+      problem = await mailDomainProblem(value);
+    } catch (error) {
+      fail(error.message);
+    }
+    if (problem) fail(`${value} can't get mail: ${problem}`);
+  }
+  d1.write(`UPDATE outreach SET ${field} = ${sql(value)}, updated_at = ${Date.now()} WHERE id = ${sql(id)}`);
   console.log(`${p.name}: ${field} = ${value}`);
 } else if (command === 'mail-send') {
   const [to, file, ...options] = rest;
@@ -247,7 +274,7 @@ if (command === 'import') {
   if (tracked) {
     const now = Date.now();
     const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: replied to ${emailId}${replyTo ? ` (to ${replyTo})` : ''}, fastmail id ${delivery.id}, submission id ${delivery.submissionId}; body: ${withoutKeys(text)}${delivery.warning ? `; ${delivery.warning}` : ''}`].filter(Boolean).join('\n');
-    d1(`UPDATE outreach SET notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
+    d1.write(`UPDATE outreach SET notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
   }
   console.log(JSON.stringify(delivery, null, 2));
 } else if (command === 'followup') {
@@ -293,7 +320,7 @@ if (command === 'import') {
   const now = Date.now();
   const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: replaced fastmail draft ${draftId} with draft ${replacement.id} for ${p.email}`].filter(Boolean).join('\n');
   try {
-    d1(`UPDATE outreach SET message = ${sql(text)}, status = ${sql(statusAfterDraft(p.status))}, notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
+    d1.write(`UPDATE outreach SET message = ${sql(text)}, status = ${sql(statusAfterDraft(p.status))}, notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
   } catch (error) {
     console.log(JSON.stringify(replacement, null, 2));
     fail(`Draft replacement succeeded (${replacement.id}), but tracker update failed; inspect the replacement before retrying: ${error.message}`);
@@ -334,7 +361,7 @@ if (command === 'import') {
   if (command === 'email-draft') {
     const now = Date.now();
     const notes = [p.notes, `${new Date(now).toISOString().slice(0, 10)}: email draft for ${p.email}, ${delivery.provider} draft id ${delivery.id}`].filter(Boolean).join('\n');
-    d1(`UPDATE outreach SET status = ${sql(statusAfterDraft(p.status))}, notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
+    d1.write(`UPDATE outreach SET status = ${sql(statusAfterDraft(p.status))}, notes = ${sql(notes)}, updated_at = ${now} WHERE id = ${sql(p.id)}`);
     console.log(`drafted email for ${p.name} <${p.email}>: ${delivery.id}`);
     process.exit(0);
   }
@@ -377,7 +404,7 @@ if (command === 'import') {
   const halt = (reason, bounced = []) => {
     for (const { p } of people.filter(({ p }) => bounced.includes(p.email.toLowerCase()))) {
       const notes = [one(p.id).notes, `${new Date().toISOString().slice(0, 10)}: bounced`].join('\n');
-      d1(`UPDATE outreach SET status = 'no_contact', notes = ${sql(notes)}, updated_at = ${Date.now()} WHERE id = ${sql(p.id)}`);
+      d1.write(`UPDATE outreach SET status = 'no_contact', notes = ${sql(notes)}, updated_at = ${Date.now()} WHERE id = ${sql(p.id)}`);
     }
     log(`STOP ${reason}`);
     process.exit(1);
@@ -387,7 +414,7 @@ if (command === 'import') {
   for (const [i, { p, subject, text, followup }] of people.entries()) {
     const bounced = await bouncedSince(client, addresses, start);
     if (bounced.length) halt(`bounce for ${bounced.join(', ')}; ${people.length - i} left unsent`, bounced);
-    const [{ n }] = d1(`SELECT COUNT(*) AS n FROM outreach WHERE sent_via = 'email' AND sent_at >= ${pacificMidnight()}`);
+    const [{ n }] = d1.read(`SELECT COUNT(*) AS n FROM outreach WHERE sent_via = 'email' AND sent_at >= ${pacificMidnight()}`);
     if (n + replies >= cap) halt(`${n} first emails and ${replies} follow-ups went out today (cap ${cap}); ${people.length - i} left unsent`);
     let result;
     try {
