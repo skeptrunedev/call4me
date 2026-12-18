@@ -11,6 +11,7 @@ import { asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoff
 import { alreadyUnreachable, callerHoldsFor, joinDelay, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, ringingMessage, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
 import { HoldMeter, type HoldChange } from './hold';
 import { correction, NumberGuard, numbersToRead, type Misread } from './number-guard';
+import { joinNotPossible, notThem, PersonGuard, type PersonSaid } from './person-guard';
 import { heardTwice, RepeatGuard } from './repeat-guard';
 import { midConversation } from './time-limit';
 import { BACK_OFFICE_TOOLS, backOfficeTaskLine, OPEN_TASK_TOOL, taskBlock, taskBroughtUp } from './prompt';
@@ -131,6 +132,13 @@ const HANGUP_GRACE_MS = 700;
 const JOIN_CHECK_MS = 250;
 /** Quiet time after the last words before checking for a hand-off the voice model skipped. */
 const HANDOFF_QUIET_MS = 1_500;
+/**
+ * How long the back office gets to ring the person after the caller says it's bringing them on,
+ * before the session rings them itself (keepJoinPromise). Its own ring starts about a second after
+ * the hand-off, which comes with the caller's words (1.0s and 1.2s on call_ou92de3t2mlh0i9w and
+ * call_sugcnxs4kyat2dcg, Dec 17, 2026).
+ */
+const JOIN_PROMISE_MS = 6_000;
 /** Silence after a callback request before it counts as left on voicemail (see messageUnanswered). */
 const UNANSWERED_MS = 45_000;
 /** Silence after a message on a line the carrier flagged as automated before it counts as left on voicemail. */
@@ -297,6 +305,8 @@ export interface SessionSetup {
   keyBeep?: boolean;
   /** Who can be patched into the call (call4me's user), from which number, and where their leg reports. */
   person?: { name: string; phone: string | null; from: string; webhookUrl: string; connectWhen?: string | null; listenIn?: boolean };
+  /** The people the caller works for (who the call is for, the account owner, whoever joins), whose names it never answers to (person-guard.ts). */
+  principals?: string[];
   /** Zero data retention (services/zdr.ts): no monitoring, no call content in logs. */
   zdr?: boolean;
   /** The numbers in the caller's task and its callback number, to check its readings of them against (number-guard.ts). */
@@ -487,6 +497,10 @@ export class VoiceSession extends DurableObject<Env> {
   /** The caller's readings of the numbers in its task, checked as it says them. */
   private numberGuard = new NumberGuard([]);
   private repeatGuard = new RepeatGuard();
+  /** What the caller says about the people it works for: a promise to bring them on, or answering to their name (persons()). */
+  private personGuard: PersonGuard | null = null;
+  /** Keeps the caller's promise to bring the person on, JOIN_PROMISE_MS after it, if nothing has rung them. */
+  private joinPromiseTimer: ReturnType<typeof setTimeout> | null = null;
   /** Why their leg was rung: to join (on the call once they answer) or to listen in for as long as they like. */
   private personMode: PersonMode = 'join';
   /** When the ring to join began, and the caller was asked to say who's joining (ringingMessage). */
@@ -520,6 +534,7 @@ export class VoiceSession extends DurableObject<Env> {
       case '/setup': {
         this.setup = (await req.json()) as Stored;
         this.numberGuard = new NumberGuard(this.setup.numbers ?? []);
+        this.personGuard = null;
         this.transcriptComplete = true;
         await this.ctx.storage.put('setup', this.setup);
         return new Response('ok');
@@ -635,6 +650,7 @@ export class VoiceSession extends DurableObject<Env> {
     if (!this.setup) {
       this.setup = (await this.ctx.storage.get<Stored>('setup')) ?? null;
       this.numberGuard = new NumberGuard(this.setup?.numbers ?? []);
+      this.personGuard = null;
     }
     return this.setup;
   }
@@ -1299,6 +1315,7 @@ export class VoiceSession extends DurableObject<Env> {
         if (this.pendingMachineGuidance === 'screening') void this.queueMachineUpdate(() => this.sendMachineGuidance());
         this.trackHold(this.hold.them(delta, Date.now(), Date.now() < this.speechEndsAt));
         this.numberGuard.them(delta);
+        this.persons().them(delta);
         this.scheduleHandoffCheck();
         this.scheduleUnansweredCheck();
         this.scheduleHoldingLine();
@@ -1324,6 +1341,7 @@ export class VoiceSession extends DurableObject<Env> {
             this.trackHold(this.hold.caller(delta, Date.now()));
             this.sayAgain(this.numberGuard.caller(delta));
             this.heardTwice(this.repeatGuard.caller(delta));
+            this.personSaid(this.persons().caller(delta));
           }
           this.scheduleHandoffCheck();
           this.scheduleUnansweredCheck();
@@ -2720,6 +2738,55 @@ export class VoiceSession extends DurableObject<Env> {
     this.sendLive({ type: 'session.thinking.append', delegation_id: null, content: heardTwice(line) });
   }
 
+  /** The guard over what the caller says about the people it works for, by the names in the call's setup. */
+  private persons(): PersonGuard {
+    const s = this.setup;
+    return (this.personGuard ??= new PersonGuard(s?.principals ?? (s?.person ? [s.person.name] : [])));
+  }
+
+  /**
+   * What the caller just said about the people it works for (person-guard.ts). Answering to their
+   * name while they aren't on is set straight at once, as quiet context can't be: the other side is
+   * acting on it. A promise to bring them on gets JOIN_PROMISE_MS for the back office to ring them,
+   * then the session keeps it (keepJoinPromise). Nothing while the person is on: what the caller says
+   * then never reaches the line.
+   */
+  private personSaid(said: PersonSaid | null): void {
+    if (!said || this.personOn || this.ended || this.endingCall) return;
+    if (said.kind === 'claimed') {
+      // No name here: zero data retention keeps call content out of the logs.
+      this.mark('caller answered to the name of the person it works for; told it to set that straight');
+      this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: notThem(said.name, Boolean(this.personLeg)) });
+      return;
+    }
+    if (this.personLeg || this.dialingPerson || this.joinPromiseTimer) return;
+    this.joinPromiseTimer = setTimeout(() => {
+      this.joinPromiseTimer = null;
+      void this.keepJoinPromise().catch((err) => console.warn('keeping a join promise failed', this.setup?.callId, String(err)));
+    }, JOIN_PROMISE_MS);
+  }
+
+  /**
+   * The caller told the other side it was bringing the person on, and nothing has rung them since. A
+   * hand-off carries no words, so the back office can't know the caller said it: it may have taken
+   * the hand-off for something else, as at call_zhl3rruh02i6oiok (Dec 17, 2026), where a question to
+   * the customer held it for two minutes while the rep waited for them. So the session rings them
+   * itself, as connect_person would; with no phone to ring, the caller is told to set it straight.
+   */
+  private async keepJoinPromise(): Promise<void> {
+    if (this.personLeg || this.dialingPerson || this.personOn || this.ended || this.endingCall) return;
+    const s = await this.load();
+    const name = s?.person?.name ?? 'the person';
+    if (!s?.person?.phone || this.personUnreachable) {
+      this.mark('caller promised to bring the person on, with no phone to ring them on; told it to set that straight');
+      this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: joinNotPossible(name) });
+      return;
+    }
+    this.mark('caller promised to bring the person on and nothing rang them: ringing them');
+    const rang = await this.connectPerson();
+    if (!this.personLeg && !this.ended) this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: `${joinNotPossible(name)} (${rang})` });
+  }
+
   /** Record a hold starting or ending on the call, where the bill at hangup reads it. */
   private trackHold(change: HoldChange | null): void {
     const s = this.setup;
@@ -2900,6 +2967,7 @@ export class VoiceSession extends DurableObject<Env> {
     );
     if (this.unansweredTimer) clearTimeout(this.unansweredTimer);
     if (this.handoffTimer) clearTimeout(this.handoffTimer);
+    if (this.joinPromiseTimer) clearTimeout(this.joinPromiseTimer);
     if (this.holdingTimer) clearTimeout(this.holdingTimer);
     if (this.rollTimer) clearTimeout(this.rollTimer);
     if (this.replacing) clearTimeout(this.replacing.timer);

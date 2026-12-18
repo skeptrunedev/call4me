@@ -6,6 +6,7 @@ import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { callEnded, telnyx, TelnyxError } from '../lib/telnyx';
 import { backOfficeInstructions, callInstructions, inboundBackOfficeInstructions, inboundInstructions } from '../voice/prompt';
 import { numbersToRead } from '../voice/number-guard';
+import { principalNames } from '../voice/person-guard';
 import type { SessionSetup } from '../voice/session';
 import { sessionFor } from '../voice/stub';
 import type { Voice } from '../voice/voices';
@@ -240,6 +241,7 @@ export async function placeCall(
         callId: call.id,
         streamUrl: stream,
         person,
+        principals: principalNames([cb.onBehalfOf, cb.owner, person.name], [cb.assistantName, cb.callingAs]),
         unattended: execution.unattended,
         instructions: callInstructions(cb),
         backOffice: backOfficeInstructions(cb),
@@ -524,6 +526,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
       // Whoever called hears the key go in (a collect call's "press 1 to accept"): send_dtmf alone is silent to a person.
       keyBeep: true,
       person: personFor(origin, account, profile, joinPhone, opts.to, null, false, joinName),
+      principals: principalNames([owner, joinName], [identity.caller_name || assistantNameOf(profile), identity.calling_as]),
       voice: voiceOf(profile),
       maxSeconds: maxMinutes * 60,
       pricePerMinuteCents: price,
