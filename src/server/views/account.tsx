@@ -745,6 +745,9 @@ can't sign in?   create a key at ${origin}/account and use ${origin}/mcp/<key>, 
         <code>call4me_answer_question</code> answer something the business asked mid-call
       </li>
       <li>
+        <code>call4me_steer_call</code> tell the caller something new mid-call, any time
+      </li>
+      <li>
         <code>call4me_connect_me</code> ring your phone and put you on the call, or let you listen in
       </li>
       <li>

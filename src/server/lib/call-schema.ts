@@ -99,6 +99,10 @@ export const answerInput = z.object({
   answer: z.string().min(1).max(1000).describe('e.g. "Yes, 8:15 works." or "The reservation is under Khami."'),
 });
 
+export const steerInput = z.object({
+  message: z.string().min(1).max(1000).describe('what the caller should know or do from now on, e.g. "Tuesday no longer works, only Wednesday." or "Also ask whether they validate parking."'),
+});
+
 export const profileInput = (surface: Surface) =>
   z.object(Object.fromEntries(catalog(surface).profileKeys.map((k) => [k, z.string().max(500).optional().describe(PROFILE_FIELDS[k].label)])));
 
@@ -111,6 +115,7 @@ export const callPath = '/api/calls/{call_id}';
 export const callAnswerPath = '/api/calls/{call_id}/answer';
 export const callConnectPath = '/api/calls/{call_id}/connect';
 export const callHangUpPath = '/api/calls/{call_id}/hang-up';
+export const callSteerPath = '/api/calls/{call_id}/steer';
 export const scheduledCallsPath = '/api/scheduled-calls';
 export const scheduledCallPath = '/api/scheduled-calls/{scheduled_id}';
 

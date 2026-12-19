@@ -33,6 +33,7 @@ import {
   callOutput,
   callPath,
   callsPath,
+  callSteerPath,
   categoriesOutput,
   categoryRequirementsPath,
   connectInput,
@@ -46,6 +47,7 @@ import {
   scheduledCallPath,
   scheduledCallsPath,
   scheduledOutput,
+  steerInput,
   X402_CALL_MINUTES,
   x402CallInput,
   x402CallsPath,
@@ -186,6 +188,16 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
           parameters: [callId],
           requestBody: body(answerInput),
           responses: { '200': json('Sent to the caller', z.looseObject({ id: z.string(), question: z.string(), answer: z.string(), corrected: z.boolean() })), '400': error, '401': error, '404': error },
+        },
+      },
+      [callSteerPath]: {
+        post: {
+          operationId: 'steerCall',
+          description: 'Tell the caller something new while the call is up, at any time, not only when it asks: a detail it didn\'t have, a change of plan, or one more thing to ask. The caller follows it for the rest of the call, over anything earlier it contradicts, and works it in at its next natural turn. To answer a question the caller asked (open_questions), use answerQuestion instead.',
+          security: bearer,
+          parameters: [callId],
+          requestBody: body(steerInput),
+          responses: { '200': json('Sent to the caller', callActionOutput), '400': error, '401': error, '404': error, '409': error },
         },
       },
       [callConnectPath]: {

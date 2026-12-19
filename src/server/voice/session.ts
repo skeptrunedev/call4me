@@ -14,7 +14,7 @@ import { correction, NumberGuard, numbersToRead, type Misread } from './number-g
 import { joinNotPossible, notThem, PersonGuard, type PersonSaid } from './person-guard';
 import { heardTwice, RepeatGuard } from './repeat-guard';
 import { midConversation } from './time-limit';
-import { BACK_OFFICE_TOOLS, backOfficeTaskLine, OPEN_TASK_TOOL, taskBlock, taskBroughtUp } from './prompt';
+import { BACK_OFFICE_TOOLS, backOfficeTaskLine, OPEN_TASK_TOOL, steerBackOfficeLine, steerLine, taskBlock, taskBroughtUp } from './prompt';
 import { EDGE_COLO_HEADER } from './stub';
 import { answeredAfterScreener, INITIAL_MACHINE_STATE, MACHINE_GUIDANCE, machineTransition, screenerAskedRecently, SCREENING_NOTE, voicemailGreeting, type MachineEvent, type MachineGuidance, type MachineState } from './voicemail';
 
@@ -33,6 +33,7 @@ import { answeredAfterScreener, INITIAL_MACHINE_STATE, MACHINE_GUIDANCE, machine
  * GPT-Live's back office (a Responses model with end_call / ask_user / press_digits)
  * runs our functions; we answer them over the same socket.
  *   /answer     call4me_answer_question; the answer goes straight to the voice model
+ *   /steer      call4me_steer_call; something new from the user, any time, joins the instructions
  *   /hang-up    call4me_hang_up; the hangup webhook finishes and bills the call as usual
  *
  * The person's own phone (person.ts): /connect-person rings it, /person-answered puts them on the
@@ -41,6 +42,13 @@ import { answeredAfterScreener, INITIAL_MACHINE_STATE, MACHINE_GUIDANCE, machine
  */
 
 const OPENAI_LIVE_URL = 'https://api.openai.com/v1/live/sessions';
+/**
+ * How many updates the user may send one call (steer). Each joins the call's instructions for good,
+ * and a session that takes the call over starts with them, within GPT-Live's 16,384-token limit on
+ * startup instructions: twenty of the longest (1,000 characters each) come to about 6,500 tokens,
+ * and the longest brief's instructions to about 5,800.
+ */
+const MAX_STEERS = 20;
 /** How long ask_user holds the back office for an answer. One that comes later still reaches the caller. */
 const QUESTION_WAIT_MS = 120_000;
 
@@ -317,6 +325,8 @@ export interface SessionSetup {
    * `opened` are the ones brought up so far.
    */
   taskLookup?: { first: number; ids: string[]; opened?: string[] };
+  /** How many updates the user has sent the caller mid-call (steer), each now part of `instructions`. */
+  steered?: number;
 }
 
 type Stored = SessionSetup;
@@ -642,6 +652,11 @@ export class VoiceSession extends DurableObject<Env> {
         const { id, question, answer, corrected } = (await req.json()) as { id: string; question: string; answer: string; corrected?: boolean };
         this.answerCameIn(id, question, answer, corrected === true);
         return new Response('ok');
+      }
+      case '/steer': {
+        const { message } = (await req.json()) as { message: string };
+        const steered = await this.steer(message);
+        return Response.json({ message: steered.message }, { status: steered.sent ? 200 : 409 });
       }
       default:
         return new Response('not found', { status: 404 });
@@ -2432,6 +2447,36 @@ export class VoiceSession extends DurableObject<Env> {
       : `The answer came back for "${question.slice(0, 300)}": ${answer}. ${when}`;
     this.sendLive({ type: 'session.commentary.append', delegation_id: null, content });
     this.waiting.get(id)?.(answer);
+  }
+
+  /**
+   * Something new from the user while the call is up (call4me_steer_call): a detail, a change of
+   * plan, one more thing to ask, sent whenever they think of it rather than only when the caller
+   * asks. Like a task the back office brings up (openTask), it joins the call's instructions and
+   * the back office's for good, so a session that takes the call over follows it too, and its
+   * numbers are checked as the caller reads them. The live session gets it as an instructions
+   * append: GPT-Live hands those to the back office's later work as well. A session still opening
+   * (ringing, a takeover) starts with it.
+   */
+  private async steer(message: string): Promise<{ sent: boolean; message: string }> {
+    const s = await this.load();
+    if (this.ended) return { sent: false, message: 'the call has ended' };
+    if (!s) return { sent: false, message: 'the call has not started yet; try again in a few seconds' };
+    if ((s.steered ?? 0) >= MAX_STEERS) return { sent: false, message: `this call already has ${MAX_STEERS} updates, the most one call takes; to change more, hang up and place a new call with the full brief` };
+    const owner = s.person?.name ?? 'the person you work for';
+    const line = steerLine(owner, message);
+    const numbers = numbersToRead([message], []);
+    s.instructions = `${s.instructions}\n\n${line}`;
+    s.backOffice = `${s.backOffice}\n${steerBackOfficeLine(owner, message)}`;
+    s.numbers = [...(s.numbers ?? []), ...numbers];
+    s.steered = (s.steered ?? 0) + 1;
+    this.numberGuard.learn(numbers);
+    await this.ctx.storage.put('setup', s);
+    this.note(`${owner} sent the caller an update: ${message}`);
+    // With the person on, the caller is silent until they hand the call back: nothing it says reaches the line meanwhile.
+    const when = this.personOn ? ` ${owner} is on the call now, so act on it once they hand the call back to you.` : '';
+    this.sendLive({ type: 'session.instructions.append', delegation_id: null, content: `${line}${when}` });
+    return { sent: true, message: this.personOn ? `sent; the caller acts on it once ${owner} hands the call back` : 'sent; the caller follows it from now on' };
   }
 
   private hangup(reason: string): Promise<void> {

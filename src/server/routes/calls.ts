@@ -10,6 +10,7 @@ import {
   callConnectPath,
   callHangUpPath,
   callPath,
+  callSteerPath,
   callsPath,
   categoryRequirementsPath,
   connectInput,
@@ -24,11 +25,12 @@ import {
   scheduledCallPath,
   scheduledCallsPath,
   scheduledIdArg,
+  steerInput,
   waitSecondsInput,
 } from '../lib/call-schema';
 import { origin, type AppContext, type AppEnv } from '../lib/context';
 import { fingerprintOf, idempotencyKeyOf, IdempotentReplay, type Idempotency } from '../lib/idempotency';
-import { answerQuestion, balanceView, categoriesView, callView, connectPerson, followCall, followedView, hangUp, listCalls, profileView, requirementsView, saveProfile } from '../services/call-ops';
+import { answerQuestion, balanceView, categoriesView, callView, connectPerson, followCall, followedView, hangUp, listCalls, profileView, requirementsView, saveProfile, steerCall } from '../services/call-ops';
 import { CallError, type CallRow } from '../services/calls';
 import { placeCall } from '../services/dialer';
 import { catalog } from '../services/intake';
@@ -193,6 +195,20 @@ callRoutes.post(route(callAnswerPath), async (c) => {
   if (!input.success) return invalid(c, input.error);
   try {
     return c.json(await answerQuestion(c.env, account.id, id.data, input.data.question_id, input.data.answer));
+  } catch (err) {
+    return failure(c, err);
+  }
+});
+
+callRoutes.post(route(callSteerPath), async (c) => {
+  const account = await signedIn(c);
+  if (!account) return unauthorized(c);
+  const id = callIdArg.safeParse(c.req.param('call_id'));
+  if (!id.success) return badId(c);
+  const input = steerInput.safeParse(await body(c));
+  if (!input.success) return invalid(c, input.error);
+  try {
+    return c.json(await steerCall(c.env, account.id, id.data, input.data.message));
   } catch (err) {
     return failure(c, err);
   }

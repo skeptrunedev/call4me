@@ -4,14 +4,14 @@ import type Stripe from 'stripe';
 import { z } from 'zod';
 import { accounts, dollars, type Account } from '../services/accounts';
 import { CallError, LIMITS } from '../services/calls';
-import { answerQuestion, balanceView, usageView, categoriesView, connectPerson, followCall, followedView, hangUp, listCalls, profileView, requirementsView, saveProfile, callView, type CallView } from '../services/call-ops';
+import { answerQuestion, balanceView, usageView, categoriesView, connectPerson, followCall, followedView, hangUp, listCalls, profileView, requirementsView, saveProfile, steerCall, callView, type CallView } from '../services/call-ops';
 import { callPrice, placeCall, pricePerMinute } from '../services/dialer';
 import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { ABROAD_CALLING, FROM_HOME_PLACES } from '../lib/coverage';
 import { parseAmountCents, topups, TopupError } from '../services/topups';
 import { catalog, type Surface } from '../services/intake';
 import { ProfileError } from '../services/profiles';
-import { answerInput, callAtInput, callIdArg, connectInput, followedIdArg, listBeforeInput, listLimitInput, placeCallInput, profileInput, scheduledIdArg, waitSecondsInput } from '../lib/call-schema';
+import { answerInput, callAtInput, callIdArg, connectInput, followedIdArg, listBeforeInput, listLimitInput, placeCallInput, profileInput, scheduledIdArg, steerInput, waitSecondsInput } from '../lib/call-schema';
 import { recordingDescription, recordingInput, recordingOutput } from '../lib/recording-schema';
 import { buyNumberDescription, buyNumberInput, listNumbersDescription, numbersOutput, ownNumberInput, releaseNumberDescription, releaseNumberInput, removeOwnNumberDescription, verifyNumberDescription, verifyNumberInput } from '../lib/number-schema';
 import { NumberError, numbers, type NumberView, type OwnNumberView, type PendingNumberView } from '../services/numbers';
@@ -98,7 +98,7 @@ The caller can only say what you give it, so everything is collected BEFORE dial
 2. For each call: pick the category and call call4me_get_requirements(category). Ask the user for every required field that isn't already known (one message, not one question at a time), plus the per-call details (reason, dates and times that work, party size...).
 3. Find the right number (search the web if needed; check it is the right location).
 4. call4me_place_call with the category and details. If it answers "Not calling yet", ask the user exactly what it lists and try again. Show its calling_number so the user knows which call4me number may ring them; if this is their first call or a different number than before, ask them to save it as a contact before the call can ring them, so call screening lets it through. It is the call4me number, not number (the business's number).
-5. Poll call4me_get_call with wait_seconds until finished. If it shows an open question, the business is waiting on the line: answer right away with call4me_answer_question.
+5. Poll call4me_get_call with wait_seconds until finished. If it shows an open question, the business is waiting on the line: answer right away with call4me_answer_question. Whenever the user adds something while the call is up (a new detail, a change of plan, one more thing to ask), pass it on at once with call4me_steer_call; it doesn't wait for a question.
 6. Tell the user the outcome in a line or two.
 
 Calls run in parallel. To ask several businesses the same thing (quotes from ten suppliers, which restaurant has a table tonight), place every call first: call4me_place_call once per business, one right after another, without waiting for any to finish. Then follow them all with call4me_get_call, together if you can make tool calls in parallel, else in turn with wait_seconds: 5 so an open question on any of them gets answered quickly. Once every call has finished, give the user one comparison of their answers. Each call holds credits for its max_minutes until it ends, so give each a max_minutes that fits the task: at the ${LIMITS.defaultMinutes}-minute default, the first calls can hold the whole balance and the rest are refused.
@@ -322,6 +322,21 @@ export function createCall4meServer(deps: McpDeps): McpServer {
       guard(async () => {
         const q = await answerQuestion(env, account.id, args.call_id, args.question_id, args.answer);
         return ok(`sent to the caller${q.corrected ? ' as a correction' : ''}: "${q.answer}"`, q);
+      })()) as never,
+  );
+
+  server.registerTool(
+    'call4me_steer_call',
+    titled({
+      title: 'Steer a live call',
+      description: 'Tell the caller something new while the call is up, at any time, not only when it asks: a detail it didn\'t have ("the booking is under Khami, not Kim"), a change of plan ("Tuesday no longer works, only Wednesday"), or one more thing to ask. The caller follows it for the rest of the call, over anything earlier it contradicts, and works it in at its next natural turn without talking over anyone. Write it as you would to an assistant on the phone for the user, in a sentence or two. To answer a question the caller asked (open_questions), use call4me_answer_question instead.',
+      inputSchema: steerInput.extend({ call_id: callIdArg }),
+      annotations: OPEN,
+    }),
+    (async (args: { call_id: string; message: string }) =>
+      guard(async () => {
+        const steered = await steerCall(env, account.id, args.call_id, args.message);
+        return ok(steered.message, steered);
       })()) as never,
   );
 

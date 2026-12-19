@@ -311,3 +311,18 @@ export async function answerQuestion(env: Env, accountId: string, callId: string
   if (previous !== q.answer) await sessionFor(env, callId).fetch('https://session/answer', { method: 'POST', body: JSON.stringify({ id: q.id, question: q.question, answer: q.answer, corrected }) });
   return { id: q.id, question: q.question, answer: q.answer!, corrected };
 }
+
+/**
+ * Something new for the caller while the call is up, at any time, not only in answer to its
+ * question: more information, a change of plan, one more thing to ask. The caller follows it for
+ * the rest of the call (voice/session.ts steer). Refused once the call has ended, or before its
+ * session is set up, since nothing would hear it.
+ */
+export async function steerCall(env: Env, accountId: string, callId: string, message: string) {
+  const row = await calls(env.DB).forAccount(accountId, callId);
+  if (!ACTIVE.includes(row.status)) throw new CallError('the call is not live', 409);
+  const res = await sessionFor(env, row.id).fetch('https://session/steer', { method: 'POST', body: JSON.stringify({ message: message.trim() }) });
+  const { message: said } = (await res.json()) as { message: string };
+  if (!res.ok) throw new CallError(said, 409);
+  return { call_id: row.id, message: said };
+}

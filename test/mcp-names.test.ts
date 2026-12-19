@@ -38,7 +38,7 @@ async function rpc(method: string, params: Record<string, unknown> = {}): Promis
 test('tools/list shows only call4me_ tools', async () => {
   const { result } = await rpc('tools/list');
   const names = (result!.tools as { name: string }[]).map((t) => t.name);
-  assert.ok(names.includes('call4me_place_call') && names.includes('call4me_hang_up'));
+  assert.ok(names.includes('call4me_place_call') && names.includes('call4me_hang_up') && names.includes('call4me_steer_call'));
   assert.deepEqual(names.filter((n) => !n.startsWith('call4me_')), []);
 });
 

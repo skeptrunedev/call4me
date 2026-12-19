@@ -699,6 +699,22 @@ export function taskBroughtUp(block: string): string {
   return `The back office found the task this caller is about. Pick it up now, the way "Finish the task on this call" says:\n\n${block}`;
 }
 
+/**
+ * What the user sent the caller mid-call (call4me_steer_call), at any time, not only as an answer.
+ * It goes to GPT-Live as an instructions append, its channel for trusted instructions: they stay
+ * through compaction, reach the back office's later hand-offs, and can cut into speech in progress,
+ * so a "don't agree to that" lands at once. The same line joins the call's instructions for any
+ * session that takes it over.
+ */
+export function steerLine(owner: string, message: string): string {
+  return `Update from ${owner}, sent during the call: ${message}\nFollow it for the rest of the call, over anything earlier in your instructions it contradicts. If it gives you something to say or ask, work it in at your next natural turn: never talk over them, and say nothing to a phone menu, hold music or a recording.`;
+}
+
+/** The same update, for the back office prompt of any session that takes the call over. */
+export function steerBackOfficeLine(owner: string, message: string): string {
+  return `Update from ${owner}, sent during the call, which the caller follows from now on: ${message}`;
+}
+
 /** Function tools for the Responses back office (the Responses API's function tool shape). */
 export const BACK_OFFICE_TOOLS = [
   {
