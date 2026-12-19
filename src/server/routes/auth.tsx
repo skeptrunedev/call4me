@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { createAuth, withAuthCookies } from '../lib/auth';
+import { codeAttempt, signInOnce } from '../lib/code-sign-in';
 import { field, origin, safeNext, sameOrigin, type AppContext, type AppEnv } from '../lib/context';
 import { signInPrompt } from '../lib/prompts';
 import { THROWAWAY_EMAIL_MESSAGE } from '../lib/throwaway-email';
@@ -93,6 +94,7 @@ const CODE_ERRORS: Record<string, string> = {
  * whichever browser opens it: connecting Claude on a computer, vdshustov opened the email on an
  * iPhone three times, and each time the phone signed in and approved while Claude, waiting on the
  * computer, never heard back (Nov 18). Through the HTTP handler for its per-address rate limit.
+ * Once per attempt (lib/code-sign-in.ts): the same browser sending the code twice is signed in both times.
  */
 authRoutes.post('/login/code', async (c) => {
   // Another site's form could sign this browser into an account of its choosing.
@@ -100,12 +102,17 @@ authRoutes.post('/login/code', async (c) => {
   const form = await c.req.formData();
   const next = safeNext(field(form, 'next'));
   const email = field(form, 'email', 200);
-  const res = await createAuth(c).handler(
-    new Request(`${origin(c)}/api/auth/sign-in/email-otp`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', origin: origin(c), 'cf-connecting-ip': c.req.header('cf-connecting-ip') ?? '' },
-      body: JSON.stringify({ email, otp: field(form, 'code', 20).replace(/\D/g, '') }),
-    }),
+  const otp = field(form, 'code', 20).replace(/\D/g, '');
+  const address = c.req.header('cf-connecting-ip') ?? '';
+  const attempt = await codeAttempt(email, otp, address, c.req.header('user-agent') ?? '');
+  const res = await signInOnce(c.env.DB, attempt, () =>
+    createAuth(c).handler(
+      new Request(`${origin(c)}/api/auth/sign-in/email-otp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: origin(c), 'cf-connecting-ip': address },
+        body: JSON.stringify({ email, otp }),
+      }),
+    ),
   );
   if (res.ok) return withAuthCookies(c.redirect(next, 303), res.headers);
   const body = (await res.json().catch(() => ({}))) as { code?: string };

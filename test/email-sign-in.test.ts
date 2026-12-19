@@ -17,6 +17,7 @@ registerHooks({
 const { authRoutes } = await import('../src/server/routes/auth');
 const { mountAuth, sessionAccount } = await import('../src/server/lib/auth');
 const { safeNext } = await import('../src/server/lib/context');
+const { REPEAT_WINDOW_MS, signInOnce } = await import('../src/server/lib/code-sign-in');
 
 const SITE = 'https://call4.me';
 
@@ -43,11 +44,15 @@ function site(t: TestContext) {
     const jar = new Map<string, string>();
     // Each browser on its own address, so better-auth's per-address rate limits don't run across tests.
     const address = `203.0.113.${++ip}`;
-    const send = async (path: string, init: RequestInit = {}) => {
+    // A request leaving the browser, before its answer comes back.
+    const request = (path: string, init: RequestInit = {}) => {
       const headers = new Headers(init.headers);
       headers.set('cf-connecting-ip', address);
       if (jar.size) headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '));
-      const res = await app.request(`${SITE}${path}`, { ...init, headers, redirect: 'manual' }, env);
+      return app.request(`${SITE}${path}`, { ...init, headers, redirect: 'manual' }, env);
+    };
+    // The browser taking an answer's cookies: a page it navigated away from never gets here.
+    const keep = (res: Response) => {
       for (const cookie of res.headers.getSetCookie()) {
         const [pair] = cookie.split(';');
         const [name, value] = [pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1)];
@@ -56,9 +61,11 @@ function site(t: TestContext) {
       }
       return res;
     };
-    const post = (path: string, fields: Record<string, string>, from = SITE) => send(path, { method: 'POST', headers: { origin: from }, body: new URLSearchParams(fields) });
+    const send = async (path: string, init: RequestInit = {}) => keep(await request(path, init));
+    const submit = (path: string, fields: Record<string, string>, from = SITE) => request(path, { method: 'POST', headers: { origin: from }, body: new URLSearchParams(fields) });
+    const post = async (path: string, fields: Record<string, string>, from = SITE) => keep(await submit(path, fields, from));
     const user = async () => ((await (await send('/api/auth/get-session')).json()) as { user?: { email: string; emailVerified: boolean } } | null)?.user ?? null;
-    return { send, post, user, jar };
+    return { send, post, submit, keep, user, jar };
   };
   const codeIn = (m: { subject: string }) => /^call4me sign-in code: (\d{6})$/.exec(m.subject)?.[1] ?? '';
   const linkIn = (m: { text: string }) => new URL(/https:\/\/call4\.me\/login\/email\?\S+/.exec(m.text)![0]);
@@ -129,6 +136,63 @@ test('a wrong code says so and keeps the code box; three wrong codes use it up',
   assert.equal(spent.status, 400);
   assert.match(await spent.text(), /too many wrong codes\. get a new one below\./);
   assert.equal((await computer.post('/login/code', { email: 'bob@example.com', code, next: '/' })).status, 400, 'still used up');
+});
+
+test('a code one browser sends twice at once signs it in from the second answer, the page it shows', async (t) => {
+  const s = site(t);
+  const phone = s.browser();
+  const authorize = '/api/auth/oauth2/authorize?response_type=code&client_id=chatgpt&sig=abc';
+  await phone.post('/login/email', { email: 'alice@example.com', next: authorize });
+  const fields = { email: 'alice@example.com', code: s.codeIn(s.mail[0]), next: authorize };
+  // An iPhone filled the code from Mail and submitted, and a tap sent it again 333 ms later, before
+  // the first answer was back (Dec 18): the second answer is the page the browser shows.
+  const [first, second] = await Promise.all([phone.submit('/login/code', fields), phone.submit('/login/code', fields)]);
+  for (const res of [first, second]) {
+    assert.equal(res.status, 303);
+    assert.equal(res.headers.get('location'), authorize);
+  }
+  assert.deepEqual(second.headers.getSetCookie(), first.headers.getSetCookie(), 'the same sign-in, not a second one');
+  phone.keep(second);
+  assert.equal((await phone.user())?.email, 'alice@example.com');
+  assert.equal((await s.browser().post('/login/code', fields)).status, 400, 'another browser still finds the code spent');
+});
+
+test('a code sent again after the first answer came back signs the browser in again', async (t) => {
+  const s = site(t);
+  const phone = s.browser();
+  await phone.post('/login/email', { email: 'alice@example.com', next: '/account' });
+  const fields = { email: 'alice@example.com', code: s.codeIn(s.mail[0]), next: '/account' };
+  // 897 ms apart (Dec 18): the first answer was in, and the browser left it for the second.
+  await phone.submit('/login/code', fields);
+  const again = await phone.post('/login/code', fields);
+  assert.equal(again.status, 303);
+  assert.equal(again.headers.get('location'), '/account');
+  assert.equal((await phone.user())?.email, 'alice@example.com');
+});
+
+test('a wrong code sent twice at once is wrong both times', async (t) => {
+  const s = site(t);
+  const phone = s.browser();
+  await phone.post('/login/email', { email: 'bob@example.com', next: '/' });
+  const wrong = String((Number(s.codeIn(s.mail[0])) + 1) % 1_000_000).padStart(6, '0');
+  const answers = await Promise.all([phone.submit('/login/code', { email: 'bob@example.com', code: wrong, next: '/' }), phone.submit('/login/code', { email: 'bob@example.com', code: wrong, next: '/' })]);
+  for (const res of answers) {
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.headers.getSetCookie(), []);
+  }
+});
+
+test('a sign-in attempt is remembered for two minutes, then swept', async () => {
+  const db = d1();
+  let now = 0;
+  const signedIn = () => Promise.resolve(new Response('{}', { headers: [['set-cookie', 'session=abc; Path=/; HttpOnly']] }));
+  const spent = () => Promise.resolve(new Response('{}', { status: 400 }));
+  assert.equal((await signInOnce(db, 'attempt', signedIn, () => now)).status, 200);
+  now = REPEAT_WINDOW_MS - 1;
+  assert.deepEqual((await signInOnce(db, 'attempt', spent, () => now)).headers.getSetCookie(), ['session=abc; Path=/; HttpOnly']);
+  now = REPEAT_WINDOW_MS;
+  assert.equal((await signInOnce(db, 'attempt', spent, () => now)).status, 400, 'past the window the code is spent');
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM code_sign_ins').first<{ n: number }>())?.n, 0, 'the refused attempt left nothing, and the old one was swept');
 });
 
 test('one address gets three code tries a minute', async (t) => {
