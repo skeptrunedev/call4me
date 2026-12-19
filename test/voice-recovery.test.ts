@@ -1096,8 +1096,60 @@ test('a screener none of whose words were transcribed still gets an introduction
   };
   await wait(7);
   assert.equal(introduced(), false, 'a prompt may still be playing untranscribed');
-  await wait(9);
-  assert.ok(introduced(), 'introduces once it has had time to finish, though the line never went quiet');
+  for (let at = 0; at < 2_200; at += 20) {
+    h.phone.message({ event: 'media', media: { payload: QUIET } });
+    t.mock.timers.tick(20);
+  }
+  await new Promise((r) => setImmediate(r));
+  for (let j = 0; j < 20; j++) await Promise.resolve();
+  assert.ok(introduced(), 'introduces once the prompt has finished and the line waits on us');
+});
+
+test('a queue playing music the carrier takes for a screener gets no introduction', async (t) => {
+  // call_spjnxpajgvylj78l, 2026-12-15: a hospital's queue played music with no words from pickup. The
+  // hold meter had it on hold at 15s, the carrier called it a screening prompt that ended at 18s, and
+  // 15s later our caller introduced itself into the queue. It did the same on the redial.
+  const h = harness(t);
+  h.session.live = new Socket();
+  await h.session.onLive(JSON.stringify({ type: 'session.started', session: { id: 'queue-music' } }));
+  const live = h.session.live;
+  const before = live.sent.length;
+  const introduced = () => live.sent.slice(before).some((m: any) => /call screener is ready/.test(m.content ?? ''));
+  const wait = async (seconds: number) => {
+    for (let i = 0; i < seconds; i++) {
+      h.phone.message({ event: 'media', media: { payload: LOUD } });
+      t.mock.timers.tick(1_000);
+      await new Promise((r) => setImmediate(r));
+      for (let j = 0; j < 20; j++) await Promise.resolve();
+    }
+  };
+  await wait(18);
+  assert.equal(h.session.hold.holding(), true, 'music with no words since pickup is a hold');
+  await h.session.machineDetected('screening_prompt_ended', new Date(Date.now()).toISOString());
+  await wait(40);
+  assert.equal(introduced(), false);
+});
+
+test("a queue's hold recording the carrier takes for a screener gets no introduction", async (t) => {
+  // 43 calls in the week to Dec 19 introduced themselves into a business's hold: "Please hold for the
+  // next available agent" (call_3u9j5de6ig6t9exw), the carrier called it a screening prompt, and with
+  // no screener question heard our caller spoke up once the line went quiet.
+  const h = harness(t);
+  h.session.live = new Socket();
+  await h.session.onLive(JSON.stringify({ type: 'session.started', session: { id: 'queue-recording' } }));
+  const live = h.session.live;
+  const before = live.sent.length;
+  const at = Date.now();
+  const words = 'Thank you for calling Harbor Lounge. Please hold for the next available agent.';
+  h.session.transcript.push({ role: 'them', text: words, at });
+  h.session.lastTranscriptAt = at;
+  h.session.hold.them(words, at);
+  assert.equal(h.session.hold.holding(), true);
+  await h.session.machineDetected('screening_prompt_ended', new Date(at).toISOString());
+  t.mock.timers.tick(30_000);
+  await new Promise((r) => setImmediate(r));
+  for (let j = 0; j < 20; j++) await Promise.resolve();
+  assert.ok(!live.sent.slice(before).some((m: any) => /call screener is ready/.test(m.content ?? '')));
 });
 
 test('a person who picks up and says nothing, taken for a screener, hears the caller once their line goes quiet', async (t) => {

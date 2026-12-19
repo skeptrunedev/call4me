@@ -2195,6 +2195,16 @@ export class VoiceSession extends DurableObject<Env> {
     // to Google Call Assist waited 10 minutes).
     if (this.pendingMachineGuidance === 'screening' && !this.screenerAsked()) {
       if (this.ended || this.endingCall) return;
+      // A line on hold is a queue the carrier took for a screener: its music or "please hold for the
+      // next available agent" recording isn't waiting on us, and an introduction would go into it
+      // (call_spjnxpajgvylj78l, Dec 15, and 42 more that week). The person who picks up is answered
+      // as usual; a screener that asks who's calling is answered by its question.
+      if (this.hold.holding()) {
+        this.mark('screening detection came during a hold; no introduction');
+        this.pendingMachineGuidance = null;
+        await this.saveMachineState();
+        return;
+      }
       // Quiet counts from the screener's last words. One we never heard is waited on until its line
       // goes quiet, and at most UNHEARD_SCREENER_MS from when we started waiting.
       this.screenerWaitSince ||= Date.now();
