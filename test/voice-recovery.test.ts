@@ -49,7 +49,7 @@ function harness(t: TestContext) {
   };
   const env = { DB: d1(), OPENAI_API_KEY: 'test-key' } as any;
   const session = new VoiceSession({ storage, waitUntil() {} } as any, env) as any;
-  session.setup = { callId: 'recovery_test', instructions: 'Test instructions', backOffice: 'Test tools', voice: 'marin', maxSeconds: 1200, redact: [] };
+  session.setup = { callId: 'recovery_test', instructions: 'Test instructions', backOffice: 'Test tools', voice: 'marin', maxSeconds: 1200, redact: [], pricePerMinuteCents: 25 };
   session.answered = true;
   session.answeredAt = Date.now();
   session.transcriptComplete = true;
@@ -906,6 +906,31 @@ test('no low-credit warning while the credits cover the next extension', async (
   assert.deepEqual(lowCreditMarks(marks()), []);
 });
 
+test('the session puts its limit and price on the call row as they move, for the projections of the account\'s other calls', async (t) => {
+  const { h, replay, wrapAt } = await onHold(t, 3 * MIN);
+  const db = h.env.DB;
+  const limit = () => db.prepare(`SELECT limit_at, price_cents FROM calls WHERE id = 'recovery_test'`).first();
+  assert.deepEqual({ ...(await limit()) }, { limit_at: wrapAt, price_cents: 25 });
+  await replay(3 * MIN + 20, music);
+  assert.deepEqual({ ...(await limit()) }, { limit_at: wrapAt + 15 * MIN, price_cents: 25 }, 'moved with the extension');
+  assert.equal(h.values.get('wrapAt'), wrapAt + 15 * MIN);
+});
+
+test('another live call on the account that reaches its limit first leaves this hold short, and the warning says so', async (t) => {
+  // $5 funds the 15 minutes this call's limit asks for, alone. ps06756's calls (Dec 18) each counted
+  // the whole balance as their own.
+  const { h, replay, warning, marks } = await onHold(t, 3 * MIN, 500);
+  const db = h.env.DB;
+  assert.equal((await warning())!.low_credit_at, null, 'alone, the next extension is covered');
+  // A second call, on hold since pickup with its limit a minute sooner, takes $3.75 of it there.
+  await db.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at, answered_at, hold_since, limit_at, price_cents) VALUES ('call_other', 'acct_alice', '+14155550111', 'Other apartments', 'Ask about a unit', '{}', 'in_progress', 0, ?, ?, ?, 25)`)
+    .bind(h.session.answeredAt, h.session.answeredAt, h.session.answeredAt + 2 * MIN).run();
+  await replay(1 * MIN, music);
+  // The $1.25 left funds 5 minutes at this call's limit, to +8, and nothing after.
+  assert.equal((await warning())!.low_credit_deadline_at, h.session.answeredAt + 8 * MIN);
+  assert.deepEqual(lowCreditMarks(marks()).length, 1);
+});
+
 test('no low-credit warning on a hold whose line has gone silent, until it carries sound again', async (t) => {
   // The same short credits as above, the line dead from the recording on: silent 10 minutes by the
   // check 15 minutes before its limit, it gets no extension there, so nothing to warn about.
@@ -1011,9 +1036,10 @@ test('a call in and out of short holds has its low-credit deadline moved at each
   assert.equal(await holdOn(), 736_000);
   assert.deepEqual(sent, [], 'no hold yet that adds up to 2 minutes');
   await run(376_000, music);
-  // 63 + 77 + 42 seconds on hold by the cron at 6:47:00 PT, four and a half minutes before the call hung up.
+  // 63 + 77 + 42 seconds on hold by the cron at 6:47:00 PT, four and a half minutes before the call
+  // hung up: between the 6 minutes on hold and the 3 talking the email now gives.
   assert.deepEqual(sent.map((s) => s.at), [363_000]);
-  assert.match(sent[0].text, /has been on hold for 3 minutes\. Your credits cover about 6 more minutes,/);
+  assert.match(sent[0].text, /has been on hold for 3 minutes\. Your credits cover about 6 more minutes on hold, or about 3 once someone is talking,/);
   assert.deepEqual(marks().map((m) => m.replace(/ \(.*/, '').replace(/^call recovery_test: /, '')), [
     'low credits on hold: warning queued, credits cover about 15 more min',
     'low credits on hold: warning moved, credits cover about 12 more min',

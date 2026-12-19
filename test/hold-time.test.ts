@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { accounts } from '../src/server/services/accounts';
 import { calls } from '../src/server/services/calls';
+import type { CallRow } from '../src/server/services/call-store';
 import { d1 } from './sqlite-d1';
 
 /** Seconds after an arbitrary, nonzero start (an answered_at of 0 reads as never answered). */
@@ -78,8 +79,33 @@ test('a call on hold at its limit pays for its extension with the credits its ha
   assert.equal(done!.cost_cents, 2 * 25 + Math.ceil((43 * 25) / 2));
 });
 
+/** A live call as the credit projection sees it: its row, next limit, price, and whether it holds or talks from now on. */
+const projected = (row: CallRow, limitAt: number, holding: boolean) => ({ ...row, limitAt, pricePerMinuteCents: 25, holding });
+
+/**
+ * Where the live calls' limits come up in turn, each taking what extend grants it there, `want`
+ * minutes at most: the limit at which `target` gets nothing. A call before it that gets nothing
+ * ends there, and its unused credits go back to the account.
+ */
+async function extendInTurn(db: D1Database, limits: Record<string, number>, want: Record<string, number>, target: string): Promise<number> {
+  const c = calls(db);
+  const n: Record<string, number> = {};
+  for (;;) {
+    // On a tie the other calls go first.
+    const [id] = Object.keys(limits).sort((a, b) => limits[a] - limits[b] || Number(a === target) - Number(b === target));
+    n[id] = (n[id] ?? 0) + 1;
+    const minutes = await c.extend((await c.byId(id))!, want[id], 25, n[id], limits[id]);
+    if (minutes) limits[id] += minutes * 60_000;
+    else if (id === target) return limits[id];
+    else {
+      await c.finish(id, { status: 'completed', pricePerMinuteCents: 25, at: limits[id] });
+      delete limits[id];
+    }
+  }
+}
+
 test('a hold short of credits is projected to wrap up exactly where extend stops granting more', async () => {
-  const { holdCreditsRunOutAt } = await import('../src/server/services/call-store');
+  const { lowCreditDeadline, projectCredits } = await import('../src/server/services/call-store');
   const db = d1();
   // 30 minutes held at full price, on hold from minute 1.5, and nothing left in the account: the
   // $3.50 the half-price hold left unused funds 14 minutes at the limit, short of a full 15.
@@ -87,7 +113,7 @@ test('a hold short of credits is projected to wrap up exactly where extend stops
   await accounts(db).post('acct_alice', -(10_000 - 30 * 25), 'adjustment', 'drain', 'leave nothing');
   const c = calls(db);
   await c.holdStarted('call_1', s(90));
-  const projected = holdCreditsRunOutAt((await c.byId('call_1'))!, 0, 25, s(30 * 60));
+  const projected = lowCreditDeadline(projectCredits({ ...(await c.byId('call_1'))!, limitAt: s(30 * 60), pricePerMinuteCents: 25, holding: true }, [], 0, s(20 * 60)));
   // Each limit takes what extend grants there; the call wraps up at the first that gets nothing.
   let limit = s(30 * 60);
   const granted: number[] = [];
@@ -100,7 +126,50 @@ test('a hold short of credits is projected to wrap up exactly where extend stops
   assert.ok(granted[0] < 15 && granted.length > 1, `short, and half-price hold leaves credits for more: ${granted}`);
   assert.equal(projected, limit);
   // Credits for a full extension: nothing to warn about.
-  assert.equal(holdCreditsRunOutAt((await c.byId('call_1'))!, 15 * 25, 25, s(30 * 60)), null);
+  assert.equal(lowCreditDeadline(projectCredits({ ...(await c.byId('call_1'))!, limitAt: s(30 * 60), pricePerMinuteCents: 25, holding: true }, [], 15 * 25, s(20 * 60))), null);
+});
+
+test('calls on hold together share the balance: each is projected to wrap up where the limits before it leave it nothing', async () => {
+  // ps06756's three calls to car shippers (Dec 18) each saw the whole $2.24 as its own, and each
+  // was told it had 24 minutes. Here two calls answered 5 seconds apart, each 30 minutes held at
+  // full price and on hold from minute 25, with $4 left: alone, either holds its next 15 minutes in full.
+  const { lowCreditDeadline, projectCredits } = await import('../src/server/services/call-store');
+  const db = d1();
+  await accounts(db).post('acct_alice', 2 * 30 * 25 + 400, 'adjustment', 'seed', 'credits');
+  for (const [id, at] of [['call_1', s(0)], ['call_2', s(5)]] as const) {
+    await accounts(db).hold('acct_alice', 30 * 25, `hold:${id}`, 'up to 30 min');
+    await db
+      .prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, hold_cents, answered_at, audio_at, hold_since, created_at) VALUES (?, 'acct_alice', '+15555550100', 'Montway', 'quote', '{}', 'in_progress', ?, ?, ?, ?, ?)`)
+      .bind(id, 30 * 25, at, at, at + 25 * 60_000, at)
+      .run();
+  }
+  const c = calls(db);
+  const now = s(28 * 60);
+  const [one, two] = [projected((await c.byId('call_1'))!, s(30 * 60), true), projected((await c.byId('call_2'))!, s(30 * 60 + 5), true)];
+  assert.equal(lowCreditDeadline(projectCredits(two, [], 400, now)), null, 'alone, its next extension is covered');
+  const shared = lowCreditDeadline(projectCredits(two, [one], 400, now));
+  // The first call's limit takes $3.13 of the $4, and the second's gets what is left.
+  assert.equal(shared, await extendInTurn(db, { call_1: s(30 * 60), call_2: s(30 * 60 + 5) }, { call_1: 15, call_2: 15 }, 'call_2'));
+  // 5 minutes at its limit, then shorter ones: out at minute 40, where alone it would hold to minute 66.
+  assert.equal(shared, s(40 * 60 + 5));
+});
+
+test('a call talking from now on is projected to run out where two-minute talk extensions stop, sooner than if it held', async () => {
+  // vera's call to T-Mobile (Dec 18): the user was on it, mostly talking between short holds. The
+  // warning projected the hold under way to the end, and the call hung up 7 minutes before it said.
+  const { projectCredits } = await import('../src/server/services/call-store');
+  const db = d1();
+  await answeredCall(db, 30 * 25);
+  await accounts(db).post('acct_alice', -(10_000 - 30 * 25 - 200), 'adjustment', 'drain', 'leave $2');
+  const c = calls(db);
+  await c.holdStarted('call_1', s(90));
+  await c.holdEnded('call_1', s(20 * 60));
+  const row = (await c.byId('call_1'))!;
+  const now = s(25 * 60);
+  const talking = projectCredits(projected(row, s(30 * 60), false), [], 200, now);
+  const holding = projectCredits(projected(row, s(30 * 60), true), [], 200, now);
+  assert.ok(talking.runsOutAt! < holding.runsOutAt!, `talking ${talking.runsOutAt}, holding ${holding.runsOutAt}`);
+  assert.equal(talking.runsOutAt, await extendInTurn(db, { call_1: s(30 * 60) }, { call_1: 2 }, 'call_1'));
 });
 
 

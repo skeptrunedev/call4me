@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Raindrop, type Interaction } from 'raindrop-ai';
-import { ACTIVE, callStore, ceilingAt, LIMITS, openTaskOf, redact, type CallRow, type TranscriptLine } from '../services/call-store';
+import { ACTIVE, callStore, ceilingAt, LIMITS, lowCreditDeadline, openTaskOf, redact, type CallRow, type TranscriptLine } from '../services/call-store';
 import { callEnded, streamSlotTaken, telnyx } from '../lib/telnyx';
 import { beepFrames, dtmfFrames, FRAME_MS, pcmuAudible, pcmuMs } from './dtmf';
 import { FillerGate, hearing, type GateOut, type Line } from './filler-gate';
@@ -392,6 +392,8 @@ export class VoiceSession extends DurableObject<Env> {
   /** The call clock's latest notice, and the person's answers to ask_user, for a session that takes the call over. */
   private lastTimeNote: string | null = null;
   private answers: { id: string; question: string; answer: string }[] = [];
+  /** The limit last put on the call's row (publishLimit), so a heartbeat that changes nothing writes nothing. */
+  private publishedLimit: number | null = null;
   private framesIn = 0;
   /** Frames in a row from pickup too short to be PCMU (FOREIGN_FRAMES), until a full one shows it is. */
   private shortFrames = 0;
@@ -2490,11 +2492,14 @@ export class VoiceSession extends DurableObject<Env> {
   /**
    * The next alarm: the heartbeat, or the wrap-up/stop time when that comes sooner. Also the point
    * holdExtensionMinutes before the wrap-up, where a hold's credits are first checked
-   * (warnLowCredits).
+   * (warnLowCredits). Every change to the limit is followed by this, so it also puts the limit on
+   * the call's row, where the credit projection of the account's other live calls counts it
+   * (callStore.projectCredits).
    */
   private async scheduleAlarm(at = Date.now() + HEARTBEAT_MS): Promise<void> {
     const [wrapAt, stopAt] = await Promise.all([this.ctx.storage.get<number>('wrapAt'), this.ctx.storage.get<number>('stopAt')]);
     const due = stopAt ?? wrapAt;
+    if (due && due !== this.publishedLimit) await this.publishLimit(due);
     const creditsAt = wrapAt && !stopAt ? wrapAt - LIMITS.holdExtensionMinutes * 60_000 : 0;
     const next = creditsAt > Date.now() && creditsAt < at ? creditsAt : at;
     await this.ctx.storage.setAlarm(due && due < next ? due : next);
@@ -2800,6 +2805,18 @@ export class VoiceSession extends DurableObject<Env> {
     if (change.type === 'start') void this.warnBeforeLimit(s).catch((err) => console.warn('low credit check failed', callId, String(err)));
   }
 
+  /** The call's limit `limitAt` and price on its row (callStore.publishLimit), once per change. A failed write is tried again at the next alarm. */
+  private async publishLimit(limitAt: number): Promise<void> {
+    const s = await this.load();
+    if (!s) return;
+    try {
+      await callStore(this.env.DB).publishLimit(s.callId, limitAt, s.pricePerMinuteCents);
+      this.publishedLimit = limitAt;
+    } catch (err) {
+      console.warn('limit write failed', s.callId, String(err));
+    }
+  }
+
   /** warnLowCredits against the wrap-up point still ahead; none once the call is wrapping up. */
   private async warnBeforeLimit(s: Stored): Promise<void> {
     const [wrapAt, stopAt] = await Promise.all([this.ctx.storage.get<number>('wrapAt'), this.ctx.storage.get<number>('stopAt')]);
@@ -2808,15 +2825,17 @@ export class VoiceSession extends DurableObject<Env> {
 
   /**
    * A hold about to run out of credits: its next time limit `limitAt` is within
-   * holdExtensionMinutes and the balance can't fund a full extension there (holdCreditsRunOutAt), so
+   * holdExtensionMinutes and the balance can't fund a full extension there (lowCreditDeadline), so
    * unless credits are added the call wraps up and loses its place in the queue. Queued on the
    * call's row, where the site's every-minute cron emails the user once (services/low-credits.ts):
    * the voice Worker sends no email. Checked when an extension is granted (extendOnHold), on each
    * alarm from holdExtensionMinutes before the limit, and when a hold starts (trackHold). Never on
    * a silent line, which gets no extension whatever the balance (extendOnHold).
    *
-   * The deadline assumes the hold under way lasts to the limit, so each check moves the one queued
-   * until the email goes out: a hold that ended and came back has cost full price in between. At
+   * The deadline assumes the hold under way lasts to the limit, and the account's other live calls
+   * take their extensions from the same funds at their own limits (callStore.projectCredits). So
+   * each check moves the one queued until the email goes out: a hold that ended and came back has
+   * cost full price in between, and another call may have taken credits first. At
    * call_fnprde2sv58ic0wg an advocate put the call on hold three times, and the deadline seen at
    * the first, 15 minutes out, was still the row's when the call hung up at its limit 10 minutes
    * later (Dec 9).
@@ -2829,7 +2848,7 @@ export class VoiceSession extends DurableObject<Env> {
       const row = await db.byId(s.callId);
       if (!row?.answered_at || row.status !== 'in_progress' || row.low_credit_email_sent_at || row.low_credit_email_rejected_at) return;
       // The hold runs on to the limit; its start may not have reached the row yet (trackHold).
-      const deadline = await db.holdCreditsRunOutAt({ ...row, hold_since: row.hold_since ?? now }, s.pricePerMinuteCents, limitAt);
+      const deadline = lowCreditDeadline(await db.projectCredits({ ...row, limitAt, pricePerMinuteCents: s.pricePerMinuteCents, holding: true }, now));
       if (!(await db.lowCredits(s.callId, deadline, now))) return;
       const cover = deadline === null ? 'credits cover the next extension' : `credits cover about ${Math.floor((deadline - now) / 60_000)} more min`;
       this.mark(`low credits on hold: warning ${row.low_credit_at === null ? 'queued' : deadline === null ? 'called off' : 'moved'}, ${cover}`);

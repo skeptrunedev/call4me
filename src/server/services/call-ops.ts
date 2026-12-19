@@ -3,7 +3,7 @@ import { checkDialable, formatPhone } from '../lib/phone';
 import { sessionFor } from '../voice/stub';
 import { accounts, dollars, type Account } from './accounts';
 import { ACTIVE, CallError, calls, type CallRow, type Outcome, type Question, type TranscriptLine } from './calls';
-import { creditMinutesLeft } from './call-store';
+import { callStore, creditMinutesLeft } from './call-store';
 import { callPrice, pricePerMinute } from './dialer';
 import { PROFILE_FIELDS, type Catalog } from './intake';
 import { mayCall, numbers } from './numbers';
@@ -62,17 +62,29 @@ export function howItEnded(row: CallRow, transcript: TranscriptLine[]): string |
 const LOW_CREDIT_MINUTES = 5;
 
 /**
- * The shape every call operation returns: what an agent needs to decide its next step. With
- * `credit` (the account's funds and the call's price), a live call says how many minutes of
- * credit it has left once that is LOW_CREDIT_MINUTES or fewer.
+ * About how many more minutes a live call can talk for. Projected with the account's other live
+ * calls drawing on the same funds at their limits once its session has published its limit
+ * (callStore.creditOutlook); counted on its own until then (creditMinutesLeft).
  */
-export function callView(row: CallRow, questions: Question[], callbacks: CallRow[] = [], credit: { fundsCents: number; pricePerMinuteCents: number } | null = null) {
+async function talkMinutesLeft(env: Env, row: CallRow, now = Date.now()): Promise<number> {
+  const outlook = await callStore(env.DB).creditOutlook(row, now);
+  if (!outlook) return creditMinutesLeft(row, await accounts(env.DB).fundsCents(row.account_id), callPrice(env, row), now);
+  const { runsOutAt } = outlook.talking;
+  return runsOutAt === null ? Infinity : Math.floor((runsOutAt - now) / 60_000);
+}
+
+/**
+ * The shape every call operation returns: what an agent needs to decide its next step. With
+ * `creditMinutes` (talkMinutesLeft), a live call says how many minutes of credit it has left once
+ * that is LOW_CREDIT_MINUTES or fewer.
+ */
+export function callView(row: CallRow, questions: Question[], callbacks: CallRow[] = [], creditMinutes: number | null = null) {
   const outcome = row.outcome ? (JSON.parse(row.outcome) as Outcome) : null;
   const transcript = row.transcript ? (JSON.parse(row.transcript) as TranscriptLine[]) : [];
   // An answered call is finished once its recap is written (seconds after hangup), or if that failed.
   const ended = !ACTIVE.includes(row.status);
   const recapPending = ended && Boolean(row.answered_at) && !outcome && !row.error && Date.now() - (row.ended_at ?? 0) < 60_000;
-  const creditLeft = credit && row.status === 'in_progress' && row.answered_at ? creditMinutesLeft(row, credit.fundsCents, credit.pricePerMinuteCents, Date.now()) : Infinity;
+  const creditLeft = creditMinutes !== null && row.status === 'in_progress' && row.answered_at ? creditMinutes : Infinity;
   return {
     id: row.id,
     status: row.status,
@@ -131,8 +143,8 @@ export async function followCall(env: Env, accountId: string, id: string, waitSe
     row = await db.forAccount(accountId, callId);
     qs = await db.questions(row.id);
   }
-  const credit = row.status === 'in_progress' && row.answered_at ? { fundsCents: await accounts(env.DB).fundsCents(accountId), pricePerMinuteCents: callPrice(env, row) } : null;
-  return { scheduled, call: callView(row, qs, await db.callbacksFor(row.id), credit) };
+  const creditMinutes = row.status === 'in_progress' && row.answered_at ? await talkMinutesLeft(env, row) : null;
+  return { scheduled, call: callView(row, qs, await db.callbacksFor(row.id), creditMinutes) };
 }
 
 /** followCall's result as one object: the call (with its schedule), or a schedule not dialed yet. */

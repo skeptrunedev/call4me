@@ -94,3 +94,16 @@ test('a call down to its last minute of credit says it ends within a minute', as
   assert.equal(call!.credit_minutes_left, 0);
   assert.match((await getCall('call_last')).content[0].text, /LOW CREDITS: credits pay for less than a minute more of this call/);
 });
+
+test("another live call that reaches its time limit first counts against this one's credits", async () => {
+  // Ten minutes held, six used, $1.50 in the account: alone, ten minutes left. The other call,
+  // talking with a minute to its limit, takes its next two minutes of the $1.50 first.
+  const limits = (id: string, limitIn: number) => db.prepare(`UPDATE calls SET limit_at = ?, price_cents = 25 WHERE id = ?`).bind(Date.now() + limitIn, id).run();
+  await live('call_low', 6 * MIN - 5_000, 250);
+  await limits('call_low', 4 * MIN);
+  await ledger(150, 'test:left');
+  assert.equal((await followCall(env, 'acct_alice', 'call_low', 0)).call!.credit_minutes_left, null, 'alone, more than five minutes');
+  await live('call_other', 9 * MIN, 250);
+  await limits('call_other', 1 * MIN);
+  assert.ok((await followCall(env, 'acct_alice', 'call_low', 0)).call!.credit_minutes_left! <= 5);
+});

@@ -177,3 +177,41 @@ test('the business name is escaped in the HTML', async () => {
   assert.ok(!sent[0].html!.includes('<img'));
   assert.match(sent[0].html!, /&lt;img src=x onerror=alert\(1\)&gt; &amp; Co/);
 });
+
+/**
+ * The fixture's call as its voice session publishes it: its next limit 2 minutes off, $6.75 held
+ * at 25c a minute. 44 minutes in, 42 of them on hold, it has used $5.75: on hold from here the $1
+ * left lasts to about +7 minutes, as the session found, and talking from here, to +4.
+ */
+const published = () => set('limit_at = ?, price_cents = 25, hold_cents = 675, low_credit_deadline_at = ?', at + 2 * MIN, at + 7 * MIN);
+
+test('the email also says how long the credits last once someone is talking, when that is sooner than on hold', async () => {
+  // vera's call to T-Mobile (Dec 18): told 21 minutes on hold at 10:23 AM PT, with the user on the
+  // call mostly talking, it hung up at its limit 14 minutes later.
+  await published();
+  assert.equal(await warnLowCreditHolds(env, messenger, at), 1);
+  const link = `https://call4.me${await addCreditsPath('test', 'acct_alice')}`;
+  assert.equal(sent[0].text, `Your call to Comcast has been on hold for 42 minutes. Your credits cover about 7 more minutes on hold, or about 4 once someone is talking, since talking costs twice as much. Then call4me will hang up.\n\nAdd credits and the call keeps going: ${link}`);
+});
+
+test("credits another live call's limit will take first don't call the warning off", async () => {
+  // A full extension's worth was added, but the account's other call reaches its limit a minute
+  // sooner, on hold too, and holds all but 87 cents of it.
+  await published();
+  await topUp(0);
+  await env.DB.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at, answered_at, hold_since, hold_cents, limit_at, price_cents)
+    VALUES ('call_other', 'acct_alice', '+18005550111', 'Xfinity', 'Cancel the plan', '{}', 'in_progress', ?, ?, ?, 675, ?, 25)`)
+    .bind(at - 45 * MIN, at - 44 * MIN, at - 42 * MIN, at + 1 * MIN).run();
+  assert.equal(await warnLowCreditHolds(env, messenger, at), 1);
+  assert.match(sent[0].text, /Your credits cover about 7 more minutes/);
+});
+
+test('with no other live call, the same credits call the warning off', async () => {
+  await published();
+  await topUp(0);
+  await env.DB.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at, answered_at, hold_cents, limit_at, price_cents)
+    VALUES ('call_other', 'acct_alice', '+18005550111', 'Xfinity', 'Cancel the plan', '{}', 'completed', ?, ?, 675, ?, 25)`)
+    .bind(at - 45 * MIN, at - 44 * MIN, at + 1 * MIN).run();
+  assert.equal(await warnLowCreditHolds(env, messenger, at), 0);
+  assert.equal((await row())!.low_credit_deadline_at, null);
+});

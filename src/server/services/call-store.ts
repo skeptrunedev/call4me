@@ -116,6 +116,13 @@ export interface CallRow {
   low_credit_email_sent_at: number | null;
   low_credit_email_rejected_at: number | null;
   low_credit_email_claim_until: number | null;
+  /**
+   * The call's next time limit and its price a minute, as its voice session keeps them (session.ts
+   * scheduleAlarm), for the credit projection of the account's other live calls (projectCredits).
+   * Null until the call is answered.
+   */
+  limit_at: number | null;
+  price_cents: number | null;
   created_at: number;
 }
 
@@ -269,36 +276,73 @@ function extension(row: Pick<CallRow, 'hold_cents'> & Metered, want: number, pri
  * About how many more minutes a call answered and still running at `at` can talk for: its unused
  * held credits and the account's funds, at full price. Its extensions at the time limit hold from
  * the same funds (extend), so this is when it ends, even mid-conversation, unless credits are
- * added. Hold minutes bill at half, so a call on hold lasts longer. Infinite when unmetered.
+ * added. Hold minutes bill at half, so a call on hold lasts longer. Infinite when unmetered. Counts
+ * the call on its own: once its limit is known, projectCredits counts the account's other live calls too.
  */
 export function creditMinutesLeft(row: Pick<CallRow, 'hold_cents'> & Metered, fundsCents: number, pricePerMinuteCents: number, at: number): number {
   return Math.floor((unusedHoldCents(row, at, pricePerMinuteCents) + fundsCents) / pricePerMinuteCents);
 }
 
 /**
- * When a call still on hold at its time limit `limitAt` wraps up for lack of credits, if none are
- * added. Each limit extends it by what `balance` and its unused held credits fund of the next
- * LIMITS.holdExtensionMinutes (as extend holds them), and it wraps up at the first limit that gets
- * none. A short extension is not the last: hold minutes are held at full price and billed at half,
- * so one leaves credits for a shorter one after it. Null when the credits fund the next extension in
- * full, or carry the call to the ceiling, which ends it whatever the balance.
+ * A live call as the credit projection sees it: what it has held and used, its next time limit
+ * `limitAt`, its price, and whether it holds from now on (extended LIMITS.holdExtensionMinutes at a
+ * time, its minutes at half price) or talks (LIMITS.talkExtensionMinutes at a time, at full price).
  */
-export function holdCreditsRunOutAt(row: Pick<CallRow, 'hold_cents'> & Metered, balance: number, pricePerMinuteCents: number, limitAt: number): number | null {
-  if (!row.answered_at) return null;
-  const ceiling = ceilingAt(row.answered_at);
-  let at = limitAt;
-  let held = row.hold_cents ?? 0;
-  for (let first = true; ; first = false) {
-    const want = Math.min(LIMITS.holdExtensionMinutes, Math.floor((ceiling - at) / 60_000));
-    if (want < 1) return null;
-    const { minutes, cents } = extension({ ...row, hold_cents: held }, want, pricePerMinuteCents, balance, at);
-    if (!minutes) return at;
-    if (first && minutes === want) return null;
-    balance -= cents;
-    held += cents;
-    at += minutes * 60_000;
+export type Projected = Pick<CallRow, 'hold_cents'> & Metered & { limitAt: number; pricePerMinuteCents: number; holding: boolean };
+
+/** When a projected call's credits run out, and whether its next limit gets the full extension it asks for. */
+export type Projection = { runsOutAt: number | null; nextInFull: boolean };
+
+/** A live call's credits on hold from now on, and talking from now on (callStore.creditOutlook). */
+export type CreditOutlook = { holding: Projection; talking: Projection };
+
+/**
+ * When `call` wraps up for lack of credits, if none are added and the account's live calls go on as
+ * they are: each limit, the call's and `others'` in turn, holds what `funds` and that call's unused
+ * credits pay for of its next extension (as extend does), and the call wraps up at the first of its
+ * own that gets nothing. Another call that gets nothing ends there, and its unused credits go back to
+ * the funds. A short extension is not the last: hold minutes are held at full price and billed at
+ * half, so one leaves credits for a shorter one after it. `runsOutAt` is null when the call reaches
+ * its ceiling first, which ends it whatever the balance. On a tie the other calls go first.
+ *
+ * ps06756's three calls (Dec 18) each counted the whole $2.24 as its own; vera's call, talking
+ * between short holds, was projected to hold to the end and hung up 7 minutes before its warning said.
+ */
+export function projectCredits(call: Projected, others: Projected[], funds: number, now: number): Projection {
+  if (!call.answered_at) return { runsOutAt: null, nextInFull: true };
+  // The hold under way, or none: from `now` on, a call holding holds and one talking talks.
+  const going = [...others.filter((c) => c.answered_at), call].map((c) => ({
+    ...c,
+    ...(c.holding ? { hold_since: c.hold_since ?? now } : { hold_seconds: holdSecondsAt(c, now), hold_since: null }),
+    at: c.limitAt,
+  }));
+  const target = going[going.length - 1];
+  let nextInFull: boolean | null = null;
+  for (;;) {
+    const c = going.reduce((a, b) => (b.at < a.at ? b : a));
+    const want = Math.min(c.holding ? LIMITS.holdExtensionMinutes : LIMITS.talkExtensionMinutes, Math.floor((ceilingAt(c.answered_at!) - c.at) / 60_000));
+    const { minutes, cents } = want < 1 ? { minutes: 0, cents: 0 } : extension(c, want, c.pricePerMinuteCents, funds, c.at);
+    if (c === target) {
+      nextInFull ??= minutes === want;
+      if (want < 1) return { runsOutAt: null, nextInFull };
+      if (!minutes) return { runsOutAt: c.at, nextInFull };
+    } else if (!minutes) {
+      funds += unusedHoldCents(c, c.at, c.pricePerMinuteCents);
+      going.splice(going.indexOf(c), 1);
+      continue;
+    }
+    funds -= cents;
+    c.hold_cents = (c.hold_cents ?? 0) + cents;
+    c.at += minutes * 60_000;
   }
 }
+
+/** A hold's low-credit deadline from its projection: none while its next limit gets a full extension, so nothing to warn about yet. */
+export const lowCreditDeadline = ({ runsOutAt, nextInFull }: Projection): number | null => (nextInFull ? null : runsOutAt);
+
+/** A row as projectCredits sees it, once its session has published its limit and price. */
+const projectedRow = (row: Pick<CallRow, 'hold_cents' | 'limit_at' | 'price_cents'> & Metered): Projected | null =>
+  row.limit_at === null || row.price_cents === null ? null : { ...row, limitAt: row.limit_at, pricePerMinuteCents: row.price_cents, holding: row.hold_since !== null };
 
 export function callStore(db: D1Database) {
   return {
@@ -532,9 +576,39 @@ export function callStore(db: D1Database) {
       return minutes;
     },
 
-    /** When a call on hold through `limitAt` wraps up for lack of credits at today's funds (holdCreditsRunOutAt): never for an unmetered account. */
-    async holdCreditsRunOutAt(row: Pick<CallRow, 'account_id' | 'hold_cents'> & Metered, pricePerMinuteCents: number, limitAt: number): Promise<number | null> {
-      return holdCreditsRunOutAt(row, await accounts(db).fundsCents(row.account_id), pricePerMinuteCents, limitAt);
+    /**
+     * Its session's limit and price on the call's row (CallRow.limit_at). Whatever the row's status:
+     * the session can see the pickup before the row says so, and projections only read live calls.
+     */
+    async publishLimit(id: string, limitAt: number, pricePerMinuteCents: number): Promise<void> {
+      await db.prepare(`UPDATE calls SET limit_at = ?, price_cents = ? WHERE id = ?`).bind(limitAt, pricePerMinuteCents, id).run();
+    },
+
+    /**
+     * `call`'s credits at today's funds, with the account's other live calls drawing on them at their
+     * limits first (projectCredits): never run out for an unmetered account. Another call counts
+     * once its session has published its limit and price.
+     */
+    async projectCredits(call: Projected & Pick<CallRow, 'id' | 'account_id'>, now: number): Promise<Projection> {
+      const [funds, { results }] = await Promise.all([
+        accounts(db).fundsCents(call.account_id),
+        db
+          .prepare(`SELECT answered_at, hold_cents, hold_seconds, hold_since, limit_at, price_cents FROM calls WHERE account_id = ? AND status = 'in_progress' AND id != ? AND answered_at IS NOT NULL AND limit_at IS NOT NULL AND price_cents IS NOT NULL`)
+          .bind(call.account_id, call.id)
+          .all<Pick<CallRow, 'answered_at' | 'hold_cents' | 'hold_seconds' | 'hold_since' | 'limit_at' | 'price_cents'>>(),
+      ]);
+      return projectCredits(call, results.map(projectedRow).filter((c) => c !== null), funds, now);
+    },
+
+    /**
+     * A live call's credits as its row last published them, on hold from now on and talking from now
+     * on: null before its session published its limit (CallRow.limit_at).
+     */
+    async creditOutlook(row: CallRow, now: number): Promise<CreditOutlook | null> {
+      const call = projectedRow(row);
+      if (!call || row.status !== 'in_progress') return null;
+      const [holding, talking] = await Promise.all([this.projectCredits({ ...row, ...call, holding: true }, now), this.projectCredits({ ...row, ...call, holding: false }, now)]);
+      return { holding, talking };
     },
 
     /**

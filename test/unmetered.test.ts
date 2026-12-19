@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { accounts } from '../src/server/services/accounts';
 import { calls } from '../src/server/services/calls';
-import { holdCreditsRunOutAt } from '../src/server/services/call-store';
+import { lowCreditDeadline, projectCredits } from '../src/server/services/call-store';
 import { callbackMinutes } from '../src/server/services/dialer';
 import { d1 } from './sqlite-d1';
 
@@ -32,7 +32,7 @@ test('a call on an unmetered account is extended in full at every limit, and nev
   await c.holdStarted('call_1', s(60));
   assert.equal(await c.extend((await c.byId('call_1'))!, 15, 25, 1, s(30 * 60)), 15);
   assert.ok((await accounts(db).balanceCents('acct_alice')) < 0);
-  assert.equal(holdCreditsRunOutAt((await c.byId('call_1'))!, Number.POSITIVE_INFINITY, 25, s(45 * 60)), null);
+  assert.equal(lowCreditDeadline(projectCredits({ ...(await c.byId('call_1'))!, limitAt: s(45 * 60), pricePerMinuteCents: 25, holding: true }, [], Number.POSITIVE_INFINITY, s(40 * 60))), null);
 });
 
 test('a callback to an unmetered account holds the default minutes', () => {

@@ -2,7 +2,7 @@ import { now } from '../lib/ids';
 import { errorText } from '../lib/errors';
 import { isRecipientRejected, makeMessenger, type Messenger } from '../lib/messaging';
 import { accounts } from './accounts';
-import { LIMITS, type CallRow } from './call-store';
+import { callStore, LIMITS, type CallRow, type CreditOutlook } from './call-store';
 import { callPrice } from './dialer';
 import { addCreditsPath } from './drip';
 
@@ -18,11 +18,14 @@ import { addCreditsPath } from './drip';
 
 /**
  * Whether the account can now fund its call's next hold extension in full, the test the voice
- * session warned on (holdCreditsRunOutAt): credits were added since, and the hold carries on.
+ * session warned on (callStore.projectCredits): credits were added since, and the hold carries on.
  * call_qz3qenug5hlh2wp0's owner added $10 at 10:17:52 PM PT and was emailed at 10:19 that their
- * call was about to run out, inviting a second payment.
+ * call was about to run out, inviting a second payment. The account's other live calls take their
+ * extensions at their limits first, so credits that one of them takes before this call's limit
+ * don't call it off. A call whose session hasn't published its limit is tested on its own.
  */
-async function fundsNextExtension(env: Env, row: CallRow): Promise<boolean> {
+async function fundsNextExtension(env: Env, row: CallRow, outlook: CreditOutlook | null): Promise<boolean> {
+  if (outlook) return outlook.holding.nextInFull;
   return (await accounts(env.DB).fundsCents(row.account_id)) >= LIMITS.holdExtensionMinutes * callPrice(env, row);
 }
 
@@ -81,12 +84,21 @@ const esc = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;'
  * The time on hold is the call's in all, the hold under way and those before it, as DUE counts it.
  * The business is left out for zero data retention, which deletes it with the call's content
  * (services/zdr.ts), and for incoming calls, whose row names the task or "incoming call".
+ *
+ * The voice session's deadline holds to the end. `talkRunsOutAt` is when the credits run out if the
+ * call talks from now on instead, at full price: sooner, it is given too. vera's call to T-Mobile had
+ * its user on it, mostly talking between short holds, and it hung up at its limit 14 minutes after
+ * an email that said 21 (Dec 18).
  */
-function lowCreditEmail(row: Due, link: string, at: number): { text: string; html: string } {
+function lowCreditEmail(row: Due, link: string, at: number, talkRunsOutAt: number | null): { text: string; html: string } {
   const call = row.direction === 'outbound' && !row.zdr ? `Your call to ${row.business}` : 'Your call';
   const held = Math.max(1, Math.floor((row.hold_seconds * 1000 + at - row.hold_since) / 60_000));
   const left = Math.max(1, Math.floor((row.low_credit_deadline_at - at) / 60_000));
-  const text = `${call} has been on hold for ${held} ${minutes(held)}. Your credits cover about ${left} more ${minutes(left)}, then call4me will hang up and the call will lose its place in the queue.\n\nAdd credits and the call keeps holding: ${link}`;
+  const talk = talkRunsOutAt === null ? left : Math.max(1, Math.floor((talkRunsOutAt - at) / 60_000));
+  const text =
+    talk < left
+      ? `${call} has been on hold for ${held} ${minutes(held)}. Your credits cover about ${left} more ${minutes(left)} on hold, or about ${talk} once someone is talking, since talking costs twice as much. Then call4me will hang up.\n\nAdd credits and the call keeps going: ${link}`
+      : `${call} has been on hold for ${held} ${minutes(held)}. Your credits cover about ${left} more ${minutes(left)}, then call4me will hang up and the call will lose its place in the queue.\n\nAdd credits and the call keeps holding: ${link}`;
   const html = text.split('\n\n').map((p) => `<p>${esc(p).replace(esc(link), `<a href="${esc(link)}">add credits</a>`)}</p>`).join('\n');
   return { text, html };
 }
@@ -109,7 +121,8 @@ export async function warnLowCreditHolds(env: Env, messenger: Messenger = makeMe
     const claim = await db.prepare(`UPDATE calls SET low_credit_email_claim_until = ?2 WHERE id = ?3 AND ${DUE}`).bind(at, until, id).run();
     if (!claim.meta.changes) continue;
     try {
-      if (await fundsNextExtension(env, row)) {
+      const outlook = await callStore(db).creditOutlook(row, at);
+      if (await fundsNextExtension(env, row, outlook)) {
         // Called off for good: no deadline is no longer due, and the session warns once per call.
         await db.prepare(`UPDATE calls SET low_credit_deadline_at = NULL, low_credit_email_claim_until = NULL WHERE id = ? AND low_credit_email_claim_until = ?`).bind(id, until).run();
         console.log('low credit warning called off, credits were added', id);
@@ -118,7 +131,7 @@ export async function warnLowCreditHolds(env: Env, messenger: Messenger = makeMe
       const account = await accounts(db).byId(row.account_id);
       if (!account) throw new Error('low credit call account missing');
       const link = `https://${env.CANONICAL_HOST}${await addCreditsPath(env.BETTER_AUTH_SECRET, row.account_id)}`;
-      const { text, html } = lowCreditEmail(row, link, at);
+      const { text, html } = lowCreditEmail(row, link, at, outlook?.talking.runsOutAt ?? null);
       await messenger.sendEmail(account.email, SUBJECT, text, html);
       await db.prepare(`UPDATE calls SET low_credit_email_sent_at = ?, low_credit_email_claim_until = NULL WHERE id = ? AND low_credit_email_claim_until = ?`).bind(at, id, until).run();
       sent++;
