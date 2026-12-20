@@ -129,12 +129,18 @@ export async function scheduleCampaign(campaign: Campaign, client: Client, save:
     // Resolve uncertain prior submissions before considering any new write.
     if (recipient.state === 'scheduling') {
       const prior = (await client.submissionsForEmail(recipient.emailId!)).filter(s => s.undoStatus !== 'canceled');
-      if (prior.length !== 1) throw new Error(`Uncertain submission for account ${recipient.accountId}; inspect email ${recipient.emailId}, do not automatically resend`);
-      verifyScheduled(prior[0], recipient, sendAtOf(campaign, recipient));
-      recipient.submissionId = prior[0].id;
-      recipient.state = 'scheduled';
+      if (prior.length === 1) {
+        verifyScheduled(prior[0], recipient, sendAtOf(campaign, recipient));
+        recipient.submissionId = prior[0].id;
+        recipient.state = 'scheduled';
+        save();
+        continue;
+      }
+      // The schedule request died before Fastmail made a submission: the email is still an unsent draft, so schedule it.
+      const [email] = prior.length ? [] : (await client.read([recipient.emailId!])).list;
+      if (!email?.keywords?.$draft) throw new Error(`Uncertain submission for account ${recipient.accountId}; inspect email ${recipient.emailId}, do not automatically resend`);
+      recipient.state = 'drafted';
       save();
-      continue;
     }
     if (!eligible.has(recipient.accountId)) {
       recipient.state = 'skipped';

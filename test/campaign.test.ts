@@ -77,6 +77,16 @@ test('an unknown prior submission stops instead of risking a duplicate', async (
   assert.deepEqual(f.events, ['inspect:uncertain-email']);
 });
 
+test('a schedule request lost before any submission schedules the draft it left', async () => {
+  const f = fixture();
+  const first = f.campaign.recipients[0];
+  first.state = 'scheduling'; first.emailId = 'unsent-draft';
+  f.client.read = async () => ({ list: [{ id: 'unsent-draft', mailboxIds: { drafts: true }, keywords: { $draft: true } }] });
+  await scheduleCampaign(f.campaign, f.client, f.save, new Set(['one']));
+  assert.deepEqual(f.events, ['inspect:unsent-draft', 'schedule:unsent-draft']);
+  assert.equal(first.state, 'scheduled');
+});
+
 test('verification requires the exact provider schedule and pending state', async () => {
   const f = fixture();
   await scheduleCampaign(f.campaign, f.client, f.save, new Set(['one']));
