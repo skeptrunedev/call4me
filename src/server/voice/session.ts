@@ -3,7 +3,7 @@ import { Raindrop, type Interaction } from 'raindrop-ai';
 import { ACTIVE, callStore, ceilingAt, LIMITS, lowCreditDeadline, openTaskOf, redact, type CallRow, type TranscriptLine } from '../services/call-store';
 import { callEnded, streamSlotTaken, telnyx } from '../lib/telnyx';
 import { beepFrames, dtmfFrames, FRAME_MS, pcmuAudible, pcmuMs } from './dtmf';
-import { FillerGate, hearing, type GateOut, type Line } from './filler-gate';
+import { FillerGate, hearing, narratesHangUp, type GateOut, type Line } from './filler-gate';
 import { InputPace } from './input-pace';
 import { kind, Tally } from './tally';
 import { Playout } from './playout';
@@ -1944,7 +1944,7 @@ export class VoiceSession extends DurableObject<Env> {
     for (const payload of out.play) this.play(payload);
     if (out.words) this.appendTranscript('caller', out.words);
     // Its words stay out of the logs, as the transcript's do.
-    if (out.dropped) this.mark(`kept ${out.dropped.trim().split(/\s+/).length} filler word(s) off ${HEARD_BY[line]}`);
+    if (out.dropped) this.mark(narratesHangUp(out.dropped) ? `kept the caller's spoken hang-up off ${HEARD_BY[line]}` : `kept ${out.dropped.trim().split(/\s+/).length} filler word(s) off ${HEARD_BY[line]}`);
   }
 
   /** Who hears the caller now (filler-gate.ts hearing): them still talking, an automated line (holdsFiller), or a person waiting on the caller. */

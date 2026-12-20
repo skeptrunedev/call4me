@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FillerGate, hearing, judge, TALKING_MS, type GateOut, type Line } from '../src/server/voice/filler-gate';
+import { FillerGate, hearing, judge, narratesHangUp, TALKING_MS, type GateOut, type Line } from '../src/server/voice/filler-gate';
 
 // GPT-Live's audio as 100ms μ-law chunks: 0xFF is silence, 0x00 full scale. Each loud chunk is
 // numbered so a test can see which ones played.
@@ -159,4 +159,32 @@ test('a held stretch plays once a person waits on the caller, and reset drops it
   dropped.reset();
   assert.deepEqual(run(dropped, ['_', '_']).sounds, []);
   assert.equal(run(dropped, ['_']).words, '');
+});
+
+test('the caller saying its hang-up out loud is kept off every line, and speech that only starts the same way plays', () => {
+  // call_jsb2x1e19g785q14 (Dec 20): "Thanks so much for your help. Bye. End the call." Four more calls in
+  // the two weeks before said "End the call", "I'll end the call" or "Sure, ending the call" after their goodbye.
+  for (const line of ['waiting', 'talking', 'automated'] as const) {
+    for (const said of ['End the call.', 'End the call', 'End call.', 'Ending the call.', "I'll end the call.", 'I’ll end the call.', 'Sure, ending the call', 'Okay, hanging up.', "'Kay, hanging up.", 'Sure, I’ll hang up now.'])
+      assert.equal(judge(said, true, line), 'filler', `${said} to ${line}`);
+  }
+  assert.equal(judge('End', false, 'waiting'), 'undecided', 'may go on "the call"');
+  assert.equal(judge('End the', false, 'waiting'), 'undecided');
+  assert.equal(judge('End the call.', false, 'waiting'), 'undecided', 'more may follow in the same breath');
+  assert.equal(judge('Han', false, 'waiting'), 'undecided', 'may be "hanging up"');
+  // The words that start a sentence most never lead a hang-up, so they play at once.
+  for (const start of ["I'm ", 'Let me', 'Let'])
+    assert.equal(judge(start, false, 'waiting'), 'speech', start);
+  for (const speech of ['End of the month works.', 'Hang on, let me check.', "I'll pass this along.", "I'm calling about an order.", 'I can stay on the line.', 'Ending soon?'])
+    assert.equal(judge(speech, false, 'waiting'), 'speech', speech);
+  assert.equal(judge('Bye. End the call.', true, 'waiting'), 'speech', 'said in one breath with the goodbye, it plays with it');
+});
+
+test('"End the call." after the goodbye never reaches them, and the goodbye does', () => {
+  const line = run(new FillerGate(), [' Thanks so much for your help. Bye.', 1, 2, '_', '_', ' End the call.', '_', 3, 4, 5, '_', '_'], 'waiting');
+  assert.deepEqual(line.sounds, [1, 2]);
+  assert.equal(line.words, ' Thanks so much for your help. Bye.');
+  assert.equal(line.dropped, ' End the call.');
+  assert.ok(narratesHangUp(line.dropped));
+  assert.ok(!narratesHangUp(' Mm-hmm.'));
 });

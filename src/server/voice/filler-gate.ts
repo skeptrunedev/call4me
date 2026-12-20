@@ -60,19 +60,65 @@ const MAX_HOLD_MS = 1_500;
 /** Words that never got a sound, after this much silence: a breath transcribed as "[breath]". */
 const UNSPOKEN_MS = 1_500;
 
+/** A stretch's words, without bracketed sounds and the punctuation around each word. */
+const wordsOf = (text: string) =>
+  text
+    .replace(/\[[^\]]*\]?/g, ' ')
+    .replace(/’/g, "'")
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter(Boolean);
+
+/**
+ * The caller saying its hang-up aloud, the hand-off spoken instead of made: "Thanks so much for
+ * your help. Bye. End the call." (call_jsb2x1e19g785q14, Dec 20), and "End the call", "I'll end the
+ * call" and "Sure, ending the call" on four calls in the two weeks before. The prompt says to hang up
+ * without a word (prompt.ts delegationPolicy) and had already named "'Kay, hanging up." (Nov 29): the
+ * voice model finds other words for it, so a stretch that is nothing but one says nothing to anyone.
+ */
+// Only words seen leading one: a stretch is held while its words so far may still become a hang-up,
+// and "I'm" and "Let me" start over a thousand caller sentences a fortnight without ever leading one.
+const HANG_UPS = [[], ["i'll"]].flatMap((lead) =>
+  [['end', 'the', 'call'], ['end', 'call'], ['ending', 'the', 'call'], ['ending', 'call'], ['hang', 'up'], ['hanging', 'up']].flatMap((core) =>
+    [[], ['now']].map((tail) => [...lead, ...core, ...tail]),
+  ),
+);
+/** What may lead a spoken hang-up in the same stretch: "Sure, ending the call", "'Kay, hanging up." */
+const HANG_UP_LEAD = new Set([...FILLERS, ...ACKNOWLEDGMENTS, 'kay']);
+
+/** Whether `words` are a spoken hang-up (`said`), may still become one as more come in (`maybe`), or neither. */
+function hangUp(words: string[], growing: boolean): 'said' | 'maybe' | 'no' {
+  let lead = 0;
+  while (lead < words.length && HANG_UP_LEAD.has(collapse(words[lead]))) lead++;
+  const rest = words.slice(lead).map((w) => w.toLowerCase());
+  if (!rest.length) return 'no';
+  let verdict: 'maybe' | 'no' = 'no';
+  for (const phrase of HANG_UPS) {
+    if (rest.length > phrase.length) continue;
+    const last = rest.length - 1;
+    if (!rest.every((w, i) => w === phrase[i] || (growing && i === last && phrase[i].startsWith(w)))) continue;
+    if (rest.length === phrase.length && rest[last] === phrase[last]) return 'said';
+    verdict = 'maybe';
+  }
+  return verdict;
+}
+
+/** Whether words the gate kept off the line were the caller saying its hang-up aloud (HANG_UPS). */
+export const narratesHangUp = (text: string) => hangUp(wordsOf(text), false) === 'said';
+
 /**
  * What a stretch's words say so far: speech as soon as one real word is in, filler only once the
- * stretch is over (`done`), since more words may follow "Okay." in the same breath.
+ * stretch is over (`done`), since more words may follow "Okay." in the same breath. A stretch that
+ * is only the caller saying it hangs up (HANG_UPS) is filler to everyone.
  */
 export function judge(text: string, done: boolean, line: Line): 'speech' | 'filler' | 'undecided' {
   // Sounds GPT-Live transcribes in brackets ("[breath]", "[lip smack]") are filler, and one still being written may be.
   const open = /\[[^\]]*$/.test(text);
-  const words = text
-    .replace(/\[[^\]]*\]?/g, ' ')
-    .split(/\s+/)
-    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
-    .filter(Boolean);
+  const words = wordsOf(text);
   const growing = !done && !open && !/[\s\p{P}]$/u.test(text);
+  const spoken = hangUp(words, growing);
+  if (spoken === 'said') return done ? 'filler' : 'undecided';
+  if (spoken === 'maybe' && !done) return 'undecided';
   const noise = NOISE[line];
   for (const [i, word] of words.entries()) {
     const c = collapse(word);

@@ -11,7 +11,7 @@ const placed = {
 const answered = { owner: 'Alex Kim', assistantName: null, callingAs: null, callbackNumber: '+14155550100', tasks: [], likely: false, recent: [], localTime: null, today: 'Sunday, November 29, 2026', standing: null };
 
 test('placed and answered calls hand off the hang-up without announcing it', () => {
-  const rule = /The call is over: [^\n]*Hand it off without a word: your goodbye is the last thing they hear, so no "okay", no "hanging up"\./;
+  const rule = /The call is over: [^\n]*Hand it off without a word: your goodbye is the last thing they hear, so no "okay", no "hanging up", no "ending the call"\./;
   assert.match(callInstructions(placed), rule);
   assert.match(inboundInstructions(answered), rule);
 });
