@@ -237,6 +237,13 @@ export function ownNumberView(r: VerifiedNumberRow): OwnNumberView {
   };
 }
 
+/**
+ * Countries whose carriers reject a texted verification code, so it is always sent by call. UAE
+ * operators have put registering a text sender on hold, and a du mobile rejected Telnyx's texted
+ * code (40008) while the code call went through (Telnyx ticket 1058643, Dec 19).
+ */
+const CALLED_CODES = new Set(['AE']);
+
 /** The reason a country isn't sold yet while its regulatory paperwork is pending. */
 const awaitingApproval = (name: string) => `${name} numbers are waiting on regulatory approval`;
 
@@ -408,6 +415,7 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
   async function startVerification(account: Account, opts: { number: string; method: 'sms' | 'call'; extension?: string | null }): Promise<OwnNumberView> {
     const p = ownE164(opts.number);
     if (opts.extension && opts.method !== 'call') throw new NumberError('extension: only a verification call can dial an extension');
+    const method = CALLED_CODES.has(p.country) ? 'call' : opts.method;
     if (!CALLABLE.includes(p.country)) throw new NumberError(`call4me doesn't place calls in ${p.country}, so a number there can't be verified`);
     if (await db.prepare(`SELECT 1 FROM numbers WHERE phone_number = ? AND status = 'active'`).bind(p.e164).first()) throw new NumberError(`${formatPhone(p.e164)} is a call4me number, not your own phone`, 409);
     await assertUnclaimed(account, p.e164);
@@ -415,7 +423,7 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
     if ((sent?.n ?? 0) >= VERIFICATIONS_PER_DAY) throw new NumberError(`at most ${VERIFICATIONS_PER_DAY} verification codes a day; try again tomorrow`, 429);
     await assertNotAtCarrier(p.e164);
     try {
-      await provider.requestVerification(p.e164, opts.method, opts.extension);
+      await provider.requestVerification(p.e164, method, opts.extension);
     } catch (err) {
       if (refused(err)) throw new NumberError(`the carrier could not send a code to ${formatPhone(p.e164)}: ${err.detail}`);
       throw err;
@@ -425,7 +433,7 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
     const id = newId();
     await db
       .prepare(`INSERT INTO verified_numbers (id, account_id, phone_number, country, method, status, attempts, created_at) VALUES (?, ?, ?, ?, ?, 'pending', 0, ?)`)
-      .bind(id, account.id, p.e164, p.country, opts.method, now())
+      .bind(id, account.id, p.e164, p.country, method, now())
       .run();
     return ownNumberView((await db.prepare(`SELECT * FROM verified_numbers WHERE id = ?`).bind(id).first<VerifiedNumberRow>())!);
   }

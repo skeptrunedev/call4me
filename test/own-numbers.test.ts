@@ -152,3 +152,14 @@ test("verifying a number in a country the account can't call yet says it won't o
   assert.equal(await ownNumberCaveat(env.DB, alice.id, kyiv), '');
   assert.equal(await ownNumberCaveat(env.DB, alice.id, mine), '');
 });
+
+test('a UAE number is sent its code by call, whatever was asked: carriers there reject texted codes', async () => {
+  // Telnyx ticket 1058643 (Dec 19): a du mobile rejected the texted code (40008), and UAE operators
+  // have put registering a text sender on hold, so texts to the UAE don't arrive.
+  const dubai = '+971501234567';
+  const pending = await numbers(env).startVerification(alice, { number: dubai, method: 'sms' });
+  assert.equal(pending.method, 'call');
+  assert.deepEqual(sent('POST', '/verified_numbers').map((r) => r.body), [{ phone_number: dubai, verification_method: 'call' }]);
+  const stockholm = await numbers(env).startVerification(alice, { number: '+46701234567', method: 'sms' });
+  assert.equal(stockholm.method, 'sms');
+});
