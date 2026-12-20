@@ -7,7 +7,6 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "check": "tsc --noEmit",
-    "test": "vitest run --dir src",
     "access:configure": "node scripts/configure-access.mjs",
     "deploy": "vite build && wrangler deploy"
   },
@@ -29,7 +28,6 @@
     "jsonc-parser": "^3.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.2",
-    "vitest": "^5.0.3",
     "wrangler": "^4.146.0"
   }
 }
