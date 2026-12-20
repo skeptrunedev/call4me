@@ -1,9 +1,9 @@
 import { newId, now } from '../lib/ids';
 import { replayOf, type Idempotency } from '../lib/idempotency';
-import { checkDialable, type PhoneCheck } from '../lib/phone';
+import { checkDialable, formatPhone, type PhoneCheck } from '../lib/phone';
 import { accounts, fundsOf, type Account } from './accounts';
 import { catalog, missingMessage, normalizeAccent, normalizeName, PROFILE_FIELDS, resolveIntake, savedContext, type Surface } from './intake';
-import { mayCall, placesCallsTo, ringablePhone } from './numbers';
+import { heldIn, mayCall, placesCallsTo, ringablePhone } from './numbers';
 import { profiles } from './profiles';
 
 type Dialable = Extract<PhoneCheck, { ok: true }>;
@@ -92,7 +92,14 @@ export function calls(db: D1Database) {
         // Where call4me sells no numbers, buying one isn't a way in: Vladislav's agent, calling
         // Belarus, was told to buy a number there (2026-11-21).
         if (!placesCallsTo(to.country)) throw new CallError(`call4me doesn't place calls to ${to.country} numbers`, 422);
-        throw new CallError(`calling ${to.country} numbers needs a number in ${to.country}: ${surface === 'agents' ? 'see call4me_list_numbers, then buy one with call4me_buy_number' : 'this account has none (call4me_get_balance lists its numbers)'}`, 422);
+        // A number bought there and still in review needs no second one, and the user's own
+        // verified number there doesn't open the country: say which the account holds (Dec 19).
+        const held = await heldIn(db, account.id, to.country);
+        const next = held.pending
+          ? `this account's ${to.country} number ${formatPhone(held.pending)} is still in the carrier's regulatory review, and calls to ${to.country} go out from it once it activates${surface === 'agents' ? '; no need to buy another' : ''}`
+          : surface === 'agents' ? 'see call4me_list_numbers, then buy one with call4me_buy_number' : 'this account has none (call4me_get_balance lists its numbers)';
+        const own = held.own ? `. The user's own verified number ${formatPhone(held.own)} doesn't count: it only sets the caller ID on calls call4me can already place` : '';
+        throw new CallError(`calling ${to.country} numbers needs a number in ${to.country}: ${next}${own}`, 422);
       }
       if (input.from) {
         const from = checkDialable(input.from);

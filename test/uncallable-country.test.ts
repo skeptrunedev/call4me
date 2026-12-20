@@ -22,3 +22,22 @@ test('a Singapore business is called from the account US number, at the standard
   await calls(d1()).validate(alice, input('+65 6123 4567'));
   assert.equal(pricePerMinuteTo({ PRICE_PER_MINUTE_CENTS: '25' } as Env, '+65 9123 4567', '+1 573 285 1172'), 25);
 });
+
+test("a number still under the carrier's review, and the user's own verified number there, are each named in the refusal", async () => {
+  // An account abroad verified its own mobile and bought a number in its country, then was told
+  // to buy a number to call there (Dec 19): the bought one was in review, and a verified own number
+  // only sets the caller ID.
+  const db = d1();
+  await db.prepare(`INSERT INTO numbers (id, account_id, phone_number, country, number_type, included, monthly_cents, status, created_at) VALUES ('n_ua', 'acct_alice', '+380671234567', 'UA', 'mobile', 0, 300, 'pending', 0)`).run();
+  await db.prepare(`INSERT INTO verified_numbers (id, account_id, phone_number, country, method, status, created_at, verified_at) VALUES ('v_ua', 'acct_alice', '+380501234567', 'UA', 'sms', 'verified', 0, 0)`).run();
+  const refusal = await calls(db).validate(alice, input('+380 44 279 0000')).then(() => '', (err: unknown) => (err as Error).message);
+  assert.match(refusal, /^calling UA numbers needs a number in UA: this account's UA number \+380 67 123 4567 is still in the carrier's regulatory review/);
+  assert.doesNotMatch(refusal, /call4me_buy_number/);
+  assert.match(refusal, /own verified number \+380 50 123 4567 doesn't count: it only sets the caller ID/);
+});
+
+test("the user's own verified number there is named even with no call4me number in the country", async () => {
+  const db = d1();
+  await db.prepare(`INSERT INTO verified_numbers (id, account_id, phone_number, country, method, status, created_at, verified_at) VALUES ('v_ua', 'acct_alice', '+380501234567', 'UA', 'sms', 'verified', 0, 0)`).run();
+  await assert.rejects(calls(db).validate(alice, input('+380 44 279 0000')), refused(/^calling UA numbers needs a number in UA: .*call4me_buy_number\. The user's own verified number \+380 50 123 4567 doesn't count/));
+});

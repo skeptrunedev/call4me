@@ -256,6 +256,27 @@ export async function mayCall(db: D1Database, accountId: string, to: Extract<Pho
   return Boolean(await sharedNumber(db, to.country));
 }
 
+/**
+ * What the account holds in a country it may not call yet: a bought number still in the carrier's
+ * review, which opens the country once it activates, and the user's own verified number, which only
+ * sets the caller ID and never opens a country.
+ */
+export async function heldIn(db: D1Database, accountId: string, country: string): Promise<{ pending: string | null; own: string | null }> {
+  const [pending, own] = await Promise.all([
+    db.prepare(`SELECT phone_number FROM numbers WHERE account_id = ? AND country = ? AND status = 'pending' ORDER BY created_at LIMIT 1`).bind(accountId, country).first<{ phone_number: string }>(),
+    db.prepare(`SELECT phone_number FROM verified_numbers WHERE account_id = ? AND country = ? AND status = 'verified' ORDER BY verified_at LIMIT 1`).bind(accountId, country).first<{ phone_number: string }>(),
+  ]);
+  return { pending: pending?.phone_number ?? null, own: own?.phone_number ?? null };
+}
+
+/** For a just verified (or texted) own number in a country the account can't call yet: that it won't open it. */
+export async function ownNumberCaveat(db: D1Database, accountId: string, e164: string): Promise<string> {
+  const p = checkDialable(e164);
+  if (!p.ok || (await mayCall(db, accountId, p))) return '';
+  const name = COUNTRIES[p.country]?.name ?? p.country;
+  return ` It doesn't let this account call ${name} numbers: it only sets the caller ID, and calling ${name} still needs a call4me number there (call4me_list_numbers).`;
+}
+
 /** A phone the user typed (in their profile or for one call), as E.164, when call4me may ring it. */
 export async function ringablePhone(db: D1Database, accountId: string, phone: string | null | undefined): Promise<string | null> {
   // People type numbers however they like; Telnyx dials E.164 only.

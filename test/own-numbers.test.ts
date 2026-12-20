@@ -3,7 +3,7 @@ import test, { beforeEach } from 'node:test';
 import { CODE_ATTEMPTS, VERIFICATIONS_PER_DAY } from '../src/server/lib/number-schema';
 import { checkDialable } from '../src/server/lib/phone';
 import type { Account } from '../src/server/services/accounts';
-import { NumberError, numbers } from '../src/server/services/numbers';
+import { NumberError, numbers, ownNumberCaveat } from '../src/server/services/numbers';
 import { d1 } from './sqlite-d1';
 
 /** Telnyx as these tests need it: which numbers it lists as verified, the codes it sent, and every request. */
@@ -142,3 +142,13 @@ test('a number waiting on its code is dropped without touching the carrier', asy
   await refusal(numbers(env).removeOwn(alice, mine), 404, /no such number/);
 });
 
+
+test("verifying a number in a country the account can't call yet says it won't open that country", async () => {
+  // An account abroad verified its own mobile to call businesses at home and was still refused (Dec 19).
+  const kyiv = '+380501234567';
+  await verify(alice, kyiv);
+  assert.match(await ownNumberCaveat(env.DB, alice.id, kyiv), /doesn't let this account call Ukraine numbers: it only sets the caller ID, and calling Ukraine still needs a call4me number there/);
+  await env.DB.prepare(`INSERT INTO numbers (id, account_id, phone_number, country, number_type, included, monthly_cents, status, created_at) VALUES ('n_ua', 'acct_alice', '+380671234567', 'UA', 'mobile', 0, 300, 'active', 0)`).run();
+  assert.equal(await ownNumberCaveat(env.DB, alice.id, kyiv), '');
+  assert.equal(await ownNumberCaveat(env.DB, alice.id, mine), '');
+});

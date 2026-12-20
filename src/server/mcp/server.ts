@@ -14,7 +14,7 @@ import { ProfileError } from '../services/profiles';
 import { answerInput, callAtInput, callIdArg, connectInput, followedIdArg, listBeforeInput, listLimitInput, placeCallInput, profileInput, scheduledIdArg, steerInput, waitSecondsInput } from '../lib/call-schema';
 import { recordingDescription, recordingInput, recordingOutput } from '../lib/recording-schema';
 import { buyNumberDescription, buyNumberInput, listNumbersDescription, numbersOutput, ownNumberInput, releaseNumberDescription, releaseNumberInput, removeOwnNumberDescription, verifyNumberDescription, verifyNumberInput } from '../lib/number-schema';
-import { NumberError, numbers, type NumberView, type OwnNumberView, type PendingNumberView } from '../services/numbers';
+import { NumberError, numbers, ownNumberCaveat, type NumberView, type OwnNumberView, type PendingNumberView } from '../services/numbers';
 import { getCallRecordings } from '../services/recordings';
 import { scheduledCalls, scheduledText, scheduledView, type ScheduledInput } from '../services/scheduled';
 import { errorText } from '../lib/errors';
@@ -109,7 +109,7 @@ Calls go out at any hour, any day: never refuse, delay or schedule a call becaus
 
 Calls go out from the account's own numbers: its free US number, plus any it bought (${agents ? 'call4me_list_numbers, call4me_buy_number' : 'call4me_get_balance lists them'}). Businesses in the US, Canada and Europe can always be called (Europe from a European number when the account holds one, else from its US number), and ${ABROAD_CALLING}; anywhere else, once the account holds a number in that country, and the call goes out from it. Check ${agents ? 'call4me_list_numbers' : 'call4me_get_balance'} for current calling rates.
 
-${agents ? `The user can also call from their own phone number: verify it once with call4me_verify_number (the carrier texts it a code; ask the user for it), then pass it as from to call4me_place_call. Only when the user asks for it; it is never picked on its own. Businesses see the user's number (a carrier may refuse it on some international calls), and callbacks ring the user's phone instead of call4me; call4me still rings the user from the call's calling_number when they join.
+${agents ? `The user can also call from their own phone number: verify it once with call4me_verify_number (the carrier texts it a code; ask the user for it), then pass it as from to call4me_place_call. Only when the user asks for it; it is never picked on its own. It only sets the caller ID: it doesn't let the account call a country it otherwise can't. Businesses see the user's number (a carrier may refuse it on some international calls), and callbacks ring the user's phone instead of call4me; call4me still rings the user from the call's calling_number when they join.
 
 ` : ''}Every call leaves the number the business saw as the callback, unless callback_number names another one (the user's mobile, an assistant's line): then callbacks ring that phone and call4me can't pick them up. ${answersCalls ? `If a call ends in voicemail or "we'll call you back", call4me remembers the task for 14 days: when the business calls a call4me number back, it answers and finishes the task within the same facts and flexibility, and the result shows on the original call (call4me_get_call lists its callbacks) and in call4me_list_calls. The user can also have each call call4me answers emailed to them as soon as it ends: "email me each incoming call" under incoming calls on their account page.` : `The user turned off incoming calls on their account page: every call to the account's call4me numbers gets a busy signal, so a business can't call back on them. When a callback matters (a voicemail, "we'll call you back"), call from the user's own verified number or pass callback_number.`}
 
@@ -544,10 +544,10 @@ function registerPurchaseTools(server: McpServer, deps: McpDeps, guard: (fn: () 
         const n = numbers(env);
         if (args.code) {
           const verified = await n.confirmVerification(account, args.number, args.code);
-          return ok(`verified ${verified.number}. Calls go out from it when call4me_place_call has from: "${verified.e164}"; businesses see it and call back the user's phone directly.`, { number: verified });
+          return ok(`verified ${verified.number}. Calls go out from it when call4me_place_call has from: "${verified.e164}"; businesses see it and call back the user's phone directly.${await ownNumberCaveat(env.DB, account.id, verified.e164)}`, { number: verified });
         }
         const pending = await n.startVerification(account, { number: args.number, method: args.method, extension: args.extension });
-        return ok(`${pending.method === 'sms' ? 'texted' : 'calling'} ${pending.number} with a code. Ask the user for it, then call call4me_verify_number again with the same number and code.`, { number: pending });
+        return ok(`${pending.method === 'sms' ? 'texted' : 'calling'} ${pending.number} with a code. Ask the user for it, then call call4me_verify_number again with the same number and code.${await ownNumberCaveat(env.DB, account.id, pending.e164)}`, { number: pending });
       })()) as never,
   );
 

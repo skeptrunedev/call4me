@@ -262,7 +262,8 @@ export const AccountPage: FC<{
     <h2>your own number</h2>
     <p class="small">
       calls can show your own phone number instead of a call4me number. we text it a code (or call and read it out) to check it's
-      yours. a call goes out from it only when you or your agent pick it; businesses call it back, so callbacks ring you instead of call4me.
+      yours. a call goes out from it only when you or your agent pick it; businesses call it back, so callbacks ring you instead of call4me. it only changes the
+      number businesses see: calling a country that needs a call4me number still needs one there.
     </p>
     {p.ownNumbers.length > 0 && (
       <table class="rows">
