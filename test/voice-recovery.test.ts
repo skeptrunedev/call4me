@@ -2180,6 +2180,22 @@ test("a promise is judged once the caller has finished saying it, not when its t
   assert.equal(promiseHandoffs(live).length, 1, 'handed off once the caller has been quiet 1.5s');
 });
 
+test('a speech menu the caller answers after "One sec." gets no forced hand-off; a "One sec." left hanging still does', async (t) => {
+  // call_g7srt2hej1cneur4, 2026-12-19 (details changed): each "One sec. No." to a speech menu was taken for an
+  // unkept promise, and the forced hand-off added "I'll wait." to the answer the menu was listening to.
+  const { live, play, words } = await outboundPickup(t);
+  await words('them', 'Are you the sender of this package');
+  await play(2_000);
+  await words('caller', 'One sec. No.');
+  await play(6_000);
+  assert.deepEqual(promiseHandoffs(live), [], 'the answer followed the filler');
+  await words('them', 'Which of these are you calling about? A claim, a damaged package, or a delivery issue');
+  await play(10_000);
+  await words('caller', 'One sec.');
+  await play(14_000);
+  assert.equal(promiseHandoffs(live).length, 1, 'nothing followed it');
+});
+
 test('a question that goes unanswered reaches the voice session that replaced the one asking, and any opened later', async (t) => {
   const h = harness(t);
   await h.session.env.DB.prepare(`INSERT INTO calls (id, account_id, to_number, business, goal, brief, status, created_at) VALUES ('recovery_test', 'acct_alice', '+14155550100', 'Example Apartments', 'Studio rent', '{}', 'in_progress', 0)`).run();

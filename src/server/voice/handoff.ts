@@ -107,7 +107,6 @@ export function asksUsToWait(text: string): boolean {
 
 const PROMISES = [
   /\b(?:let me|lemme) (?:check|see|look|find out)\b/i,
-  /\b(?:one|just a) (?:sec(?:ond)?|moment|minute)\b/i,
   /\bhang on\b/i,
   /\bi'?ll (?:check|find out|ask)\b/i,
   /\b(?:good)?bye\b/i,
@@ -184,6 +183,37 @@ const CLOSING_WORDS = [
 const CLOSING = new RegExp(String.raw`^[\s,.!]*(?:(?:${CLOSING_WORDS.join('|')})[\s,.!]*)+$`, 'i');
 
 const PROMISES_ALL = PROMISES.map((re) => new RegExp(re.source, `${re.flags}g`));
+
+/**
+ * "One sec" promises something only when the caller stops there or goes on to say what it's off to
+ * do. Followed by its own answer it is filler: each "One sec. No." to UPS's speech menu was taken for
+ * an unkept promise, and every forced hand-off had the caller add "I'll wait." to the answer the menu
+ * was listening to (call_g7srt2hej1cneur4, 2026-12-19).
+ */
+const FILLER = /\b(?:one|just a) (?:sec(?:ond)?|moment|minute)\b/gi;
+/**
+ * The rest of the filler's own phrase ("one moment longer, please", "just a sec here") and what answers
+ * nothing: "okay", "gotcha", "understood", "hmm", "thanks for waiting", a noise the transcript bracketed.
+ */
+const FILLER_TAIL =
+  /^(?:[\s,.!…-]+|\[[^\]]*\]|(?:please|here|now|longer|more|okay|ok|alright|so|um+|uh+|hm+|mm+|mhm|mm-hm+|hm+-hm+|uh-huh|gotcha|got it|understood|i understand|i see|noted|and|then|thanks? (?:you )?for (?:waiting|holding|your patience))\b)*/i;
+/**
+ * The caller going on to say what it, or someone it's waiting on, is off to do: "while I grab that",
+ * "I'll bring them on", "I'm checking that", "Robin is getting the code".
+ */
+const ANNOUNCES_ACTION =
+  /^(?:while\b|(?:just )?(?:let me|lemme|let's|give me|gimme)\b|hold on\b|hang on\b|bear with me\b|i'?ll\b|i will\b|i'?m (?:just |still |now )?(?:gonna|going to|checking|getting|grabbing|bringing|pulling|looking|connecting|transferring|dialing|calling|adding|asking|waiting|on it)\b|(?:checking|getting|grabbing|bringing|pulling|looking|connecting|transferring|dialing|calling|ringing)\b|[\p{L} .-]{1,30}?(?:\bis|\bare|['’]s|['’]re) (?:just |now |still )?(?:getting|grabbing|checking|pulling|looking|bringing|joining|coming|dialing|calling|connecting)\b)/iu;
+
+/** Where the last "one sec" that promises something ends, or -1 when every one was followed by the caller's answer. */
+function fillerPromiseEnd(text: string): number {
+  let end = -1;
+  for (const m of text.matchAll(FILLER)) {
+    const after = text.slice(m.index + m[0].length);
+    const rest = after.slice(FILLER_TAIL.exec(after)![0].length);
+    if (!/[\p{L}\p{N}]/u.test(rest) || ANNOUNCES_ACTION.test(rest)) end = Math.max(end, m.index + m[0].length);
+  }
+  return end;
+}
 /** A question mark: Latin, full-width, or the Greek one (U+037E; an ASCII ";" is a semicolon too often to count). */
 const QUESTION_MARK = /[?？;]/;
 
@@ -195,7 +225,7 @@ const QUESTION_MARK = /[?？;]/;
  * One closing the promise's own sentence ("Let me check on that, okay?") asks nothing new.
  */
 export function promisesAction(text: string): boolean {
-  let end = -1;
+  let end = fillerPromiseEnd(text);
   for (const re of PROMISES_ALL) for (const m of text.matchAll(re)) end = Math.max(end, m.index + m[0].length);
   if (end < 0) return false;
   const rest = text.slice(end);

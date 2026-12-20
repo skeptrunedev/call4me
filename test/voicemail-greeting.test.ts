@@ -547,3 +547,21 @@ test('on a line the carrier took for a person, a greeting that tells us to leave
   const checking = [{ role: 'them' as const, text: 'Please leave a message.', at: 3_000 }, { role: 'them' as const, text: 'Hello? Are you still there?', at: 8_000 }];
   assert.equal(greetingWaitingUnflagged(checking, new Set()), null);
 });
+
+// call_g7srt2hej1cneur4, 2026-12-19 (tracking number, zip code and case changed): the caller opened each
+// answer to a speech menu with "One sec." The answer that followed was taken for an unkept promise, and
+// each forced hand-off had it say "I'll wait." or "Let's hold on." into the menu, 11 times.
+test('a "one sec" the caller answers right after is filler; one it leaves hanging, or follows with what it will do, is a promise', () => {
+  for (const answered of [
+    'Just a sec. No.', 'One sec. Yes.', 'Just a sec No.', 'One sec. Four, two, seven, one, eight, five.', 'One sec. Delivery issue.', 'One sec. Agent.',
+    "Thanks, just a sec. It's California plate seven K L M two one three.", "One moment. It's eleven Harbor Street, Suite four.", 'One sec. Yes, please book the 9:30 slot.',
+    "One sec. I'm sorry, I can't answer the screening questions for Sam.", "One sec. I don't have the card in front of me, so I can't check that.", 'Just a second here. You know, I don\'t have that handy.',
+  ]) assert.ok(!promisesAction(answered), answered);
+  for (const promise of [
+    'One sec.', 'One moment, please.', 'Just a sec here.', 'One sec. Okay.', "One sec, I'm checking that.", "One moment, I'm just gonna get that information for you.",
+    "One sec, I'm bringing Alex on.", "One sec. I'll bring them on.", 'One sec while I grab that.', 'Just a moment while I confirm the details.',
+    "One second here. I'm still waiting on Robin to get back to me.", 'One sec. Just let me check on that.', 'One sec, let me grab that.', 'One sec. Okay, dialing.',
+    "No, that's all for now. Thanks again. Bye. One sec.", 'Just a moment longer, please.', 'One moment. [lip smack] Okay.', 'Okay, just a sec. Gotcha.',
+    'One moment. Thanks for waiting.', 'One moment please, Robin is getting the code.', "One sec. Casey's joining for verification.", 'One sec. Got it.', 'One sec. Understood.',
+  ]) assert.ok(promisesAction(promise), promise);
+});
