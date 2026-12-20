@@ -32,7 +32,7 @@ const BATCH = 20;
 
 /**
  * The hangups voice/session.ts gives a call where nobody said anything (its end_reason): a robocall
- * or a dead line has nothing to tell. test/incoming-call-emails.test.ts holds the session to them.
+ * or a dead line has nothing to tell.
  */
 export const SILENT_ENDINGS = ['nobody on the incoming call said a word', 'nobody came on the line'];
 

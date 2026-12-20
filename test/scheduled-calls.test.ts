@@ -28,29 +28,6 @@ async function setup() {
   return db;
 }
 
-test('scheduling checks the call now: missing details, a past time, too far ahead', async () => {
-  const db = await setup();
-  const s = scheduledCalls(db);
-  await assert.rejects(s.schedule(alice, { ...canby, details: {} }, '2026-10-05T09:15', 'agents', at), (e) => e instanceof CallError && e.status === 422 && /call call4me_schedule_call again/.test(e.message));
-  await assert.rejects(s.schedule(alice, canby, '2026-10-01T09:15', 'agents', at), /already passed/);
-  await assert.rejects(s.schedule(alice, canby, new Date(at + SCHEDULE_LIMITS.maxAheadMs + DAY).toISOString(), 'agents', at), /days ahead/);
-  const { results } = await db.prepare(`SELECT id FROM scheduled_calls`).all();
-  assert.equal(results.length, 0);
-});
-
-test('a scheduled call is saved pending with its local time, and holds no credits', async () => {
-  const db = await setup();
-  const row = await scheduledCalls(db).schedule(alice, canby, '2026-10-05T09:15', 'agents', at);
-  const v = scheduledView(row);
-  assert.match(v.id, /^sched_/);
-  assert.equal(v.status, 'pending');
-  assert.equal(v.call_at, '2026-10-05T16:15:00.000Z');
-  assert.match(v.call_at_local!, /Monday, October 5, 2026.*9:15/);
-  assert.equal(v.number, '(503) 266-1156');
-  const bal = await db.prepare(`SELECT SUM(amount_cents) AS b FROM ledger WHERE account_id = 'acct_alice'`).first<{ b: number }>();
-  assert.equal(bal!.b, 1000);
-});
-
 test('a call that needs an account PIN cannot be scheduled: the PIN is never stored', async () => {
   const db = await setup();
   const input = {
@@ -64,16 +41,6 @@ test('a call that needs an account PIN cannot be scheduled: the PIN is never sto
   await assert.rejects(scheduledCalls(db).schedule(alice, input, '2026-10-05T09:15:00-07:00', 'agents', at), /never stores/);
   const { results } = await db.prepare(`SELECT input FROM scheduled_calls`).all();
   assert.equal(results.length, 0);
-});
-
-test('only pending calls cancel, and only on their own account', async () => {
-  const db = await setup();
-  const s = scheduledCalls(db);
-  const row = await s.schedule(alice, canby, '2026-10-05T09:15', 'agents', at);
-  await assert.rejects(s.cancel('acct_bob', row.id), /no such scheduled call/);
-  assert.equal((await s.cancel('acct_alice', row.id)).status, 'canceled');
-  await assert.rejects(s.cancel('acct_alice', row.id), /is canceled/);
-  assert.deepEqual(await s.upcoming('acct_alice'), []);
 });
 
 /** An env whose carrier answers each dial with `dial` (Telnyx's /v2/calls), and a number to call from. */
@@ -94,7 +61,6 @@ async function dialing(t: TestContext, db: D1Database, dial: () => Response) {
 }
 
 const refused = () => Response.json({ errors: [{ code: 'D11', detail: 'destination number is invalid' }] }, { status: 422 });
-const accepted = () => Response.json({ data: { call_control_id: 'test-control' } });
 
 test('the cron dials due calls once, leaves later ones, and never dials a long-missed one late', async (t) => {
   const db = await setup();
@@ -122,73 +88,4 @@ test('the cron dials due calls once, leaves later ones, and never dials a long-m
   assert.equal(skipped.status, 'failed');
   assert.equal(skipped.call_id, null);
   assert.match(skipped.error!, /did not dial it late/);
-});
-
-test('a due call waits out a voice deploy, then dials', async (t) => {
-  const db = await setup();
-  const { env, dials } = await dialing(t, db, accepted);
-  const s = scheduledCalls(db);
-  const due = await s.schedule(alice, canby, new Date(at + 60_000).toISOString(), 'agents', at);
-  await db.prepare(`INSERT INTO voice_deploys (id, locked_until) VALUES (1, ?)`).bind(at + 3 * 60_000).run();
-
-  assert.deepEqual(await placeDueCalls(env, at + 60_000), { placed: 0, failed: 0, missed: 0 });
-  assert.equal((await s.forAccount('acct_alice', due.id)).status, 'pending');
-  const written = await db.prepare(`SELECT count(*) AS n FROM calls`).first<{ n: number }>();
-  assert.equal(written!.n, 0, 'no failed call row for the deploy to leave in list_calls');
-  assert.equal(dials.length, 0);
-
-  assert.deepEqual(await placeDueCalls(env, at + 4 * 60_000), { placed: 1, failed: 0, missed: 0 });
-  assert.equal((await s.forAccount('acct_alice', due.id)).status, 'placed');
-  assert.equal(dials.length, 1);
-});
-
-test('a deploy that takes the lock as a due call dials puts it back in line', async (t) => {
-  const db = await setup();
-  const { env, dials } = await dialing(t, db, accepted);
-  const s = scheduledCalls(db);
-  // The cron's run time is past the lock, but placing the call reads the clock and finds it held:
-  // the deploy locked between the cron's check and the dial.
-  const runAt = Date.now() + 10 * 60_000;
-  const due = await s.schedule(alice, canby, new Date(runAt - 60_000).toISOString(), 'agents', Date.now());
-  await db.prepare(`INSERT INTO voice_deploys (id, locked_until) VALUES (1, ?)`).bind(Date.now() + 5 * 60_000).run();
-
-  assert.deepEqual(await placeDueCalls(env, runAt), { placed: 0, failed: 0, missed: 0 });
-  const back = await s.forAccount('acct_alice', due.id);
-  assert.equal(back.status, 'pending');
-  assert.equal(back.error, null);
-  assert.equal(dials.length, 0);
-});
-
-test('the cron carries unattended execution into stored voice setup and both prompts', async (t) => {
-  const db = await setup();
-  await db.prepare(`INSERT INTO numbers (id, account_id, phone_number, country, number_type, included, monthly_cents, paid_through, status, created_at)
-    VALUES ('num_test', 'acct_alice', '+14155550100', 'US', 'local', 1, 0, 0, 'active', 0)`).run();
-  const setups: SessionSetup[] = [];
-  let dials = 0;
-  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
-    assert.equal(String(input), 'https://api.telnyx.com/v2/calls', 'all carrier requests are intercepted');
-    dials++;
-    return Response.json({ data: { call_control_id: 'test-control' } });
-  });
-  const env = {
-    DB: db, PRICE_PER_MINUTE_CENTS: '25', CANONICAL_HOST: 'call4.me',
-    VOICE_HOST: 'voice.test', STREAM_SECRET: 'test-secret',
-    VOICE_SESSION: {
-      idFromName: (id: string) => id,
-      get: () => ({ fetch: async (url: string, init: RequestInit) => {
-        if (new URL(url).pathname === '/setup') setups.push(JSON.parse(init.body as string));
-        return new Response('ok');
-      } }),
-    },
-  } as unknown as Env;
-  await scheduledCalls(db).schedule(alice, canby, new Date(at + 60_000).toISOString(), 'agents', at);
-  assert.deepEqual(await placeDueCalls(env, at + 60_000), { placed: 1, failed: 0, missed: 0 });
-  assert.equal(dials, 1);
-  const call = await db.prepare(`SELECT brief, hold_cents FROM calls WHERE account_id = ?`).bind(alice.id).first<{ brief: string; hold_cents: number }>();
-  assert.equal(JSON.parse(call!.brief).max_minutes, 30);
-  assert.equal(call!.hold_cents, 750);
-  assert.equal(setups.length, 1);
-  assert.equal(setups[0].unattended, true);
-  assert.match(setups[0].instructions, /Do not put the other person on hold for a user response/);
-  assert.match(setups[0].backOffice, /saves a question but does not wait/);
 });

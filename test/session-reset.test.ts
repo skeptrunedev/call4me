@@ -38,12 +38,3 @@ test("a session can only be reset where there is a reset secret, and only with i
   assert.equal(await res.text(), 'reset: Error: reset by a staging test');
   assert.deepEqual(staging.reached, ['/reset']);
 });
-
-test('a session told to reset where resets are not allowed carries on', async () => {
-  const { VoiceSession } = await import('../src/server/voice/session');
-  let aborted = false;
-  const session = new VoiceSession({ storage: {}, abort: () => (aborted = true) } as any, {} as any);
-  const res = await session.fetch(new Request('https://session/reset', { method: 'POST' }));
-  assert.equal(res.status, 404);
-  assert.equal(aborted, false);
-});

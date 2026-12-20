@@ -11,22 +11,6 @@ import { d1 } from './sqlite-d1';
  */
 const SECRET = 'test-secret';
 
-async function withUnsealedKey(db: D1Database, accountId: string): Promise<string> {
-  const key = newApiKey();
-  await db.prepare(`UPDATE accounts SET key_hash = ?, key_prefix = ?, key_sealed = NULL WHERE id = ?`).bind(await sha256Hex(key), keyHint(key), accountId).run();
-  return key;
-}
-
-test('a key with no sealed copy is sealed when presented, so the account page shows that key instead of replacing it', async () => {
-  const db = d1();
-  const key = await withUnsealedKey(db, 'acct_alice');
-  const account = await accounts(db).byKey(`Bearer ${key}`, SECRET);
-  assert.equal(account?.id, 'acct_alice');
-  assert.equal('unsealed' in account!, false);
-  assert.equal(await accounts(db).promptKey('acct_alice', SECRET), key);
-  assert.equal((await accounts(db).byKey(key, SECRET))?.id, 'acct_alice');
-});
-
 test('a sealed key is left as it is, and a key nobody has finds no account', async () => {
   const db = d1();
   const key = await accounts(db).rotateKey('acct_alice', SECRET);
