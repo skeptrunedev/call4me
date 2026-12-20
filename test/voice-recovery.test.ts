@@ -1641,6 +1641,53 @@ test('a call whose voice sockets all drop before a session starts fails unbilled
   assert.match(String(fail.mock.calls[0].arguments[0]), /the voice model disconnected before its session started/);
 });
 
+test('a voice session GPT-Live is too overloaded to start is dialed again, and the call goes on once one starts', async (t) => {
+  // call_a8hzanj8ruxf5iet, Dec 19: "The server is overloaded or not ready yet" 2.8s after pickup, and
+  // the call failed unbilled at 3.7s while OpenAI was overloaded; the same user's next call went through.
+  t.mock.method(console, 'warn', () => {});
+  const log = t.mock.method(console, 'log', () => {});
+  const h = harness(t);
+  const fail = t.mock.method(h.session, 'fail', async () => {});
+  const shutdown = t.mock.method(h.session, 'shutdown', async () => {});
+  const starting = h.session.startLive();
+  await h.untilOpened(1);
+  const first = h.connected(0);
+  await starting;
+  first.message({ type: 'error', error: { message: 'The server is overloaded or not ready yet. Please try again later.' } });
+  await settle();
+  ringOn(h, t, 3_500);
+  await settle();
+  await h.untilOpened(2);
+  const second = h.connected(1);
+  await settle();
+  assert.equal(h.session.live, second);
+  second.message({ type: 'session.started', session: { id: 'second' } });
+  await settle();
+  assert.equal(fail.mock.callCount(), 0);
+  assert.equal(shutdown.mock.callCount(), 0);
+  assert.ok(log.mock.calls.some((c: any) => /voice session never started \(the voice model was overloaded\); dialing another/.test(String(c.arguments[0]))));
+});
+
+test('a call GPT-Live stays too overloaded for fails unbilled after three sockets, instead of dialing on', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  t.mock.method(console, 'log', () => {});
+  const h = harness(t);
+  const fail = t.mock.method(h.session, 'fail', async () => {});
+  void h.session.startLive();
+  for (let i = 0; i < 3; i++) {
+    await settle();
+    await h.untilOpened(i + 1);
+    const socket = h.connected(i);
+    await settle();
+    socket.message({ type: 'error', error: { message: 'The server is overloaded or not ready yet. Please try again later.' } });
+    await settle();
+    ringOn(h, t, 3_500);
+    await settle();
+  }
+  assert.equal(h.opens.length, 3);
+  assert.equal(fail.mock.callCount(), 1);
+});
+
 test('a voice session that sends an error before it starts ends the call unbilled, without dialing again', async (t) => {
   // An error says why (credits ran out on Nov 16): a new socket would fail the same way.
   t.mock.method(console, 'warn', () => {});

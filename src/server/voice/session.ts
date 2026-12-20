@@ -75,6 +75,12 @@ const SESSION_START_LIMIT_MS = 10_000;
  */
 const LIVE_START_ATTEMPT_MS = 3_500;
 const LIVE_START_ATTEMPTS = 3;
+/**
+ * GPT-Live saying it is too busy to start a session: another socket a moment later may well get one
+ * (unstartedEnded). While OpenAI was overloaded on Dec 19, call_a8hzanj8ruxf5iet got "The server is
+ * overloaded or not ready yet" 2.8s after pickup and failed, and the same user's next call went through.
+ */
+const LIVE_OVERLOADED = /\boverloaded\b|\bnot ready yet\b/i;
 const SILENCE_LIMIT_MS = 30_000;
 /** How long after pickup a line that has never made a sound (no words, no audio) is given up on. */
 const DEAD_AIR_MS = 60_000;
@@ -395,6 +401,8 @@ export class VoiceSession extends DurableObject<Env> {
   private rollovers = 0;
   /** GPT-Live sent an error on the live session: if it then closes, it said why. */
   private liveErrored = false;
+  /** The session not yet started was turned away as GPT-Live was overloaded (LIVE_OVERLOADED). */
+  private liveOverloaded = false;
   /** Sockets dialed for the session starting now (LIVE_START_ATTEMPTS); a session starting resets it. */
   private startAttempts = 0;
   /** A voice session that ended mid-call being replaced (rollOver): why it ended, and the hangup if no replacement starts in time. */
@@ -845,19 +853,21 @@ export class VoiceSession extends DurableObject<Env> {
 
   /**
    * A voice session that ended after pickup without ever starting. One that dropped with no word
-   * from GPT-Live is dialed again (LIVE_START_ATTEMPTS), keeping the phone's audio held for it, so
-   * the call's start limit decides, not one bad socket. One that said why (an error), or the last
-   * attempt, ends the call: unbilled when the call never had a session, as when one can't be
-   * opened at all (openFailed).
+   * from GPT-Live, or that GPT-Live was too overloaded to start (LIVE_OVERLOADED), is dialed again
+   * (LIVE_START_ATTEMPTS), keeping the phone's audio held for it, so the call's start limit decides,
+   * not one bad socket. One that gave any other reason (an error), or the last attempt, ends the
+   * call: unbilled when the call never had a session, as when one can't be opened at all (openFailed).
    */
   private async unstartedEnded(reason: string, closed?: string): Promise<void> {
     const live = this.live;
     this.live = null;
     this.liveReady = false;
     if (live?.readyState === WebSocket.OPEN) live.close(1000, 'session never started');
+    const busy = this.liveOverloaded;
+    this.liveOverloaded = false;
     const silent = (closed === undefined || closed === 'connection_lost') && !this.liveErrored;
-    if (silent && this.startAttempts < LIVE_START_ATTEMPTS) {
-      this.mark(`voice session never started (${reason}); dialing another`);
+    if ((silent || (busy && !this.liveErrored)) && this.startAttempts < LIVE_START_ATTEMPTS) {
+      this.mark(`voice session never started (${busy ? 'the voice model was overloaded' : reason}); dialing another`);
       // The open that dialed it may still be finishing (openLive's last await), as in rollOver.
       await Promise.allSettled([this.liveStarting]);
       return this.startLive();
@@ -872,6 +882,7 @@ export class VoiceSession extends DurableObject<Env> {
     this.liveReady = false;
     this.liveStartedAt = 0;
     this.startAttempts = 0;
+    this.liveOverloaded = false;
     this.nudgeScheduled = false;
     this.pendingAudio = [];
     void this.ctx.storage.delete('liveStarted');
@@ -904,6 +915,7 @@ export class VoiceSession extends DurableObject<Env> {
     this.lastOutputAt = 0;
     this.fillerGate = new FillerGate();
     this.liveErrored = false;
+    this.liveOverloaded = false;
     this.backOfficeBusy = false;
     this.delegations.clear();
     this.choosingKey = false;
@@ -1445,7 +1457,8 @@ export class VoiceSession extends DurableObject<Env> {
       case 'error': {
         const e = ev as { error: { code?: string; message: string } };
         console.warn('gpt-live error', this.setup?.callId, e.error.code, e.error.message);
-        this.liveErrored = true;
+        if (!this.liveStartedAt && LIVE_OVERLOADED.test(e.error.message)) this.liveOverloaded = true;
+        else this.liveErrored = true;
         this.monitoringError = redact(e.error.message, this.setup?.redact ?? []);
         break;
       }
