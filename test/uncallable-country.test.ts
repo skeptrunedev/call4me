@@ -41,3 +41,10 @@ test("the user's own verified number there is named even with no call4me number 
   await db.prepare(`INSERT INTO verified_numbers (id, account_id, phone_number, country, method, status, created_at, verified_at) VALUES ('v_ua', 'acct_alice', '+380501234567', 'UA', 'sms', 'verified', 0, 0)`).run();
   await assert.rejects(calls(db).validate(alice, input('+380 44 279 0000')), refused(/^calling UA numbers needs a number in UA: .*call4me_buy_number\. The user's own verified number \+380 50 123 4567 doesn't count/));
 });
+
+test('a call missing details names its kind in a sentence that reads right for every kind', async () => {
+  // "a questions for a business call needs more information" (Dec 20): the kind's name was put
+  // between "a" and "call", which only reads for some kinds.
+  const refusal = await calls(d1()).validate(alice, { ...input('+1 415 555 0100'), details: {} }).then(() => '', (err: unknown) => (err as Error).message);
+  assert.match(refusal, /^Not calling yet: this call \(questions for a business\) needs more information from the user\. Ask them/);
+});
