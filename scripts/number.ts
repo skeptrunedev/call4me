@@ -8,6 +8,7 @@
  *   npm run number -- assign <email> <area code> [--local|--staging]
  *   npm run number -- release <number>... [--dry-run] [--local|--staging]
  *   npm run number -- share|unshare <number> [--local|--staging]
+ *   npm run number -- move <number> <email> [--local|--staging]
  *
  * adopt makes a US number already on our carrier account and connection the account's free first
  * number: one whose order the carrier finished after the first call that placed it stopped
@@ -34,6 +35,10 @@
  *
  * --staging works on staging's database (wrangler.staging.jsonc); give it staging's Telnyx app as
  * TELNYX_CONNECTION_ID so the number rings the staging workers, not production.
+ *
+ * move hands a number the account bought to another account, as merge-accounts does for every
+ * number: it rings, calls and renews (from the new balance) for that account from now on. A free
+ * number stays with its account; give the other one its own with assign.
  *
  * share lets every account call that number's country from it (services/numbers.ts sharedNumber);
  * it stays on its account, which keeps paying for it. unshare makes it that account's own again.
@@ -66,7 +71,26 @@ if (command === 'share' || command === 'unshare') {
   process.exit(0);
 }
 
-const usage = 'usage: npm run number -- buy <email> <country> [--gift] [--local|--staging]\n       npm run number -- adopt <email> <number> [--local|--staging]\n       npm run number -- swap <email> [--local|--staging]\n       npm run number -- assign <email> <area code> [--local|--staging]\n       npm run number -- release <number>... [--dry-run] [--local|--staging]\n       npm run number -- share|unshare <number> [--local|--staging]';
+if (command === 'move') {
+  const parsed = checkDialable(target ?? '');
+  const to = country?.trim().toLowerCase();
+  if (!parsed.ok || !to?.includes('@')) {
+    console.error('usage: npm run number -- move <number> <email> [--local|--staging]');
+    process.exit(1);
+  }
+  const row = await db.prepare(`SELECT n.id, n.included, a.email FROM numbers n JOIN accounts a ON a.id = n.account_id WHERE n.phone_number = ? AND n.status = 'active'`).bind(parsed.e164).first<{ id: string; included: number; email: string }>();
+  const dest = await accounts(db).byEmail(to);
+  const reason = !row ? 'it is not an active number' : row.included ? `it is ${row.email}'s free number` : !dest ? `no account for ${to}` : row.email === to ? `${to} already has it` : null;
+  if (reason) {
+    console.error(`kept ${formatPhone(parsed.e164)}: ${reason}`);
+    process.exit(1);
+  }
+  await db.prepare(`UPDATE numbers SET account_id = ? WHERE id = ?`).bind(dest!.id, row!.id).run();
+  console.log(`${formatPhone(parsed.e164)} moved from ${row!.email} to ${to}`);
+  process.exit(0);
+}
+
+const usage = 'usage: npm run number -- buy <email> <country> [--gift] [--local|--staging]\n       npm run number -- adopt <email> <number> [--local|--staging]\n       npm run number -- swap <email> [--local|--staging]\n       npm run number -- assign <email> <area code> [--local|--staging]\n       npm run number -- release <number>... [--dry-run] [--local|--staging]\n       npm run number -- share|unshare <number> [--local|--staging]\n       npm run number -- move <number> <email> [--local|--staging]';
 
 if (command === 'release') {
   const listed = args.filter((a) => !a.startsWith('--')).slice(1);
