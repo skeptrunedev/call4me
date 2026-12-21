@@ -1,5 +1,9 @@
 # Agent instructions for call4me
 
+## Database
+
+Never run ad-hoc analytics, multi-table joins, or repeated reporting queries directly against the live remote D1 database (`--remote`) — it can contend with live calls. Export a snapshot with `npx wrangler d1 export callbay --remote --output /tmp/opencode/callbay.sql` (or pass `--table <name>` for specific tables), load it into a local SQLite file (`python3` `sqlite3` or `node:sqlite`), query locally, and delete the snapshot files when done. See `README.md` ("Querying production data (D1)").
+
 ## Outreach
 
 Every call4me outreach message (press, creators, researchers, partners, link swaps, directories, accessibility offices) pitches Nick's credibility and the project's, not just the product. Just before the "nick" sign-off, include these lines verbatim. Don't refresh the numbers from other sources unless Nick provides new ones:

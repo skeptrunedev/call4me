@@ -209,6 +209,25 @@ Fork it, create your own D1 database (`wrangler d1 create callbay`) and put its 
 
 Local: `npm run db:migrate:local && npm run dev` with a `.dev.vars` holding the same secrets.
 
+## Querying production data (D1)
+
+Avoid running ad-hoc analytics, multi-table joins, full-table scans, or repeated reporting queries directly against the live remote D1 database (`--remote`). D1 processes queries sequentially per database, so heavy analytical reads can contend with live call traffic.
+
+Instead, export a snapshot with Wrangler and query it locally with SQLite:
+
+```bash
+npx wrangler d1 export callbay --remote --output /tmp/callbay.sql
+# Or export only the tables you need:
+# npx wrangler d1 export callbay --remote --table accounts --table topups --table calls --output /tmp/callbay.sql
+
+# Load into a local SQLite file (using python3's built-in sqlite3 module, or the sqlite3 CLI):
+rm -f /tmp/callbay.db
+python3 -c 'import sqlite3; sqlite3.connect("/tmp/callbay.db").executescript(open("/tmp/callbay.sql").read())'
+python3 -c 'import sqlite3; print(sqlite3.connect("/tmp/callbay.db").execute("SELECT COUNT(*) FROM accounts").fetchall())'
+```
+
+Remove the `.sql` and `.db` files when finished — exports contain customer data.
+
 ## AI monitoring
 
 Raindrop monitors the live conversation (`callbay_voice_call`), back office model runs
