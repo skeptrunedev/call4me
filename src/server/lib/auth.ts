@@ -1,7 +1,7 @@
 import { hasCredentials } from './session-credentials';
 import { betterAuth } from 'better-auth';
 import type { Hono } from 'hono';
-import { createLocalJWKSet, jwtVerify, type JWTPayload } from 'jose';
+import { createLocalJWKSet, errors, jwtVerify, type JWTPayload } from 'jose';
 import { newId, now } from './ids';
 import { authOptions, DIRECTORY_SERVERS, mcpResource, mcpResourceAt as resourceAt, realEmail, siteResource, type McpPath } from './auth-options';
 import { origin, type AppContext, type AppEnv } from './context';
@@ -123,6 +123,36 @@ export function bearerToken(c: AppContext): string {
 export const looksLikeJwt = (token: string) => /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token);
 
 /**
+ * A credential that couldn't be checked, as opposed to one that failed the check: the database it
+ * is checked against didn't answer. Answered 503 with Retry-After (unavailable), never the 401 that
+ * tells an MCP client its sign-in is gone: in a D1 overload on Dec 21, OAuth tokens were answered
+ * "access token not accepted" for half a minute, and a 401 there asks Claude and ChatGPT users to
+ * connect call4me again.
+ */
+export class AuthUnavailable extends Error {}
+
+/**
+ * `check`, with any failure other than jose's refusal of the token itself (expired, wrong audience,
+ * bad signature, malformed) thrown as AuthUnavailable.
+ */
+export async function checking<T>(check: () => Promise<T>): Promise<T> {
+  try {
+    return await check();
+  } catch (err) {
+    if (err instanceof errors.JOSEError || err instanceof AuthUnavailable) throw err;
+    throw new AuthUnavailable(String(err));
+  }
+}
+
+const UNAVAILABLE = 'call4me could not check this credential just now (its database is briefly overloaded). Nothing is wrong with the sign-in: try again in a few seconds.';
+
+/** The 503 for AuthUnavailable: a JSON-RPC error for an MCP request, `{ error }` for the REST API. */
+export function unavailable(rpc: boolean): Response {
+  const body = rpc ? { jsonrpc: '2.0', error: { code: -32000, message: UNAVAILABLE }, id: null } : { error: UNAVAILABLE };
+  return new Response(JSON.stringify(body), { status: 503, headers: { 'content-type': 'application/json', 'retry-after': '5', 'cache-control': 'no-store' } });
+}
+
+/**
  * Verify an access token from our own provider for one of the given resources. Verified locally
  * against the keys in our database: the plugin's helper would fetch our JWKS over HTTP, and a
  * Worker cannot fetch itself.
@@ -152,7 +182,7 @@ export async function accountForToken(c: AppContext, claims: JWTPayload): Promis
 /**
  * The account behind a request's Bearer credential for the site's own endpoints (GET /api):
  * an OAuth access token for the site or MCP resource, or a call4me API key. Null when there
- * is none or it does not verify.
+ * is none or it does not verify; AuthUnavailable when it couldn't be checked (app.onError).
  */
 export async function bearerAccount(c: AppContext): Promise<Account | null> {
   const account = await bearerCredentialAccount(c);
@@ -164,10 +194,11 @@ export async function bearerAccount(c: AppContext): Promise<Account | null> {
 async function bearerCredentialAccount(c: AppContext): Promise<Account | null> {
   const token = bearerToken(c);
   if (!token) return null;
-  if (!looksLikeJwt(token)) return accounts(c.env.DB).byKey(token, c.env.BETTER_AUTH_SECRET);
+  if (!looksLikeJwt(token)) return checking(() => accounts(c.env.DB).byKey(token, c.env.BETTER_AUTH_SECRET));
   try {
-    return await accountForToken(c, await verifyAccessToken(c, token, siteAudiences(c)));
+    return await checking(async () => accountForToken(c, await verifyAccessToken(c, token, siteAudiences(c))));
   } catch (err) {
+    if (err instanceof AuthUnavailable) throw err;
     console.warn('site token rejected', String(err));
     return null;
   }

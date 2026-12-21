@@ -9,7 +9,7 @@ import { sms } from './routes/sms';
 import { ivrProbe } from './routes/ivr-probe';
 import { authRoutes } from './routes/auth';
 import { instinct } from './routes/instinct';
-import { adminEmails, mountAuth, sessionAccount } from './lib/auth';
+import { adminEmails, AuthUnavailable, mountAuth, sessionAccount, unavailable } from './lib/auth';
 import { approxTokens, htmlToMarkdown, prefersMarkdown } from './lib/markdown';
 import { webhooks } from './routes/webhooks';
 import { og } from './routes/og';
@@ -180,6 +180,11 @@ app.notFound((c) => c.html(<MessagePage title="not found" message="that page doe
 app.onError((err, c) => {
   // The blog's own refusals (no such post, a used link, already a supporter) are shown as they are.
   if (err instanceof BlogError) return c.html(<MessagePage title={err.status === 404 ? 'not found' : 'that did not work'} message={err.message} signedIn={Boolean(c.get('account'))} />, err.status);
+  // A REST credential the database couldn't check (lib/auth.ts bearerAccount): try again shortly, not a 500.
+  if (err instanceof AuthUnavailable) {
+    console.warn('api credential not checked', err.message);
+    return unavailable(false);
+  }
   console.error('unhandled', errorText(err));
   return c.html(<MessagePage title="something broke" message="try again in a moment." />, 500);
 });

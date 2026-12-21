@@ -1,6 +1,6 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { createMcpHandler, hostHeaderValidationResponse } from '@modelcontextprotocol/server';
-import { accountForToken, bearerAccount, bearerToken, challenge, looksLikeJwt, sessionAccount, verifyMcpToken, type McpPath } from '../lib/auth';
+import { accountForToken, AuthUnavailable, bearerAccount, bearerToken, challenge, checking, looksLikeJwt, sessionAccount, unavailable, verifyMcpToken, type McpPath } from '../lib/auth';
 import { callsPath } from '../lib/call-schema';
 import { legacyHosts, origin, stripeFor, viewerKey, type AppContext, type AppEnv } from '../lib/context';
 import { describeKey, normalizeKey } from '../lib/keys';
@@ -21,6 +21,12 @@ export const mcp = new Hono<AppEnv>();
 
 /** DNS-rebinding guard the MCP spec asks for: only our own hostnames may address the endpoint. */
 const allowedHosts = (c: AppContext) => [c.env.CANONICAL_HOST, ...legacyHosts(c.env), 'localhost', '127.0.0.1', '[::1]'].filter(Boolean);
+
+/** A credential the database couldn't check: try again shortly, not sign in again (lib/auth.ts AuthUnavailable). */
+function unavailableHere(err: AuthUnavailable): Response {
+  console.warn('mcp credential not checked', err.message);
+  return unavailable(true);
+}
 
 async function serve(c: AppContext, account: Account, surface: Surface = 'agents'): Promise<Response> {
   const rejected = hostHeaderValidationResponse(c.req.raw, allowedHosts(c));
@@ -59,16 +65,22 @@ async function authorized(c: AppContext, path: McpPath, surface: Surface): Promi
   if (looksLikeJwt(token)) {
     let why = 'it belongs to no account';
     try {
-      const account = await accountForToken(c, await verifyMcpToken(c, token, path));
+      const account = await checking(async () => accountForToken(c, await verifyMcpToken(c, token, path)));
       if (account) return serve(c, account, surface);
     } catch (err) {
+      if (err instanceof AuthUnavailable) return unavailableHere(err);
       why = String(err);
       console.warn('mcp token rejected', why);
     }
     return challenge(c, `access token not accepted (${token.length} characters): ${why}`, 'invalid_token', path);
   }
-  const account = await accounts(c.env.DB).byKey(raw, c.env.BETTER_AUTH_SECRET);
-  return account ? serve(c, account, surface) : challenge(c, `call4me key not accepted: ${describeKey(raw)}`, 'invalid_token', path);
+  try {
+    const account = await checking(() => accounts(c.env.DB).byKey(raw, c.env.BETTER_AUTH_SECRET));
+    return account ? serve(c, account, surface) : challenge(c, `call4me key not accepted: ${describeKey(raw)}`, 'invalid_token', path);
+  } catch (err) {
+    if (err instanceof AuthUnavailable) return unavailableHere(err);
+    throw err;
+  }
 }
 
 mcp.all('/', (c) => authorized(c, '/mcp', 'agents'));
@@ -84,7 +96,8 @@ mcp.use('/:key', async (c, next) => {
 mcp.get('/:key', (c) => (wantsHtml(c) ? c.redirect('/mcp', 302) : c.text('POST MCP requests here', 405)));
 mcp.all('/:key', async (c) => {
   const raw = c.req.param('key');
-  const account = await accounts(c.env.DB).byKey(raw, c.env.BETTER_AUTH_SECRET);
+  const account = await checking(() => accounts(c.env.DB).byKey(raw, c.env.BETTER_AUTH_SECRET)).catch((err) => (err instanceof AuthUnavailable ? unavailableHere(err) : Promise.reject(err)));
+  if (account instanceof Response) return account;
   if (!account) return c.json({ jsonrpc: '2.0', error: { code: -32001, message: `call4me key not accepted: ${describeKey(raw)}. Your key is at ${origin(c)}/account, or use ${origin(c)}/mcp and sign in.` }, id: null }, 401);
   return serve(c, account);
 });
@@ -119,7 +132,8 @@ async function isMcpRequest(c: AppContext): Promise<boolean> {
  * a client signs in through the site's resource, as connectors set up with this URL already did.
  */
 async function mcpAtCalls(c: AppContext): Promise<Response> {
-  const account = await bearerAccount(c);
+  const account = await bearerAccount(c).catch((err) => (err instanceof AuthUnavailable ? unavailableHere(err) : Promise.reject(err)));
+  if (account instanceof Response) return account;
   console.log(`mcp at ${c.req.path} ${account ? `account=${account.id}` : 'without a credential'}`);
   if (account) return serve(c, account);
   return bearerToken(c)
