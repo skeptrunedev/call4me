@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { accounts, type Account } from '../services/accounts';
+import { createAuth, withAuthCookies } from '../lib/auth';
+import { callFormDraft, callInputFromDraft } from '../lib/call-form';
 import { answerInput, callIdArg, placeCallInput } from '../lib/call-schema';
 import { field, origin, sameOrigin, type AppContext, type AppEnv } from '../lib/context';
 import { hmacHex, safeEqual } from '../lib/keys';
@@ -10,15 +12,15 @@ import { placeCall, pricePerMinute } from '../services/dialer';
 import { catalog } from '../services/intake';
 import { NumberError, numbers } from '../services/numbers';
 import { ProfileError } from '../services/profiles';
-import { InstinctCallPage, InstinctHomePage, InstinctLoginPage, type InstinctCallDraft } from '../views/instinct';
+import { InstinctCallPage, InstinctHomePage, InstinctLoginPage } from '../views/instinct';
 
 /**
  * call4me for Instinct: a small signed-in website Instinct's own cloud browser can use with a
  * Vault login. Instinct has no supported custom MCP connector on accounts without the MCP-rollout
  * flag, and its agent refuses custom scripts that read secrets from Vault; it does sign in to a
  * website with a Vault login. The login username is the call4me account email and the password is
- * the account's API key (lib/keys.ts). The session cookie is signed with BETTER_AUTH_SECRET and
- * scoped to /instinct.
+ * the account's API key or website password. The session cookie is signed with BETTER_AUTH_SECRET
+ * and scoped to /instinct; normal browser sessions and the password sign-in use /login and /account.
  */
 export const instinct = new Hono<AppEnv>();
 
@@ -57,47 +59,7 @@ function setSessionCookie(c: AppContext, value: string, maxAge: number) {
   c.header('set-cookie', `${COOKIE}=${value}; Path=/instinct; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`, { append: true });
 }
 
-/** "key: value" lines or a JSON object, the two shapes a browser agent can write in the details box. */
-function parseDetails(text: string): { value?: Record<string, string>; error?: string } {
-  const t = text.trim();
-  if (!t) return {};
-  if (t.startsWith('{')) {
-    try {
-      const parsed = JSON.parse(t) as unknown;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const out: Record<string, string> = {};
-        for (const [k, v] of Object.entries(parsed)) out[k] = Array.isArray(v) ? v.join('\n') : String(v);
-        return { value: out };
-      }
-    } catch {
-      // fall through to the error below
-    }
-    return { error: 'details is not a valid JSON object' };
-  }
-  const out: Record<string, string> = {};
-  for (const line of t.split(/\r?\n/)) {
-    const s = line.trim();
-    if (!s) continue;
-    const i = s.search(/[:=]/);
-    if (i <= 0) return { error: `details line needs "key: value": ${s.slice(0, 80)}` };
-    out[s.slice(0, i).trim()] = s.slice(i + 1).trim();
-  }
-  return { value: out };
-}
-
-function draftOf(form: FormData): InstinctCallDraft {
-  return {
-    to: field(form, 'to', 40),
-    business: field(form, 'business', 120),
-    goal: field(form, 'goal', 1500),
-    category: field(form, 'category', 40),
-    details: field(form, 'details', 4000),
-    facts: field(form, 'facts', 3000),
-    flexibility: field(form, 'flexibility', 1500),
-  };
-}
-
-async function homePage(c: AppContext, account: Account, extra: { error?: string; draft?: InstinctCallDraft } = {}, status: 200 | 400 = 200) {
+async function homePage(c: AppContext, account: Account, extra: { error?: string; draft?: ReturnType<typeof callFormDraft> } = {}, status: 200 | 400 = 200) {
   const [balance, owned, listed] = await Promise.all([accounts(c.env.DB).balanceCents(account.id), numbers(c.env).views(account.id), listCalls(c.env, account.id, 10)]);
   return c.html(
     <InstinctHomePage
@@ -138,24 +100,45 @@ instinct.get('/', async (c) => {
   return homePage(c, account);
 });
 
+instinct.get('/login', async (c) => {
+  const account = await viewer(c);
+  if (account) return c.redirect('/instinct', 303);
+  return c.html(<InstinctLoginPage />);
+});
+
 instinct.post('/login', async (c) => {
   if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
   const form = await c.req.formData();
   const username = field(form, 'username', 200);
   const password = field(form, 'password', 200);
   const account = await accounts(c.env.DB).byKey(password, c.env.BETTER_AUTH_SECRET);
-  if (!account || account.email.toLowerCase() !== username.toLowerCase()) {
-    return c.html(<InstinctLoginPage error="wrong username or API key" username={username} />, 401);
+  if (account && account.email.toLowerCase() === username.toLowerCase()) {
+    const exp = Date.now() + COOKIE_MAX_AGE * 1000;
+    setSessionCookie(c, await signedCookie(c.env.BETTER_AUTH_SECRET, account.id, exp), COOKIE_MAX_AGE);
+    return c.redirect('/instinct', 303);
   }
-  const exp = Date.now() + COOKIE_MAX_AGE * 1000;
-  setSessionCookie(c, await signedCookie(c.env.BETTER_AUTH_SECRET, account.id, exp), COOKIE_MAX_AGE);
-  return c.redirect('/instinct', 303);
+  // A normal website password (for accounts given one) works too: existing Google/X users do not have
+  // one unless they set it, so the API key above is the default. The session cookie lets the page work.
+  try {
+    const { headers } = await createAuth(c).api.signInEmail({ body: { email: username, password }, headers: c.req.raw.headers, returnHeaders: true });
+    if (headers.getSetCookie().length) return withAuthCookies(c.redirect('/instinct', 303), headers);
+  } catch {
+    // fall through to the error page
+  }
+  return c.html(<InstinctLoginPage error="wrong email or password" username={username} />, 401);
 });
 
-instinct.post('/logout', (c) => {
+instinct.post('/logout', async (c) => {
   if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
   setSessionCookie(c, '', 0);
-  return c.redirect('/instinct', 303);
+  try {
+    const { headers } = await createAuth(c).api.signOut({ headers: c.req.raw.headers, returnHeaders: true });
+    const res = c.redirect('/instinct', 303);
+    for (const cookie of headers.getSetCookie()) res.headers.append('set-cookie', cookie);
+    return res;
+  } catch {
+    return c.redirect('/instinct', 303);
+  }
 });
 
 instinct.post('/calls', async (c) => {
@@ -163,22 +146,13 @@ instinct.post('/calls', async (c) => {
   const account = await viewer(c);
   if (!account) return c.redirect('/instinct', 303);
   const form = await c.req.formData();
-  const draft = draftOf(form);
-  const details = parseDetails(draft.details ?? '');
-  if (details.error) return homePage(c, account, { error: details.error, draft }, 400);
-  const raw = {
-    to: draft.to,
-    business: draft.business,
-    goal: draft.goal,
-    category: draft.category,
-    ...(details.value && Object.keys(details.value).length ? { details: details.value } : {}),
-    ...(draft.facts ? { facts: draft.facts } : {}),
-    ...(draft.flexibility ? { flexibility: draft.flexibility } : {}),
-  };
-  const input = placeInput.safeParse(raw);
-  if (!input.success) return homePage(c, account, { error: z.prettifyError(input.error), draft }, 400);
+  const draft = callFormDraft(form);
+  const input = callInputFromDraft(draft);
+  if (input.error) return homePage(c, account, { error: input.error, draft }, 400);
+  const parsed = placeInput.safeParse(input.raw);
+  if (!parsed.success) return homePage(c, account, { error: z.prettifyError(parsed.error), draft }, 400);
   try {
-    const row = await placeCall(c.env, origin(c), account, input.data, 'agents');
+    const row = await placeCall(c.env, origin(c), account, parsed.data, 'agents');
     return c.redirect(`/instinct/calls/${row.id}`, 303);
   } catch (err) {
     if (err instanceof CallError || err instanceof NumberError || err instanceof ProfileError) return homePage(c, account, { error: err.message, draft }, 400);
@@ -220,4 +194,3 @@ instinct.post('/calls/:id/hang-up', async (c) => {
     throw err;
   }
 });
-

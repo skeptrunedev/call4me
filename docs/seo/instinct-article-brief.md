@@ -53,3 +53,8 @@ include useful links to adjacent guides, and verify rendering, search, discovery
 metadata, audio decoding and seeking, transcript access and narrow screens.
 Run required repository checks, push to main, wait for the site deploy and verify
 the production page. Do not change calling infrastructure or send outreach.
+
+
+## December 21, 2026 update
+
+We tested call4me inside Instinct over iMessage. Most Instinct accounts have no custom MCP connector setting, and the assistant refused scripts that read a Vault token, so the working route is a website password set on the call4me account page saved in Instinct Vault (username: call4me account email, password: website password, website call4.me, Agent’s computer), then asking Instinct to sign in at https://call4.me/login and open https://call4.me/account. Instinct signed in, read the balance, and listed the make a call form fields. The blog post now records the tested route and the failed Vault-to-MCP prompts; Concierge remains untested.

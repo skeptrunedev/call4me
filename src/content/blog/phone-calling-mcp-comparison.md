@@ -31,7 +31,7 @@ Each guide covers setup in that app and says what we actually tested, and when.
 | GitHub Copilot CLI | [GitHub Copilot phone calls](/blog/github-copilot-phone-calls), with a real T-Mobile call placed from the CLI |
 | Grok, Grok Bot and the xAI API | [Grok MCP setup](/blog/grok-connectors-mcp-phone-calls), with a recorded Grok Bot call |
 | Meta Muse | [Muse MCP setup](/blog/meta-muse-ai-agent-phone-calls) and the [Muse Code terminal client](/blog/muse-code-mcp-phone-calls) |
-| Instinct | [Instinct Concierge or your own agent](/blog/instinct-ai-phone-calls) |
+| Instinct | [Instinct Concierge or call4me for Instinct](/blog/instinct-ai-phone-calls) |
 | ChatGPT | [ChatGPT phone calls](/blog/chatgpt-phone-calls), with the call4me directory plugin or a custom MCP server |
 | Claude.ai, Claude Desktop and mobile | [Claude phone calls](/blog/claude-phone-calls), as a custom connector |
 | Cursor | [Cursor phone calls](/blog/cursor-phone-calls), in mcp.json for the editor and CLI |

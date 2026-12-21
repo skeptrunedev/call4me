@@ -81,7 +81,7 @@ export const SuperintelligenceCallingPage: FC<{ signedIn: boolean }> = ({ signed
 
       <section id="choosing" class="si-measure" aria-labelledby="si-choosing-title">
         <h2 id="si-choosing-title">Which superintelligence is best for phone calls?</h2>
-        <p>The evidence here supports choosing a calling route, rather than naming an overall winner. Muse and Grok Bot both used call4me in published workflows. Instinct and Muse have announced calling within their products, and Pine publishes a dedicated phone service.</p>
+        <p>The evidence here supports choosing a calling route, rather than naming an overall winner. Muse and Grok Bot both used call4me in published workflows. Instinct and Muse have announced calling within their products, and Pine publishes a dedicated phone service. For Instinct accounts without a custom MCP connector, our <a href="/blog/instinct-ai-phone-calls">Instinct guide</a> has the tested Vault-login route: sign in at call4me/login and use the make a call form on the account page.</p>
         <p>If your task already lives in Muse or Grok Bot, the linked connection guides show the route we tested. If you want calling inside Instinct, Pine or the Muse beta, verify account access and destination support with that provider.</p>
         <p>A completed connection is only the beginning. Check whether the assistant returned the requested answer, stayed within your instructions and clearly reported anything it could not finish.</p>
       </section>

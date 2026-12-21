@@ -1,35 +1,20 @@
 import type { FC } from 'hono/jsx';
 import type { CallView } from '../services/call-ops';
+import type { CallFormDraft } from '../lib/call-form';
 import { dollars, type Account } from '../services/accounts';
 import type { NumberView } from '../services/numbers';
+import { CallForm, type CallFormCategory } from './call-form';
 import { Layout } from './layout';
 
-export interface InstinctCategory {
-  slug: string;
-  name: string;
-  examples: string;
-}
-
-export interface InstinctCallDraft {
-  to?: string;
-  business?: string;
-  goal?: string;
-  category?: string;
-  details?: string;
-  facts?: string;
-  flexibility?: string;
-}
-
 /**
- * Instinct has no custom MCP connector on its Vault-only accounts. It can sign in to a website with
- * a Vault login and use the page in its own cloud browser, so this is the page its browser signs
- * in to: the Vault username is the call4me account email and the Vault password is the call4me API
- * key. Nothing on this page reveals the key, and calls still use the normal call4me caller.
+ * Instinct has no custom MCP connector on most accounts. It does sign in to a website with a
+ * Vault login in its own cloud browser, so this is call4me's explicit page for it. The same call
+ * form is on /account, which is the page Instinct can use after signing in at /login.
  */
 export const InstinctLoginPage: FC<{ error?: string; username?: string }> = ({ error, username }) => (
   <Layout title="call4me for Instinct" page="instinct" noindex signedIn>
     <h1>call4me for Instinct</h1>
-    <p>sign in with your call4me account email and password. Instinct can fill this form from a Vault login saved for call4.me on the agent's computer.</p>
+    <p>sign in with your call4me account email and password.</p>
     {error && <p class="err">{error}</p>}
     <form method="post" action="/instinct/login">
       <label for="instinct-username">email</label>
@@ -39,8 +24,7 @@ export const InstinctLoginPage: FC<{ error?: string; username?: string }> = ({ e
       <button type="submit">sign in</button>
     </form>
     <p class="small muted">
-      your sign-in details are on <a href="/account">your call4me account page</a>. save them in Instinct's Vault for call4.me on the agent's computer so
-      Instinct can fill this form.
+      your sign-in details are on <a href="/account">your call4me account page</a>.
     </p>
   </Layout>
 );
@@ -51,9 +35,9 @@ export const InstinctHomePage: FC<{
   pricePerMinuteCents: number;
   numbers: NumberView[];
   calls: CallView[];
-  categories: InstinctCategory[];
+  categories: CallFormCategory[];
   error?: string;
-  draft?: InstinctCallDraft;
+  draft?: CallFormDraft;
 }> = ({ account, balanceCents, pricePerMinuteCents, numbers, calls, categories, error, draft }) => (
   <Layout title="call4me for Instinct" page="instinct" noindex signedIn>
     <h1>call4me for Instinct</h1>
@@ -67,37 +51,7 @@ export const InstinctHomePage: FC<{
       </p>
     )}
     <h2>place a call</h2>
-    {error && <p class="err">{error}</p>}
-    <form method="post" action="/instinct/calls">
-      <label for="instinct-to">business phone number</label>
-      <input id="instinct-to" name="to" type="tel" placeholder="+1 415 555 0123" value={draft?.to ?? ''} required />
-      <label for="instinct-business">business name</label>
-      <input id="instinct-business" name="business" type="text" placeholder="Nopa" value={draft?.business ?? ''} required />
-      <label for="instinct-goal">what the call should do</label>
-      <textarea id="instinct-goal" name="goal" rows={3} placeholder="Ask whether they have a table for 4 tomorrow around 7pm under Khami." required>
-        {draft?.goal ?? ''}
-      </textarea>
-      <label for="instinct-category">kind of call</label>
-      <select id="instinct-category" name="category" required>
-        {categories.map((cat) => (
-          <option value={cat.slug} selected={draft?.category === cat.slug}>
-            {cat.slug} — {cat.name}
-          </option>
-        ))}
-      </select>
-      <label for="instinct-details">details (optional)</label>
-      <textarea id="instinct-details" name="details" rows={4} placeholder={'one key: value per line, or JSON, e.g.\nparty_size: 4\ndate: 2026-12-22'}>{draft?.details ?? ''}</textarea>
-      <p class="small muted">the kind of call decides which details it needs. ask for what's missing when call4me says "Not calling yet".</p>
-      <label for="instinct-facts">other facts the caller may share (optional)</label>
-      <textarea id="instinct-facts" name="facts" rows={2} placeholder="anything else it should know or say">
-        {draft?.facts ?? ''}
-      </textarea>
-      <label for="instinct-flexibility">what the caller may accept without asking (optional)</label>
-      <textarea id="instinct-flexibility" name="flexibility" rows={2} placeholder="any time 6:30-8pm, a different day this week is fine">
-        {draft?.flexibility ?? ''}
-      </textarea>
-      <button type="submit">place call</button>
-    </form>
+    <CallForm categories={categories} action="/instinct/calls" draft={draft} error={error} />
     <h2>recent calls</h2>
     {calls.length === 0 ? (
       <p class="muted">no calls yet.</p>

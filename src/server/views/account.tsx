@@ -15,6 +15,8 @@ import { MIN_TOPUP_CENTS, type Reload } from '../services/topups';
 import type { AutoTopup } from '../services/auto-topups';
 import { CopyBlock, Layout } from './layout';
 import { CallOnboarding } from './onboarding';
+import type { CallFormDraft } from '../lib/call-form';
+import { CallForm, type CallFormCategory } from './call-form';
 
 type CallView = ReturnType<typeof callView>;
 type Recording = z.infer<typeof recordingOutput>['recordings'][number];
@@ -166,6 +168,10 @@ export const AccountPage: FC<{
   usage: UsageView;
   /** Credits set aside for calls still going; whatever they don't use comes back when they end. */
   heldCents: number;
+  /** Kinds of call for the manual call form. */
+  callCategories: CallFormCategory[];
+  callForm?: { error?: string; draft?: CallFormDraft };
+  password?: { error?: string; notice?: string };
 }> = (p) => (
   <Layout title="my account" page="account" signedIn>
     <h1>
@@ -181,6 +187,20 @@ export const AccountPage: FC<{
     )}
     {p.calls.length === 0 ? <FirstCall email={p.account.email} installPrompt={p.installPrompt} /> : <CopyBlock id="agent-prompt" text={p.agentPrompt} rows={12} hidden />}
     {!p.account.found_via && <FoundViaForm />}
+    <h2 id="make-a-call">make a call</h2>
+    <p class="small">place a call from here yourself or from Instinct's browser; the caller handles the conversation and the result is on the call's page.</p>
+    <CallForm categories={p.callCategories} action="/account/calls" draft={p.callForm?.draft} error={p.callForm?.error} />
+    <h2 id="password">website password</h2>
+    <p class="small">
+      set a password to sign in at call4me/login with your call4me email, without Google, X or an email link. useful when a browser assistant signs in with
+      a saved login; the password is stored hashed.
+    </p>
+    {p.password?.notice && <p class="notice">{p.password.notice}</p>}
+    {p.password?.error && <p class="err">{p.password.error}</p>}
+    <form method="post" action="/account/password" class="buy">
+      <label for="account-password">new password</label>
+      <input id="account-password" name="password" type="password" autocomplete="new-password" minlength={8} required /> <button type="submit">set password</button>
+    </form>
     {p.reload ? (
       <form method="post" action="/account/reload/stop" class="inline">
         reloads <span class="price">{dollars(p.reload.cents)}</span> every month{p.reload.count > 1 && <> ({p.reload.count} subscriptions)</>}

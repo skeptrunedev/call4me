@@ -6,7 +6,7 @@ export const RELATED_METADATA = {
   "prompt": "task: sentence similarity | query: ",
   "recipe": "concise-title-specific-tags-shared-editorial-subject-v1",
   "minimumSimilarity": 0.6,
-  "sourceHash": "2232a7e3265c82a50a6f677a14b5b067ccfc3a71ed028cbadb8062d1925d7a88"
+  "sourceHash": "db6ac1ad2742ec5816f54d460659069e7f96e35323cfbfcbe3b9a9f6316fb47e"
 };
 
 export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[]> = {
@@ -607,16 +607,16 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.720377
     },
     {
-      "slug": "instinct-ai-phone-calls",
-      "similarity": 0.698357
-    },
-    {
       "slug": "codex-phone-calls",
       "similarity": 0.69111
     },
     {
       "slug": "ai-phone-tree-navigation",
       "similarity": 0.685028
+    },
+    {
+      "slug": "ai-apps-that-make-calls-for-you",
+      "similarity": 0.681933
     }
   ],
   "blue-shield-of-california-dental-phone-number": [
@@ -1126,10 +1126,6 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.748452
     },
     {
-      "slug": "instinct-ai-phone-calls",
-      "similarity": 0.746159
-    },
-    {
       "slug": "grok-bot-vs-meta-muse",
       "similarity": 0.732213
     },
@@ -1148,6 +1144,10 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "bland-ai-alternatives",
       "similarity": 0.720377
+    },
+    {
+      "slug": "instinct-ai-phone-calls",
+      "similarity": 0.718589
     }
   ],
   "cash-app-customer-service-number": [
@@ -1420,10 +1420,6 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.765727
     },
     {
-      "slug": "instinct-ai-phone-calls",
-      "similarity": 0.751609
-    },
-    {
       "slug": "perplexity-phone-calls",
       "similarity": 0.749177
     },
@@ -1434,6 +1430,10 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "schedule-phone-calls-claude-code-codex",
       "similarity": 0.727201
+    },
+    {
+      "slug": "instinct-ai-phone-calls",
+      "similarity": 0.713644
     },
     {
       "slug": "twilio-mcp-phone-calls",
@@ -3210,36 +3210,36 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   ],
   "instinct-ai-phone-calls": [
     {
-      "slug": "phone-calling-mcp-comparison",
-      "similarity": 0.802262
-    },
-    {
-      "slug": "perplexity-phone-calls",
-      "similarity": 0.759221
-    },
-    {
-      "slug": "n8n-mcp-phone-calls",
-      "similarity": 0.753425
-    },
-    {
-      "slug": "claude-phone-calls",
-      "similarity": 0.751609
-    },
-    {
-      "slug": "cascaded-voice-stack-vs-gpt-live",
-      "similarity": 0.746159
-    },
-    {
       "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.745343
+      "similarity": 0.75788
     },
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.741307
+      "similarity": 0.744939
+    },
+    {
+      "slug": "perplexity-phone-calls",
+      "similarity": 0.738938
+    },
+    {
+      "slug": "n8n-mcp-phone-calls",
+      "similarity": 0.73663
+    },
+    {
+      "slug": "grok-bot-vs-meta-muse",
+      "similarity": 0.73258
     },
     {
       "slug": "openclaw-phone-calls",
-      "similarity": 0.73548
+      "similarity": 0.726713
+    },
+    {
+      "slug": "phone-calling-mcp-comparison",
+      "similarity": 0.725711
+    },
+    {
+      "slug": "cascaded-voice-stack-vs-gpt-live",
+      "similarity": 0.718589
     }
   ],
   "iphone-duo-in-stock": [
@@ -4329,10 +4329,6 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.810913
     },
     {
-      "slug": "instinct-ai-phone-calls",
-      "similarity": 0.802262
-    },
-    {
       "slug": "cascaded-voice-stack-vs-gpt-live",
       "similarity": 0.799347
     },
@@ -4343,6 +4339,10 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "openclaw-phone-calls",
       "similarity": 0.786231
+    },
+    {
+      "slug": "t3-code-phone-calls",
+      "similarity": 0.784875
     }
   ],
   "piedmont-natural-gas-customer-service": [

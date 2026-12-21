@@ -66,7 +66,7 @@ Instinct is a personal assistant. Its [homepage](https://www.instinct.com/) says
 
 On October 3, [Fox News](https://www.foxnews.com/tech/ai-agents-make-phone-calls) still described access as "some early-access users." It also reported that Instinct "has not announced a separate price for Instinct Concierge or its phone-calling feature," and that Instinct publishes no monthly subscription price.
 
-No source we found says whether you can listen to or join a Concierge call. Countries and supported business types beyond those examples are also unknown. Our [Instinct guide](/blog/instinct-ai-phone-calls) covers Concierge in more detail and compares it with adding calling to an existing agent.
+No source we found says whether you can listen to or join a Concierge call. Countries and supported business types beyond those examples are also unknown. Our [Instinct guide](/blog/instinct-ai-phone-calls) covers Concierge in more detail, and has the tested setup for using call4me inside Instinct through a [Vault login on call4me's page](/instinct) when your account has no custom MCP connector.
 
 ## Pine AI
 

@@ -1,4 +1,8 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
+import { createAuth } from '../lib/auth';
+import { callFormDraft, callInputFromDraft, type CallFormDraft } from '../lib/call-form';
+import { placeCallInput } from '../lib/call-schema';
 import { field, origin, ownerKey, sameOrigin, stripeFor, viewerKey, visitor, type AppContext, type AppEnv } from '../lib/context';
 import { accountPrompt, aiCallAssistantPrompt, callPrompt, companiesPrompt, studentsPrompt, examplesPrompt, voicesPrompt, installPrompt, privacyPrompt, rulesPrompt, supportPrompt, taskPrompt, termsPrompt } from '../lib/prompts';
 import { PAGES } from '../lib/pages';
@@ -6,9 +10,9 @@ import { confirmVerificationInput } from '../lib/number-schema';
 import { callView, usageView } from '../services/call-ops';
 import { accounts, type Account } from '../services/accounts';
 import { ACTIVE, calls, CallError } from '../services/calls';
-import { pricePerMinute } from '../services/dialer';
+import { placeCall, pricePerMinute } from '../services/dialer';
 import { zdrPrice } from '../lib/rates';
-import { PROFILE_FIELDS, type Profile, type ProfileKey } from '../services/intake';
+import { catalog, PROFILE_FIELDS, type Profile, type ProfileKey } from '../services/intake';
 import { NumberError, numbers } from '../services/numbers';
 import { outlive } from '../lib/outlive';
 import { ProfileError, profiles } from '../services/profiles';
@@ -137,7 +141,16 @@ pub.get('/welcome', async (c) => {
 async function accountPage(
   c: AppContext,
   account: Account,
-  errors: { error?: string; autoTopupError?: string; numberError?: string; ownNumberError?: string; profileProblems?: ProfileError['problems']; profileDraft?: Profile } = {},
+  errors: {
+    error?: string;
+    autoTopupError?: string;
+    numberError?: string;
+    ownNumberError?: string;
+    profileProblems?: ProfileError['problems'];
+    profileDraft?: Profile;
+    callForm?: { error?: string; draft?: CallFormDraft };
+    password?: { error?: string; notice?: string };
+  } = {},
 ) {
   const n = numbers(c.env);
   const [balance, rows, owned, pending, own, offers, reload, key, profile, usage, held, autoTopup] = await Promise.all([
@@ -174,15 +187,20 @@ async function accountPage(
       profile={profile}
       usage={usage}
       heldCents={held?.cents ?? 0}
+      callCategories={catalog('agents').categories}
+      callForm={errors.callForm}
+      password={errors.password}
       {...errors}
     />,
-    errors.error || errors.numberError || errors.ownNumberError || errors.profileProblems ? 400 : 200,
+    errors.error || errors.numberError || errors.ownNumberError || errors.profileProblems || errors.callForm || errors.password?.error ? 400 : 200,
   );
 }
 
 pub.get('/account', (c) => {
   const account = c.get('account');
-  return account ? accountPage(c, account) : c.redirect('/login?next=/account', 302);
+  if (!account) return c.redirect('/login?next=/account', 302);
+  const password = c.req.query('password') === 'set' ? { notice: 'website password set. you can now sign in at call4me/login with your email and password.' } : undefined;
+  return accountPage(c, account, password ? { password } : {});
 });
 
 pub.post('/account/funds', async (c) => {
@@ -266,6 +284,45 @@ pub.post('/account/numbers/own/remove', async (c) => {
 });
 
 /** Every field is in the form, so an emptied field is removed, as in call4me_save_profile. */
+const manualPlaceCall = placeCallInput('agents');
+
+/** The manual call form on the account page: same validation and caller as the MCP/REST call tools. */
+pub.post('/account/calls', async (c) => {
+  if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
+  const account = c.get('account');
+  if (!account) return c.redirect('/login?next=/account', 303);
+  const form = await c.req.formData();
+  const draft = callFormDraft(form);
+  const parsed = callInputFromDraft(draft);
+  if (parsed.error) return accountPage(c, account, { callForm: { error: parsed.error, draft } });
+  const input = manualPlaceCall.safeParse(parsed.raw);
+  if (!input.success) return accountPage(c, account, { callForm: { error: z.prettifyError(input.error), draft } });
+  try {
+    const row = await placeCall(c.env, origin(c), account, input.data, 'agents');
+    return c.redirect(`/account/calls/${row.id}`, 303);
+  } catch (err) {
+    if (err instanceof CallError || err instanceof NumberError || err instanceof ProfileError) return accountPage(c, account, { callForm: { error: err.message, draft } });
+    throw err;
+  }
+});
+
+/** Set a website password for the signed-in account (Google/X accounts start without one). */
+pub.post('/account/password', async (c) => {
+  if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
+  const account = c.get('account');
+  if (!account) return c.redirect('/login?next=/account', 303);
+  const password = field(await c.req.formData(), 'password', 200);
+  if (password.length < 8) return accountPage(c, account, { password: { error: 'use a password of at least 8 characters' } });
+  try {
+    await createAuth(c).api.setPassword({ body: { newPassword: password }, headers: c.req.raw.headers });
+    return c.redirect('/account?password=set#password', 303);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const error = /already/i.test(message) ? 'this account already has a password; use your existing one' : 'could not set the password. try again.';
+    return accountPage(c, account, { password: { error } });
+  }
+});
+
 pub.post('/account/profile', async (c) => {
   if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
   const account = c.get('account');

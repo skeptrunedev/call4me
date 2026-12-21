@@ -313,8 +313,9 @@ export const Faq: FC<{ signedIn: boolean; pricePerMinuteCents: number; countries
       <details>
         <summary>which agents does it work with?</summary>
         <p>
-          claude code, codex, claude desktop, claude.ai, chatgpt, grok bot, and other MCP clients. muse can build its own integration, and instinct can try connecting
-          itself with your key saved in its vault. follow the <a href="/#install-prompt">setup prompt</a>; some apps need you to add the connector yourself.
+          claude code, codex, claude desktop, claude.ai, chatgpt, grok bot, and other MCP clients. muse can build its own integration, and instinct signs in at
+          call4me/login with a Vault login saved for call4.me and uses the make a call form on your account page where a custom MCP connector is not available.
+          follow the <a href="/#install-prompt">setup prompt</a>; some apps need you to add the connector yourself.
           see the <a href="/blog/meta-muse-ai-agent-phone-calls">muse</a>, <a href="/blog/grok-connectors-mcp-phone-calls">grok</a> and <a href="/blog/instinct-ai-phone-calls">instinct</a> guides.
         </p>
       </details>
