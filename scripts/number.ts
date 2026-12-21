@@ -5,6 +5,7 @@
  *   npm run number -- buy <email> <country> [--gift] [--local|--staging]
  *   npm run number -- adopt <email> <number> [--local|--staging]
  *   npm run number -- swap <email> [--local|--staging]
+ *   npm run number -- assign <email> <area code> [--local|--staging]
  *   npm run number -- release <number>... [--dry-run] [--local|--staging]
  *   npm run number -- share|unshare <number> [--local|--staging]
  *
@@ -13,6 +14,11 @@
  * waiting, before services/numbers.ts ensureIncluded recorded orders first. A US number the account
  * bought itself becomes its free one too and stops renewing, for an account that lost its free
  * number to us.
+ *
+ * assign gives an account its free number now, in the area code asked for when one is for sale,
+ * the way its first call would (services/numbers.ts ensureIncluded): for a team account whose
+ * people should save its number as a contact before the first call rings them. It does nothing
+ * for an account that already has one.
  *
  * swap trades the account's free number for a new free one in the same area code, as "get a new
  * number" does on the account page, but without waiting out the days since their last swap: for a
@@ -60,7 +66,7 @@ if (command === 'share' || command === 'unshare') {
   process.exit(0);
 }
 
-const usage = 'usage: npm run number -- buy <email> <country> [--gift] [--local|--staging]\n       npm run number -- adopt <email> <number> [--local|--staging]\n       npm run number -- swap <email> [--local|--staging]\n       npm run number -- release <number>... [--dry-run] [--local|--staging]\n       npm run number -- share|unshare <number> [--local|--staging]';
+const usage = 'usage: npm run number -- buy <email> <country> [--gift] [--local|--staging]\n       npm run number -- adopt <email> <number> [--local|--staging]\n       npm run number -- swap <email> [--local|--staging]\n       npm run number -- assign <email> <area code> [--local|--staging]\n       npm run number -- release <number>... [--dry-run] [--local|--staging]\n       npm run number -- share|unshare <number> [--local|--staging]';
 
 if (command === 'release') {
   const listed = args.filter((a) => !a.startsWith('--')).slice(1);
@@ -94,7 +100,9 @@ if (command === 'release') {
 const email = target;
 const adopting = command === 'adopt';
 const swapping = command === 'swap';
-if (!(command === 'buy' || adopting || swapping) || !email?.includes('@') || !(swapping || (adopting ? country : /^[A-Za-z]{2}$/.test(country ?? '')))) {
+const assigning = command === 'assign';
+const validTarget = swapping || (adopting ? !!country : assigning ? /^[2-9]\d{2}$/.test(country ?? '') : /^[A-Za-z]{2}$/.test(country ?? ''));
+if (!(command === 'buy' || adopting || swapping || assigning) || !email?.includes('@') || !validTarget) {
   console.error(usage);
   process.exit(1);
 }
@@ -114,6 +122,13 @@ if (!account) {
 if (swapping) {
   const swapped = await numbers(env).swapIncluded(account, { anyTime: true });
   console.log(`swapped ${email}'s free number ${swapped.number} for ${swapped.replaced_by?.number ?? 'none yet: the carrier is still setting it up, or none is for sale and their next call gets one'}`);
+  process.exit(0);
+}
+
+if (assigning) {
+  // ensureIncluded takes the area code from a US number near where the account calls.
+  const number = await numbers(env).ensureIncluded(account, `+1${country}5550100`);
+  console.log(`${formatPhone(number)} is ${email}'s free call4me number`);
   process.exit(0);
 }
 
