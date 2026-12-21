@@ -451,6 +451,8 @@ export class VoiceSession extends DurableObject<Env> {
   /** The caller's speech that may say nothing to whoever hears it ("mm-hmm" on an automated line or over a person still talking, a lone "[sigh]") waits here until its words are known (hearer). */
   private fillerGate = new FillerGate();
   private endingCall = false;
+  /** The hang-up end_call scheduled once the goodbye has played, while an update from the user may still call it off (steer). */
+  private endCallTimer: ReturnType<typeof setTimeout> | null = null;
   /** Back-office bookkeeping for starting it ourselves when the voice model skips a hand-off (handoff.ts). */
   private backOfficeBusy = false;
   /** Delegations the voice model started that haven't finished, by id, with when each started: one finishing clears backOfficeBusy while another runs. */
@@ -2396,9 +2398,14 @@ export class VoiceSession extends DurableObject<Env> {
       const row = await db.byId(s.callId);
       if (row) await db.block(row.to_number, `asked not to be called (${s.callId})`);
     }
-    // Let the goodbye finish, then hang up. The hangup webhook bills and writes the recap.
+    // Let the goodbye finish, then hang up. The hangup webhook bills and writes the recap. Someone
+    // who asked not to be called again is hung up on whatever comes in meanwhile.
     const wait = Math.max(0, this.playbackEndsAt - Date.now()) + HANGUP_GRACE_MS;
-    setTimeout(() => void this.hangup('the caller finished and said goodbye (end_call)'), wait);
+    const timer = setTimeout(() => {
+      this.endCallTimer = null;
+      void this.hangup('the caller finished and said goodbye (end_call)');
+    }, wait);
+    this.endCallTimer = args.do_not_call === true ? null : timer;
     return 'hanging up';
   }
 
@@ -2489,7 +2496,29 @@ export class VoiceSession extends DurableObject<Env> {
     // With the person on, the caller is silent until they hand the call back: nothing it says reaches the line meanwhile.
     const when = this.personOn ? ` ${owner} is on the call now, so act on it once they hand the call back to you.` : '';
     this.sendLive({ type: 'session.instructions.append', delegation_id: null, content: `${line}${when}` });
+    if (this.keepUpForUpdate(owner)) return { sent: true, message: 'sent; the caller was saying goodbye, so the call stays up for the caller to pass this on before hanging up' };
     return { sent: true, message: this.personOn ? `sent; the caller acts on it once ${owner} hands the call back` : 'sent; the caller follows it from now on' };
+  }
+
+  /**
+   * An update that lands while the goodbye plays out is what the user wanted said on this call: the
+   * hang-up waits for the caller to say it. At Acacio's car pickup the rep, past the goodbyes, asked
+   * what door they'd find him at; his "pickup is Door 145" came in 3s after end_call, and the
+   * hang-up went ahead 5s later (call_1231dariafg1y6mk, Dec 20). If they've hung up, the call ends
+   * anyway. Not once the hang-up has gone out, nor on someone who asked not to be called again.
+   */
+  private keepUpForUpdate(owner: string): boolean {
+    if (!this.endingCall || !this.endCallTimer || this.ended) return false;
+    clearTimeout(this.endCallTimer);
+    this.endCallTimer = null;
+    this.endingCall = false;
+    this.mark('an update from the user came in while the caller was hanging up: kept the call up for it');
+    this.sendLive({
+      type: 'session.commentary.append',
+      delegation_id: null,
+      content: `Don't hang up yet: ${owner} just sent the update above. If they're still on the line, tell them now ("sorry, one more thing"), answer anything they asked that it covers, then say goodbye and hand off to hang up (end_call) again.`,
+    });
+    return true;
   }
 
   private hangup(reason: string): Promise<void> {
@@ -3056,6 +3085,7 @@ export class VoiceSession extends DurableObject<Env> {
     if (this.handoffTimer) clearTimeout(this.handoffTimer);
     if (this.joinPromiseTimer) clearTimeout(this.joinPromiseTimer);
     if (this.holdingTimer) clearTimeout(this.holdingTimer);
+    if (this.endCallTimer) clearTimeout(this.endCallTimer);
     if (this.rollTimer) clearTimeout(this.rollTimer);
     if (this.replacing) clearTimeout(this.replacing.timer);
     for (const finish of this.waiting.values()) finish(null);
