@@ -8,6 +8,7 @@ import { pub } from './routes/public';
 import { sms } from './routes/sms';
 import { ivrProbe } from './routes/ivr-probe';
 import { authRoutes } from './routes/auth';
+import { instinct } from './routes/instinct';
 import { adminEmails, mountAuth, sessionAccount } from './lib/auth';
 import { approxTokens, htmlToMarkdown, prefersMarkdown } from './lib/markdown';
 import { webhooks } from './routes/webhooks';
@@ -60,6 +61,8 @@ app.use('*', async (c, next) => {
   const to = canonicalRedirect(new URL(c.req.url), c.env);
   if (to) return c.redirect(to, 301);
   await next();
+  // ?live=1 forces the dynamic server instead of the static asset; keep crawlers on the canonical URL.
+  if (c.req.query('live') !== undefined && !c.res.headers.has('x-robots-tag')) c.header('x-robots-tag', 'noindex, follow');
 });
 
 // A Reddit click is recorded on the server before any browser script runs. The 90-day first-party
@@ -164,6 +167,7 @@ app.use('/', async (c, next) => {
 });
 
 app.route('/', authRoutes);
+app.route('/instinct', instinct);
 app.route('/api/site-data', siteData);
 app.route('/blog/site-data', siteData);
 app.route('/blog', blog);
