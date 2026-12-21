@@ -2,7 +2,7 @@
 
 ## Database
 
-Never run ad-hoc analytics, multi-table joins, or repeated reporting queries directly against the live remote D1 database (`--remote`) — it can contend with live calls. Export a snapshot with `npx wrangler d1 export callbay --remote --output /tmp/opencode/callbay.sql` (or pass `--table <name>` for specific tables), load it into a local SQLite file (`python3` `sqlite3` or `node:sqlite`), query locally, and delete the snapshot files when done. See `README.md` ("Querying production data (D1)").
+Never run ad-hoc analytics, multi-table joins, full-table scans or repeated reporting queries against the live remote D1 database (`--remote`). D1 runs one query at a time per database, so a heavy read holds every live call's queries behind it. Never run `wrangler d1 export --remote` either: an export blocks all other database requests until it finishes. Take a snapshot instead with `npm run d1:snapshot` (add `-- --table calls --table accounts` for just the tables you need). It copies each table in small pages that each cost the database milliseconds, so live traffic runs between them, and writes a local SQLite file to query as much as you like. A full copy takes about five minutes. Delete the file when done: it holds customer data. See `README.md` ("Querying production data (D1)").
 
 ## Outreach
 

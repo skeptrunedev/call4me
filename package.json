@@ -13,6 +13,7 @@
     "cf-typegen": "wrangler types -c wrangler.jsonc -c wrangler.voice.jsonc",
     "db:migrate:local": "wrangler d1 migrations apply callbay --local",
     "db:migrate:remote": "wrangler d1 migrations apply callbay --remote",
+    "d1:snapshot": "tsx scripts/d1-snapshot.ts",
     "deploy": "scripts/deploy-voice.sh && wrangler deploy",
     "delete-account": "node scripts/delete-account.mjs",
     "delete-calls": "node scripts/delete-calls.mjs",

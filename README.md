@@ -211,22 +211,21 @@ Local: `npm run db:migrate:local && npm run dev` with a `.dev.vars` holding the 
 
 ## Querying production data (D1)
 
-Avoid running ad-hoc analytics, multi-table joins, full-table scans, or repeated reporting queries directly against the live remote D1 database (`--remote`). D1 processes queries sequentially per database, so heavy analytical reads can contend with live call traffic.
+D1 runs one query at a time per database. A heavy analytical read against the live database (`--remote`), such as a multi-table join, a full-table scan or a report that repeats queries, holds every live call's queries behind it. `wrangler d1 export --remote` is worse: an export blocks all other requests until it finishes.
 
-Instead, export a snapshot with Wrangler and query it locally with SQLite:
+For analytics, take a snapshot and query it locally:
 
 ```bash
-npx wrangler d1 export callbay --remote --output /tmp/callbay.sql
-# Or export only the tables you need:
-# npx wrangler d1 export callbay --remote --table accounts --table topups --table calls --output /tmp/callbay.sql
+npm run d1:snapshot                                     # every table, to /tmp/callbay-snapshot.db
+npm run d1:snapshot -- --table calls --table accounts   # just the tables you need
+npm run d1:snapshot -- --out /tmp/opencode/callbay.db   # somewhere else
 
-# Load into a local SQLite file (using python3's built-in sqlite3 module, or the sqlite3 CLI):
-rm -f /tmp/callbay.db
-python3 -c 'import sqlite3; sqlite3.connect("/tmp/callbay.db").executescript(open("/tmp/callbay.sql").read())'
-python3 -c 'import sqlite3; print(sqlite3.connect("/tmp/callbay.db").execute("SELECT COUNT(*) FROM accounts").fetchall())'
+python3 -c 'import sqlite3; print(sqlite3.connect("/tmp/callbay-snapshot.db").execute("SELECT COUNT(*) FROM accounts").fetchall())'
 ```
 
-Remove the `.sql` and `.db` files when finished — exports contain customer data.
+`scripts/d1-snapshot.ts` reads each table in rowid pages of about a megabyte over the D1 API, with a pause between pages. Each page costs the database milliseconds (tens at most), so live requests run in between, and the script prints the slowest page per table. A full copy takes about five minutes; `--table` is quicker. It needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, the same as Wrangler. Rows written while it runs may or may not be included, so it is not a point-in-time copy. Tables and indexes are copied; Cloudflare's internal tables are not.
+
+Remove the `.db` file when finished: it contains customer data.
 
 ## AI monitoring
 
