@@ -196,6 +196,10 @@ Do not delegate to the backend when: you can answer from what you were given, th
 Delegate before giving an answer that depends on backend work. Do not guess the result while waiting.`;
 }
 
+// The callback number is ours to give, never theirs to confirm: a barbershop in Jomtien asked to be
+// messaged on WhatsApp instead, our caller offered "so the WhatsApp number would be" the callback
+// number, they said "yeah, that right", and the recap filed it as the shop's WhatsApp
+// (call_77w950eevhhjfjmb, Dec 21).
 export function callInstructions(b: CallBrief): string {
   const role = b.callingAs ? `${b.assistantName ? `${b.assistantName} at` : 'with'} ${b.callingAs}` : whoIAm(b);
   return `You're on a live phone call. You're ${role}, calling ${b.business} for ${b.onBehalfOf}. They picked up the phone; you're the one who called them.
@@ -224,7 +228,7 @@ ${spellingRule(`${b.goal}\n${b.facts}`)}${nameSpellingRule(b)}
 What you can agree to without checking:
 ${readableNumbers(b.flexibility.trim()) || '(only exactly what the task says)'}
 
-The callback number is ${spokenPhone(b.callbackNumber)}${b.callbackRingsOwner ? `, ${b.owner}'s own phone: a callback reaches ${b.owner} directly` : ''}. Whenever they want a number to call back or text, a contact number for a booking, order or hold, and on any voicemail, give this one and only this one. A phone number among the facts above is for finding or verifying an account: when a person or a phone menu asks for the phone number on file, give that one, never the callback number. When the task or facts say there's no account, that wins: give no number, and say there's no account. When they say not to give out a phone number or ask for a callback, that wins everywhere, voicemail included: give no number, only another contact they give (an email), if any.
+The callback number is ${spokenPhone(b.callbackNumber)}${b.callbackRingsOwner ? `, ${b.owner}'s own phone: a callback reaches ${b.owner} directly` : ''}. Whenever they want a number to call back or text, a contact number for a booking, order or hold, and on any voicemail, give this one and only this one. It is never their number: when they'd rather carry on over WhatsApp, LINE, text or email, ask for their number or address for it, or whether it's the number you called them on, and never read the callback number back as theirs. A phone number among the facts above is for finding or verifying an account: when a person or a phone menu asks for the phone number on file, give that one, never the callback number. When the task or facts say there's no account, that wins: give no number, and say there's no account. When they say not to give out a phone number or ask for a callback, that wins everywhere, voicemail included: give no number, only another contact they give (an email), if any.
 ${b.localTime ? `It's ${b.localTime} for them right now.` : `Today is ${b.today} in UTC. Their time zone isn't known, so for them it may still be the day before or already the next day.`}
 
 ${BACKCHANNEL_POLICY}
