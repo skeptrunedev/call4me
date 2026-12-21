@@ -302,6 +302,13 @@ export async function placeCall(
     if (err instanceof TelnyxError && /\b(?:D13|D24|PE5)\b|no routes found|destination rate limit|whitelisted countries/i.test(err.detail)) {
       throw new CallError(`could not place the call (${call.id}): call4me can't reach ${call.to_number} yet; calls to that country or network aren't supported. nothing was charged, and trying again won't change it.`, 422, call.id);
     }
+    // A blocked prefix (premium-rate and other special-rate ranges) fails every time, so a retry is
+    // no use: kaze.no.kurai's agent dialed Energía XXI on a Spanish +34 80x number, got "try again
+    // shortly", and only got through on the company's +34 9 number by finding it itself
+    // (call_njc7l6z9w4i8tytb, Dec 21).
+    if (err instanceof TelnyxError && /\bD41\b|prefix that is forbidden/i.test(err.detail)) {
+      throw new CallError(`could not place the call (${call.id}): the carrier blocks calls to ${call.to_number}'s prefix, which is kept for premium-rate and other special-rate numbers. nothing was charged, and trying again won't change it; find another number for the business, such as its regular landline or mobile.`, 422, call.id);
+    }
     if (err instanceof TelnyxError && /\bD1\b|channel limit/i.test(err.detail)) {
       throw new CallError(`could not place the call (${call.id}): call4me has too many calls up at once right now. nothing was charged; place it again in about a minute, one call at a time.`, 503, call.id);
     }
