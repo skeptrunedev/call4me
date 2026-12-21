@@ -5599,7 +5599,7 @@
     "/api/calls/{call_id}/recordings": {
       "get": {
         "operationId": "getCallRecordings",
-        "description": "Get existing recordings of a finished call owned by the signed in account. Returns fresh download links when available. An empty list means no recording is available yet. Links may expire; request this again for fresh links. Only share the links with the user.",
+        "description": "Get existing recordings of a call owned by the signed in account. Returns fresh download links when available. An empty list means no recording is available yet. A call still going has none: its recording is saved when it ends, and the reply points to the call's live transcript in the meantime. Links may expire; request this again for fresh links. Only share the links with the user.",
         "security": [
           {
             "bearerAuth": []
@@ -5687,6 +5687,9 @@
                         "additionalProperties": {}
                       }
                     },
+                    "live": {
+                      "type": "boolean"
+                    },
                     "message": {
                       "type": "string"
                     }
@@ -5738,24 +5741,6 @@
             }
           },
           "404": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
             "description": "Request failed",
             "content": {
               "application/json": {

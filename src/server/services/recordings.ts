@@ -1,6 +1,7 @@
+import { callPath } from '../lib/call-schema';
 import { recordingOutput } from '../lib/recording-schema';
 import { telnyx, type TelnyxRecording } from '../lib/telnyx';
-import { ACTIVE, CallError, calls, type CallRow } from './calls';
+import { ACTIVE, calls, type CallRow } from './calls';
 
 /** Every recording the carrier holds of a call's phone leg, in any state. Never talks to a live session. */
 export async function carrierRecordings(env: Env, row: Pick<CallRow, 'telnyx_call_control_id'>): Promise<TelnyxRecording[]> {
@@ -13,10 +14,17 @@ export async function carrierRecordings(env: Env, row: Pick<CallRow, 'telnyx_cal
   return provider.recordings(controlId, legId ?? undefined);
 }
 
+/**
+ * What the call goes by while it is still going, instead of a refusal: the carrier saves its
+ * recording when it ends, so there is none yet, and the transcript so far is on the call itself.
+ * bhairav@characterquilt.com's agent asked mid-call and was refused with a 409 (Dec 21).
+ */
+const LIVE_MESSAGE = `This call is still going, so it has no recording yet: it is saved when the call ends, ready about a minute after. Until then, what has been said so far is in the call's live transcript (call4me_get_call, or GET ${callPath}). Request recordings again once the call has finished.`;
+
 /** User access only. Nothing here talks to a live session or changes call state. */
 export async function getCallRecordings(env: Env, accountId: string, callId: string) {
   const row = await calls(env.DB).forAccount(accountId, callId);
-  if (ACTIVE.includes(row.status)) throw new CallError('the call must finish before recordings can be retrieved', 409);
+  if (ACTIVE.includes(row.status)) return recordingOutput.parse({ call_id: row.id, recordings: [], live: true, message: LIVE_MESSAGE });
   const records = await carrierRecordings(env, row);
   const recordings = records.filter((r) => r.status === 'completed' && (r.download_urls?.mp3 || r.download_urls?.wav)).map((r) => ({
     id: r.id,
@@ -37,7 +45,7 @@ export async function getCallRecordings(env: Env, accountId: string, callId: str
 
 /**
  * A fresh link to one recording of a call in one format, or null when the call has no such
- * recording or format. Ownership and the finished check come from getCallRecordings.
+ * recording or format, as for a call still going. Ownership comes from getCallRecordings.
  */
 export async function recordingUrl(env: Env, accountId: string, callId: string, recordingId: string, format: 'mp3' | 'wav'): Promise<string | null> {
   const { recordings } = await getCallRecordings(env, accountId, callId);

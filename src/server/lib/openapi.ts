@@ -301,7 +301,7 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
           parameters: [{ name: 'call_id', in: 'path', required: true, schema: z.toJSONSchema(recordingInput.shape.call_id, { target: 'draft-2020-12' }) }],
           responses: {
             '200': { description: 'Available recordings and fresh download links', content: { 'application/json': { schema: z.toJSONSchema(recordingOutput, { target: 'draft-2020-12' }) } } },
-            '400': error, '401': error, '404': error, '409': error, '502': error,
+            '400': error, '401': error, '404': error, '502': error,
           },
         },
       },
