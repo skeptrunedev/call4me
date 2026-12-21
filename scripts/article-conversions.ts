@@ -1,11 +1,18 @@
-/** Read only article acquisition report. Uses the same D1 adapter as the operational CLIs. */
+/**
+ * Read only article acquisition report. Its cohort queries scan calls and topups whole, which on the
+ * live database holds every call's queries behind them (6.2M rows read in 28s on Dec 21), so it reads a
+ * snapshot from npm run d1:snapshot (snapshotD1), or the local dev database with --local.
+ */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { cliD1 } from './d1-cli';
+import { cliD1, SNAPSHOT_FILE, snapshotD1 } from './d1-cli';
+
+/** The tables the report reads: what a snapshot for it must hold. */
+const TABLES = ['accounts', 'calls', 'topups', 'oauthConsent', 'oauthClient'];
 
 export interface ConversionRow {
   landing: string;
@@ -122,12 +129,14 @@ export function readSearchConsole(start: string, end: string, dataState: 'all' |
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { start: { type: 'string' }, end: { type: 'string' }, 'data-state': { type: 'string', default: 'final' }, local: { type: 'boolean', default: false }, 'as-of': { type: 'string' } } });
-  if (!values.start || !values.end || !['all', 'final'].includes(values['data-state']!)) throw new Error('Usage: npm run seo:conversions -- --start YYYY-MM-DD --end YYYY-MM-DD [--data-state final|all] [--as-of ISO_TIMESTAMP] [--local]');
+  const { values } = parseArgs({ options: { start: { type: 'string' }, end: { type: 'string' }, 'data-state': { type: 'string', default: 'final' }, local: { type: 'boolean', default: false }, snapshot: { type: 'string', default: SNAPSHOT_FILE }, 'as-of': { type: 'string' } } });
+  if (!values.start || !values.end || !['all', 'final'].includes(values['data-state']!)) throw new Error('Usage: npm run seo:conversions -- --start YYYY-MM-DD --end YYYY-MM-DD [--data-state final|all] [--as-of ISO_TIMESTAMP] [--snapshot FILE | --local]');
   const { from, until } = dateRange(values.start, values.end);
   if (values['as-of'] && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(values['as-of'])) throw new Error('Conversion cutoff requires an ISO timestamp with explicit timezone');
-  const asOf = values['as-of'] ? Date.parse(values['as-of']) : Date.now();
-  if (!Number.isFinite(asOf) || asOf < from || asOf > Date.now()) throw new Error('Conversion cutoff must be a valid past timestamp at or after cohort start');
+  const { db, startedAt } = values.local ? { db: cliD1('--local'), startedAt: Date.now() } : snapshotD1(values.snapshot!, TABLES);
+  // A snapshot holds everything written before its copy started, and only that for certain.
+  const asOf = values['as-of'] ? Date.parse(values['as-of']) : startedAt;
+  if (!Number.isFinite(asOf) || asOf < from || asOf > startedAt) throw new Error(`Conversion cutoff must be a valid timestamp at or after cohort start and no later than ${values.local ? 'now' : `the snapshot (${new Date(startedAt).toISOString()})`}`);
   const root = new URL('../', import.meta.url);
   // Use the existing dashboard exclusion list rather than create a different customer definition.
   const config = readFileSync(new URL('dashboard/wrangler.jsonc', root), 'utf8');
@@ -136,7 +145,6 @@ async function main() {
   const index = readFileSync(new URL('src/content/blog/index.ts', root), 'utf8');
   const slugs = [...index.matchAll(/slug: '([^']+)'/g)].map(match => match[1]);
   if (!slugs.length) throw new Error('No published articles found in the blog registry');
-  const db = cliD1(values.local ? '--local' : '--remote');
   const internalEmails = internal.split(',').map(email => email.trim());
   const conversions = await articleConversions(db, from, until, internalEmails, asOf);
   const { connectors, foundVia } = await connectorConversions(db, from, until, internalEmails, asOf);
@@ -145,7 +153,7 @@ async function main() {
   try { search = readSearchConsole(values.start, values.end, values['data-state'] as 'all' | 'final'); }
   catch (error) { searchError = error instanceof Error ? error.message : String(error); }
   const articles = combineArticles(slugs, conversions, search?.rows ?? []);
-  console.log(JSON.stringify({ generatedAt: new Date().toISOString(), start: values.start, end: values.end, conversionsAsOf: new Date(asOf).toISOString(),
+  console.log(JSON.stringify({ generatedAt: new Date().toISOString(), start: values.start, end: values.end, conversionsAsOf: new Date(asOf).toISOString(), snapshotStartedAt: values.local ? null : new Date(startedAt).toISOString(),
     definitions: { cohort: 'Accounts created in the inclusive date range, UTC. Dashboard internal accounts excluded. Conversions followed through conversionsAsOf, separately from the signup cohort window.',
       attribution: 'Stored account first touch recorded no later than account creation. Later observed touches are separate and are not acquisition claims; touches dated after the conversion cutoff remain unknown. No assisted conversion or attribution backfill.',
       fundedCheckoutAccounts: 'Distinct accounts with a successful checkout topup currently marked paid and paid_at before conversionsAsOf, matching the dashboard. Refunds excluded. May include discounted or zero-charge checkouts; net cash received is not stored here. Not purchase events or revenue.',

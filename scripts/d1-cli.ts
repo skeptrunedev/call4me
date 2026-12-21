@@ -6,6 +6,8 @@
  * outside its placeholders, which is what makes this safe.
  */
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
 const literal = (v: unknown): string => {
   if (v === null || v === undefined) return 'NULL';
@@ -44,4 +46,29 @@ export function cliD1(where: '--remote' | '--local' = '--remote', deployment: De
     run: async () => ({ meta: { changes: execute(bindAll(sql, args)).meta?.changes ?? 0 } }),
   });
   return { prepare: (sql: string) => statement(sql) } as unknown as D1Database;
+}
+
+/** Where npm run d1:snapshot writes, and where reports look for it. */
+export const SNAPSHOT_FILE = '/tmp/callbay-snapshot.db';
+
+/**
+ * The same binding over a snapshot from scripts/d1-snapshot.ts, read only, for reports heavy enough
+ * to hold live calls' queries behind them on the real database. `startedAt` is when the copy began:
+ * the snapshot holds everything written before it, so a report counts up to there and no later.
+ */
+export function snapshotD1(file: string, tables: string[]): { db: D1Database; startedAt: number } {
+  const take = `npm run d1:snapshot -- ${tables.map((t) => `--table ${t}`).join(' ')}${file === SNAPSHOT_FILE ? '' : ` --out ${file}`}`;
+  if (!existsSync(file)) throw new Error(`no snapshot at ${file}; take one with: ${take}`);
+  const local = new DatabaseSync(file, { readOnly: true });
+  const has = new Set(local.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`).all().map((r) => r.name));
+  const missing = tables.filter((t) => !has.has(t));
+  if (!has.has('_snapshot') || missing.length) throw new Error(`${file} ${has.has('_snapshot') ? `has no ${missing.join(', ')}` : 'was not made by npm run d1:snapshot'}; take a new one with: ${take}`);
+  const { started_at } = local.prepare('SELECT started_at FROM _snapshot').get() as { started_at: number };
+  const statement = (sql: string, args: unknown[] = []) => ({
+    bind: (...next: unknown[]) => statement(sql, next),
+    first: async <T>() => (local.prepare(sql).get(...(args as SQLInputValue[])) as T | undefined) ?? null,
+    all: async <T>() => ({ results: local.prepare(sql).all(...(args as SQLInputValue[])) as T[] }),
+    run: async () => { throw new Error('a snapshot is read only'); },
+  });
+  return { db: { prepare: (sql: string) => statement(sql) } as unknown as D1Database, startedAt: started_at };
 }

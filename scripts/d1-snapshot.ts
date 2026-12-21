@@ -4,9 +4,10 @@
  * D1 runs one query at a time per database. A heavy report holds every live request behind it, and
  * `wrangler d1 export --remote` blocks all other requests until the whole export finishes. This
  * reads each table in small rowid pages over the D1 API instead: each page costs the database
- * milliseconds (tens at most), and live requests run in between. Rows written while the copy runs may or may not
- * be in it, so it is not a point-in-time snapshot. Tables and their indexes are copied; Cloudflare's
- * internal tables are not.
+ * milliseconds (tens at most), and live requests run in between. Rows written while the copy runs
+ * may or may not be in it, so it is not a point-in-time snapshot: it holds everything written before
+ * the copy started, which it records in a _snapshot table (snapshotD1 in d1-cli.ts reads it). Tables
+ * and their indexes are copied; Cloudflare's internal tables are not.
  *
  *   npm run d1:snapshot                                     # every table, to /tmp/callbay-snapshot.db
  *   npm run d1:snapshot -- --table calls --table accounts   # just those tables
@@ -18,9 +19,10 @@ import { chmodSync, renameSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { SNAPSHOT_FILE } from './d1-cli';
 
 const { values } = parseArgs({ options: { table: { type: 'string', multiple: true }, out: { type: 'string' } } });
-const out = values.out ?? '/tmp/callbay-snapshot.db';
+const out = values.out ?? SNAPSHOT_FILE;
 const token = process.env.CLOUDFLARE_API_TOKEN;
 const account = process.env.CLOUDFLARE_ACCOUNT_ID;
 if (!token || !account) throw new Error('CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required');
@@ -49,15 +51,16 @@ async function api<T>(path: string, body?: unknown): Promise<{ result: T; bytes:
 }
 
 const { result: databases } = await api<{ uuid: string; name: string }[]>('?name=callbay');
-const database = databases.find((d) => d.name === 'callbay');
-if (!database) throw new Error('no D1 database named callbay in this account');
+const databaseId = databases.find((d) => d.name === 'callbay')?.uuid;
+if (!databaseId) throw new Error('no D1 database named callbay in this account');
 
 /** One statement over the raw endpoint: rows as arrays, in column order. */
 async function query(sql: string, params: unknown[] = []) {
-  const { result, bytes } = await api<{ results: { columns: string[]; rows: unknown[][] }; meta: { duration?: number } }[]>(`/${database.uuid}/raw`, { sql, params });
+  const { result, bytes } = await api<{ results: { columns: string[]; rows: unknown[][] }; meta: { duration?: number } }[]>(`/${databaseId}/raw`, { sql, params });
   return { columns: result[0].results.columns, rows: result[0].results.rows, ms: result[0].meta.duration ?? 0, bytes };
 }
 
+const startedAt = Date.now();
 const master = await query(`SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table', 'index') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' ORDER BY type DESC, name`);
 const schema = master.rows.map(([type, name, table, sql]) => ({ type: type as string, name: name as string, table: table as string, sql: sql as string }));
 const wanted = values.table ?? schema.filter((s) => s.type === 'table').map((s) => s.name);
@@ -104,6 +107,8 @@ for (const table of wanted) {
 }
 
 for (const index of schema.filter((s) => s.type === 'index' && wanted.includes(s.table))) local.exec(index.sql);
+local.exec('CREATE TABLE _snapshot (started_at INTEGER NOT NULL, finished_at INTEGER NOT NULL)');
+local.prepare('INSERT INTO _snapshot VALUES (?, ?)').run(startedAt, Date.now());
 local.close();
 renameSync(partial, out);
 console.log(`snapshot at ${out}. It holds customer data: delete it when you are done.`);
