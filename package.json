@@ -17,6 +17,7 @@
     "delete-account": "node scripts/delete-account.mjs",
     "delete-calls": "node scripts/delete-calls.mjs",
     "merge-accounts": "node scripts/merge-accounts.mjs",
+    "move-calls": "node scripts/move-calls.mjs",
     "grant": "node scripts/grant-credits.mjs",
     "bonus": "node scripts/topup-bonus.mjs",
     "fernand": "node scripts/fernand-sync.mjs",
