@@ -272,6 +272,13 @@ const MAX_ROLLOVERS = 4;
 const ROLL_MIN_AGE_MS = 60_000;
 /** Between the wrap-up heads-up and the hard stop. */
 const WRAP_UP_MS = 40_000;
+/**
+ * Before a hard stop the credits can't extend, the caller is told to say goodbye now (sayGoodbye):
+ * the talk extension that used the last of them was its only notice, and at Vázquez Lameiras it
+ * asked mornings or afternoons, said it would check with Alexey, and was cut off 60s after the
+ * extension with no goodbye (Dec 21).
+ */
+const GOODBYE_MS = 15_000;
 /** How long a call screener may stay quiet after its prompt before the caller introduces itself anyway. */
 const SCREENER_QUIET_MS = 6_000;
 /**
@@ -2589,16 +2596,16 @@ export class VoiceSession extends DurableObject<Env> {
   /**
    * The next alarm: the heartbeat, or the wrap-up/stop time when that comes sooner. Also the point
    * holdExtensionMinutes before the wrap-up, where a hold's credits are first checked
-   * (warnLowCredits). Every change to the limit is followed by this, so it also puts the limit on
-   * the call's row, where the credit projection of the account's other live calls counts it
-   * (callStore.projectCredits).
+   * (warnLowCredits), and GOODBYE_MS before a stop the credits can't extend (sayGoodbye). Every
+   * change to the limit is followed by this, so it also puts the limit on the call's row, where the
+   * credit projection of the account's other live calls counts it (callStore.projectCredits).
    */
   private async scheduleAlarm(at = Date.now() + HEARTBEAT_MS): Promise<void> {
-    const [wrapAt, stopAt] = await Promise.all([this.ctx.storage.get<number>('wrapAt'), this.ctx.storage.get<number>('stopAt')]);
+    const [wrapAt, stopAt, goodbyeAt] = await Promise.all([this.ctx.storage.get<number>('wrapAt'), this.ctx.storage.get<number>('stopAt'), this.ctx.storage.get<number>('goodbyeAt')]);
     const due = stopAt ?? wrapAt;
     if (due && due !== this.publishedLimit) await this.publishLimit(due);
     const creditsAt = wrapAt && !stopAt ? wrapAt - LIMITS.holdExtensionMinutes * 60_000 : 0;
-    const next = creditsAt > Date.now() && creditsAt < at ? creditsAt : at;
+    const next = Math.min(at, ...[creditsAt, goodbyeAt ?? 0].filter((t) => t > Date.now()));
     await this.ctx.storage.setAlarm(due && due < next ? due : next);
   }
 
@@ -2768,10 +2775,11 @@ export class VoiceSession extends DurableObject<Env> {
     }
     this.maybeRollLive(now);
     const [wrapAt, stopAt] = await Promise.all([this.ctx.storage.get<number>('wrapAt'), this.ctx.storage.get<number>('stopAt')]);
+    if (stopAt && now < stopAt) await this.sayGoodbye(s, stopAt, now);
     if (stopAt && now >= stopAt) {
       // Put on hold during the wrap-up: keep waiting instead of hanging up on the queue.
       if (this.hold.holding() && (await this.extendOnHold(s, now))) {
-        await this.ctx.storage.delete('stopAt');
+        await this.ctx.storage.delete(['stopAt', 'goodbyeAt']);
         this.timeNote('Ignore the earlier time warning: there is more time now. Stay on the line, stay silent while they have you waiting, and carry on when they come back.');
         await this.scheduleAlarm();
         return;
@@ -3024,15 +3032,61 @@ export class VoiceSession extends DurableObject<Env> {
   /**
    * The hard stop came up mid-conversation: hold up to LIMITS.talkExtensionMinutes more credits,
    * move the stop that far out, and tell the caller to finish. Checked again at the new stop, so a
-   * conversation that keeps going keeps getting time, up to the balance and the ceiling.
+   * conversation that keeps going keeps getting time, up to the balance and the ceiling. When these
+   * are the last minutes the credits pay for, the caller is told so, and told again GOODBYE_MS
+   * before the stop (sayGoodbye): it doesn't start what it can't finish.
    */
   private async extendTalk(s: Stored, now: number): Promise<boolean> {
     const minutes = await this.extendLimit(s, now, LIMITS.talkExtensionMinutes);
     if (!minutes) return false;
-    await this.ctx.storage.put('stopAt', now + minutes * 60_000);
-    this.mark(`still talking at the time limit: ${minutes} more min to finish`);
-    this.timeNote(`They're still talking with you, so you have ${minutes} more minutes. Finish this conversation: get what you still need, then say a quick goodbye and hand off to hang up (end_call).`);
+    const stopAt = now + minutes * 60_000;
+    const last = await this.creditsEndAt(s, stopAt, now);
+    await this.ctx.storage.put('stopAt', stopAt);
+    if (last) await this.ctx.storage.put('goodbyeAt', stopAt - GOODBYE_MS);
+    else await this.ctx.storage.delete('goodbyeAt');
+    const more = `${minutes} more minute${minutes === 1 ? '' : 's'}`;
+    this.mark(`still talking at the time limit: ${more} to finish${last ? ', the last the credits pay for' : ''}`);
+    this.timeNote(
+      last
+        ? `They're still talking with you, so you have ${more}, the last the credits pay for: the call cuts off when it's up. Don't start anything new, ask them to hold, or stop to check with the person you work for. Answer what they just said, get the one thing you still need, then say a quick goodbye and hand off to hang up (end_call). If they need an answer only the person you work for has, say you'll get back to them with it.`
+        : `They're still talking with you, so you have ${more}. Finish this conversation: get what you still need, then say a quick goodbye and hand off to hang up (end_call).`,
+    );
     return true;
+  }
+
+  /**
+   * GOODBYE_MS before a stop the credits can't extend (extendTalk), the caller is told to say
+   * goodbye now. Credits added since then call it off, and the stop extends as usual.
+   */
+  private async sayGoodbye(s: Stored, stopAt: number, now: number): Promise<void> {
+    const goodbyeAt = await this.ctx.storage.get<number>('goodbyeAt');
+    if (!goodbyeAt || now < goodbyeAt) return;
+    await this.ctx.storage.delete('goodbyeAt');
+    if (this.endingCall) return;
+    if (!(await this.creditsEndAt(s, stopAt, now))) {
+      this.mark('credits were added before the last stop: no goodbye warning');
+      return;
+    }
+    this.timeNote(`About ${Math.max(5, Math.round((stopAt - now) / 1000))} seconds left, and the credits are used up: the call cuts off then. Say a quick goodbye now and hand off to hang up (end_call).`);
+  }
+
+  /**
+   * Whether the credits run out at `stopAt`: the call, talking, gets nothing more there, with the
+   * account's other live calls drawing on the same funds at their limits first
+   * (callStore.projectCredits). Never for an unmetered account or a call that reaches its ceiling
+   * first. A failed read counts as no: the call ends at its stop as it did before.
+   */
+  private async creditsEndAt(s: Stored, stopAt: number, now: number): Promise<boolean> {
+    try {
+      const db = callStore(this.env.DB);
+      const row = await db.byId(s.callId);
+      if (!row?.answered_at) return false;
+      const { runsOutAt } = await db.projectCredits({ ...row, limitAt: stopAt, pricePerMinuteCents: s.pricePerMinuteCents, holding: false }, now);
+      return runsOutAt === stopAt;
+    } catch (err) {
+      console.warn('last credits check failed', s.callId, String(err));
+      return false;
+    }
   }
 
   /**
