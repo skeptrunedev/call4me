@@ -58,8 +58,9 @@ const f = sqlString(from);
 const idList = `SELECT value FROM json_each(${sqlString(JSON.stringify(ids))})`;
 // Every ledger entry a call makes is keyed by its id: hold:<id>, release:<id>, call:<id>, refund:<id>,
 // and each extension's hold:<id>:<n> (services/call-store.ts), matched by range as services/zdr.ts does.
-const callEntries = `kind IN ('hold', 'release', 'call', 'refund') AND EXISTS (SELECT 1 FROM json_each(${sqlString(JSON.stringify(ids))}) c
-  WHERE ledger.ref = ledger.kind || ':' || c.value OR (ledger.ref > ledger.kind || ':' || c.value || ':' AND ledger.ref < ledger.kind || ':' || c.value || ';'))`;
+const calls = `json_each(${sqlString(JSON.stringify(ids))}) c`;
+const callEntries = `id IN (SELECT l.id FROM ${calls} JOIN ledger l ON l.ref IN ('hold:' || c.value, 'release:' || c.value, 'call:' || c.value, 'refund:' || c.value)
+  UNION ALL SELECT l.id FROM ${calls} JOIN ledger l ON l.ref > 'hold:' || c.value || ':' AND l.ref < 'hold:' || c.value || ';')`;
 
 const [found] = d1(`SELECT (SELECT count(*) FROM calls WHERE account_id = ${f} AND id IN (${idList})) AS calls,
   (SELECT COALESCE(SUM(billed_seconds), 0) FROM calls WHERE account_id = ${f} AND id IN (${idList})) AS seconds,
