@@ -13,6 +13,7 @@ import { NumberError, numbers } from '../services/numbers';
 import { outlive } from '../lib/outlive';
 import { ProfileError, profiles } from '../services/profiles';
 import { MIN_TOPUP_CENTS, parseAmountCents, reloadOf, topups, TopupError } from '../services/topups';
+import { autoTopups, parseBelowCents } from '../services/auto-topups';
 import { addCreditsAccount, addCreditsPath, validUnsubscribe } from '../services/drip';
 import { safeEqual } from '../lib/keys';
 import { validCampaignUnsubscribe } from '../services/campaign-unsubscribe';
@@ -136,10 +137,10 @@ pub.get('/welcome', async (c) => {
 async function accountPage(
   c: AppContext,
   account: Account,
-  errors: { error?: string; numberError?: string; ownNumberError?: string; profileProblems?: ProfileError['problems']; profileDraft?: Profile } = {},
+  errors: { error?: string; autoTopupError?: string; numberError?: string; ownNumberError?: string; profileProblems?: ProfileError['problems']; profileDraft?: Profile } = {},
 ) {
   const n = numbers(c.env);
-  const [balance, rows, owned, pending, own, offers, reload, key, profile, usage, held] = await Promise.all([
+  const [balance, rows, owned, pending, own, offers, reload, key, profile, usage, held, autoTopup] = await Promise.all([
     accounts(c.env.DB).balanceCents(account.id),
     calls(c.env.DB).list(account.id, 50),
     n.views(account.id),
@@ -152,6 +153,7 @@ async function accountPage(
     usageView(c.env, account.id, 30),
     // Dawid asked why $7.50 was missing: it was held for a call still going.
     c.env.DB.prepare(`SELECT COALESCE(SUM(hold_cents), 0) AS cents FROM calls WHERE account_id = ? AND status IN ('queued', 'dialing', 'in_progress')`).bind(account.id).first<{ cents: number }>(),
+    autoTopups(c.env.DB, stripeFor(c)).get(account.id),
   ]);
   return c.html(
     <AccountPage
@@ -164,6 +166,7 @@ async function accountPage(
       ownNumbers={own}
       offers={offers}
       reload={reload}
+      autoTopup={autoTopup}
       calls={rows.map((r) => callView(r, []))}
       apiKey={key}
       agentPrompt={accountPrompt(origin(c), key)}
@@ -318,6 +321,39 @@ pub.post('/account/incoming-emails', async (c) => {
   if (!account) return c.redirect('/login?next=/account', 303);
   await accounts(c.env.DB).setIncomingCallEmails(account.id, field(await c.req.formData(), 'on', 1) === '1');
   return c.redirect('/account#answering', 303);
+});
+
+/**
+ * Auto top-up on, changed or off. Turning it on with no saved card, or after a declined one,
+ * goes to Stripe to save a card first (services/auto-topups.ts); the settings are kept either way.
+ */
+pub.post('/account/auto-topup', async (c) => {
+  if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
+  const account = c.get('account');
+  if (!account) return c.redirect('/login?next=/account', 303);
+  const form = await c.req.formData();
+  const t = autoTopups(c.env.DB, stripeFor(c));
+  if (field(form, 'on', 1) === '0') {
+    await t.off(account.id);
+    return c.redirect('/account#auto-topup', 303);
+  }
+  try {
+    await t.set(account.id, parseAmountCents(field(form, 'amount', 20)), parseBelowCents(field(form, 'below', 20)));
+  } catch (err) {
+    if (err instanceof TopupError) return accountPage(c, account, { autoTopupError: err.message });
+    throw err;
+  }
+  const current = await t.get(account.id);
+  if (!current.card || current.error || form.get('new_card') === '1') return c.redirect(await t.saveCardCheckout(account, origin(c)), 303);
+  return c.redirect('/account#auto-topup', 303);
+});
+
+pub.get('/account/auto-topup/saved', async (c) => {
+  const account = c.get('account');
+  if (!account) return c.redirect('/login?next=/account', 302);
+  const sessionId = c.req.query('session_id');
+  if (sessionId) await autoTopups(c.env.DB, stripeFor(c)).cardSaved(sessionId, account.id);
+  return c.redirect('/account#auto-topup', 302);
 });
 
 pub.post('/account/reload/stop', async (c) => {

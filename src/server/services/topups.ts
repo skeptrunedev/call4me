@@ -4,6 +4,7 @@ import { accounts, type Account } from './accounts';
 import { realEmail } from '../lib/auth-options';
 import type { Visitor } from './analytics';
 import { attachRedditVisit } from '../lib/reddit';
+import { autoTopups } from './auto-topups';
 
 export const MIN_TOPUP_CENTS = 1000;
 /** "Add funds" sells credits in $10 units; the buyer picks how many on Stripe's page. */
@@ -336,6 +337,7 @@ export function topups(db: D1Database, stripe: Stripe) {
         }
         // x402 purchases have no Checkout session; their PaymentIntent names the account and transaction (services/x402.ts).
         const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
+        if (await autoTopups(db, stripe).refunded(pi)) return;
         const m = pi.metadata ?? {};
         if (m.app === 'callbay' && m.x402 === '1' && m.account_id && m.transaction) await ledger.post(m.account_id, -pi.amount, 'refund', `refund:x402:${m.transaction}`, 'USDC refund');
         return;

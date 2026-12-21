@@ -8,6 +8,7 @@ import { summarizeCall, summaryPrompt } from '../services/summary';
 import { answerInbound, callPrice, pricePerMinute } from '../services/dialer';
 import { isSupporterObject, supporters } from '../services/supporters';
 import { topups, verifyWebhook } from '../services/topups';
+import { autoTopups } from '../services/auto-topups';
 import { sessionFor } from '../voice/stub';
 import { machineEventOf } from '../voice/voicemail';
 import { accounts } from '../services/accounts';
@@ -109,6 +110,7 @@ webhooks.post('/stripe', async (c) => {
     case 'checkout.session.async_payment_succeeded': {
       const session = event.data.object;
       if (isSupporterObject(session.metadata)) await s().completeSession(session.id);
+      else if (session.mode === 'setup') await autoTopups(c.env.DB, stripeFor(c)).cardSaved(session.id);
       else {
         const done = await t.fulfill(session.id);
         // Reported here, once per Stripe event, never from the welcome page that also fulfills.
@@ -139,6 +141,11 @@ webhooks.post('/stripe', async (c) => {
       else if (event.type !== 'customer.subscription.created') await t.syncSubscription(sub);
       break;
     }
+    case 'payment_intent.succeeded':
+    case 'payment_intent.payment_failed':
+    case 'payment_intent.canceled':
+      await autoTopups(c.env.DB, stripeFor(c)).settle(event.data.object);
+      break;
     case 'charge.refunded': {
       const ch = event.data.object;
       if (ch.refunded && typeof ch.payment_intent === 'string') await t.refunded(ch.payment_intent);

@@ -12,6 +12,7 @@ import { DESTINATION_PRICE_CENTS } from '../lib/rates';
 import { PROFILE_FIELDS, type Profile, type ProfileKey } from '../services/intake';
 import { DEFAULT_VOICE, VOICE_ACCENTS, VOICES } from '../voice/voices';
 import { MIN_TOPUP_CENTS, type Reload } from '../services/topups';
+import type { AutoTopup } from '../services/auto-topups';
 import { CopyBlock, Layout } from './layout';
 import { CallOnboarding } from './onboarding';
 
@@ -147,6 +148,8 @@ export const AccountPage: FC<{
   ownNumbers: OwnNumberView[];
   offers: CountryOffer[];
   reload: Reload | null;
+  autoTopup: AutoTopup;
+  autoTopupError?: string;
   calls: CallView[];
   apiKey: string;
   agentPrompt: string;
@@ -193,6 +196,7 @@ export const AccountPage: FC<{
       <input type="text" id="amount" name="amount" class="amount" inputmode="decimal" value={String(p.reload ? p.reload.cents / 100 : MIN_TOPUP_CENTS / 100)} /> <button type="submit">pay with card</button>
       <MonthlyBox replacing={Boolean(p.reload)} />
     </form>
+    {!p.account.unmetered && <AutoTopupBox auto={p.autoTopup} error={p.autoTopupError} />}
     <h2>numbers</h2>
     <p class="small">
       calls go out from a number in the country you're calling when you have one. us, canadian, and european businesses can always be called (europe from a european
@@ -542,6 +546,38 @@ const ZdrBox: FC<{ on: boolean; zdrPricePerMinuteCents: number }> = ({ on, zdrPr
     </form>
   </>
 );
+
+/**
+ * Auto top-up: add an amount whenever the balance falls below a threshold, from a saved card.
+ * Off, it's the form that turns it on; on, it says what it does, with the form to change it.
+ */
+export const AutoTopupBox: FC<{ auto: AutoTopup; error?: string }> = ({ auto, error }) => {
+  const on = auto.cents !== null && Boolean(auto.card) && !auto.error;
+  return (
+    <form method="post" action="/account/auto-topup" class="buy" id="auto-topup">
+      {error && <p class="err">{error}</p>}
+      {auto.error && auto.cents !== null && <p class="err">auto top-up is off: {auto.card ?? 'your card'} was declined ({auto.error}). save a card to turn it back on.</p>}
+      {on ? (
+        <p class="small">
+          auto top-up is on: adds <span class="price">{dollars(auto.cents!)}</span> from {auto.card} whenever your balance falls below <span class="price">{dollars(auto.belowCents!)}</span>.
+        </p>
+      ) : (
+        <p class="small muted">auto top-up is off. turn it on and calls never stop for credits.</p>
+      )}
+      <label for="auto-amount">add (dollars)</label> <input type="text" id="auto-amount" name="amount" class="amount" inputmode="decimal" value={String((auto.cents ?? 2000) / 100)} />{' '}
+      <label for="auto-below">when the balance falls below</label> <input type="text" id="auto-below" name="below" class="amount" inputmode="decimal" value={String((auto.belowCents ?? 500) / 100)} />{' '}
+      <button type="submit">{on ? 'save' : auto.card && !auto.error ? 'turn on auto top-up' : 'save a card and turn on'}</button>
+      {on && (
+        <>
+          {' / '}
+          <button type="submit" name="new_card" value="1" class="linkbutton">use another card</button>
+          {' / '}
+          <button type="submit" name="on" value="0" class="linkbutton">turn off</button>
+        </>
+      )}
+    </form>
+  );
+};
 
 export const MonthlyBox: FC<{ replacing?: boolean }> = ({ replacing }) => (
   <label class="check">
