@@ -29,21 +29,18 @@ export interface InstinctCallDraft {
 export const InstinctLoginPage: FC<{ error?: string; username?: string }> = ({ error, username }) => (
   <Layout title="call4me for Instinct" page="instinct" noindex signedIn>
     <h1>call4me for Instinct</h1>
-    <p>
-      sign in with your call4me account email as the username and your call4me API key as the password. In Instinct, save that as a Vault login named
-      call4me for website <code>call4.me</code> on the agent's computer, then ask Instinct to open this page and use it.
-    </p>
+    <p>sign in with your call4me account email and password. Instinct can fill this form from a Vault login saved for call4.me on the agent's computer.</p>
     {error && <p class="err">{error}</p>}
     <form method="post" action="/instinct/login">
-      <label for="instinct-username">username</label>
-      <input id="instinct-username" name="username" type="text" autocomplete="username" autocapitalize="none" value={username ?? ''} required />{' '}
+      <label for="instinct-username">email</label>
+      <input id="instinct-username" name="username" type="email" autocomplete="username" autocapitalize="none" value={username ?? ''} required />{' '}
       <label for="instinct-password">password</label>
       <input id="instinct-password" name="password" type="password" autocomplete="current-password" required />{' '}
       <button type="submit">sign in</button>
     </form>
     <p class="small muted">
-      your API key is on <a href="/account">your call4me account page</a>. if you normally sign in with Google, X or an email link, open your account page
-      there and copy the key from the agent section.
+      your sign-in details are on <a href="/account">your call4me account page</a>. save them in Instinct's Vault for call4.me on the agent's computer so
+      Instinct can fill this form.
     </p>
   </Layout>
 );
