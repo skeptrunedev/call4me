@@ -37,7 +37,7 @@ export interface Task {
   /** The call in short numbered steps, shown before the details in `how`. */
   steps?: string[];
   how: string[];
-  /** A full guide in markdown, shown after `how`, for an errand that needs more than the call. */
+  /** Markdown shown after `how`: a full guide for an errand that needs more than the call, or a paragraph that links out. */
   guide?: string;
   /** Other ways to get it done, each from its own help or product page, and where call4me differs. */
   others?: { heading: string; items: TaskOther[]; after: string };
@@ -284,7 +284,7 @@ export const TASKS: Task[] = [
   {
     key: 'negotiateBills',
     title: 'AI bill negotiation that calls to lower your bills',
-    updated: '2026-11-30',
+    updated: '2026-12-21',
     answer: (perMinute) => [
       `call4me is an AI bill negotiator: it calls your internet, TV, phone or hospital billing line for you and asks for a lower bill. ask your AI assistant (ChatGPT, Claude or Codex) which bill to lower, and call4me gets through the phone tree and the hold, asks for the discounts, promotions and payment plans they offer, and rings your phone when they want the account holder on the line. ${costs(perMinute)} there is no subscription and no share of what you save.`,
       'on our recorded calls, the savings came from asking for specific things, not from haggling. Spectrum\'s retention team cut a call4me user\'s internet from $85 to $55 a month for a year. Advocate Health quoted a 50% discount for uninsured patients. and two of the three hospital billing offices we called said they don\'t settle balances.',
@@ -294,6 +294,7 @@ export const TASKS: Task[] = [
       `most companies only change a bill for the account holder. Verizon, DIRECTV and Spectrum all said so on our calls. when they ask for you, ${joinWhenAnswered}`,
       'name the reason instead of asking for a person. "a billing question. My bill is too high." got AT&T\'s voice system to a representative in 1 minute 59 seconds, and asking for a "representative" with no reason got us hung up on.',
     ],
+    guide: 'for a hospital bill, have the itemized bill checked for errors before the call: [mediloop](https://mediloop.ai/) offers medical bill review and human advocacy.',
     examples: examples('spectrum-retention'),
     holdHeading: 'How long the billing lines took to reach a person',
     holds: holds('cleveland-clinic', 'advocate-health', 'hca-florida-northside-hospital', 'att-customer-service-number', 'xfinity-customer-service-number', 'spectrum-retention-department'),
