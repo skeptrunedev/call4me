@@ -4,7 +4,7 @@ seoTitle: "How to negotiate a hospital bill, from real calls"
 subtitle: We called the billing lines at Cleveland Clinic, Advocate Health and an HCA hospital and asked about discounts, charity care, itemized bills and payment plans. All three put us through to a person. Here is what they said, the full recordings, and the federal rules behind it.
 description: "How to negotiate a hospital bill: we called three hospital billing offices about discounts, charity care, itemized bills and payment plans."
 date: 2026-10-26
-updated: 2026-11-01
+updated: 2026-12-21
 verified: 2026-10-26
 tags: hospital bills, medical bills, financial assistance, charity care, no surprises act
 authors: nick
@@ -139,7 +139,7 @@ The whole calls, as they happened. Short silences cover each representative's fi
 ## How to negotiate a hospital bill, step by step
 
 1. **Get the itemized bill.** Ask billing for an itemized statement, not the summary. It lists every charge, so you can spot duplicates and things you didn't get. Expect to verify your account first; on our calls it took 3 to 10 business days at Cleveland Clinic and 15 to 30 days by mail at HCA. If you have Medicare, federal law gives you the right to one: when you ask in writing, the provider must send it within 30 days.
-2. **Check it against your insurer's explanation of benefits.** Cleveland Clinic's representative said this is where most confusion comes from: the bill reflects what your insurance decided. Compare dates, quantities and services, and dispute anything you didn't receive.
+2. **Check it against your insurer's explanation of benefits.** Cleveland Clinic's representative said this is where most confusion comes from: the bill reflects what your insurance decided. Compare dates, quantities and services, and dispute anything you didn't receive. If you'd rather hand this step off, [mediloop](https://mediloop.ai/) offers medical bill review and human advocacy.
 3. **Ask for financial assistance before you pay.** Nonprofit hospitals must have a written financial assistance policy, and each hospital sets its own income limits. None of the three representatives could quote a limit on the phone, so ask for the written policy and application. Cleveland Clinic's site puts its limit at 400% of the federal poverty guidelines for Ohio residents.
 4. **Ask about a self-pay or prompt-pay discount, and the deadline.** The discounts were the most concrete thing we heard: 50% uninsured at Advocate, 20% prompt pay at HCA (offered by email in the first 72 hours), and 35% at Cleveland Clinic for paying in full before care, per its site. They come with conditions, like having no insurance or paying on the first bill.
 5. **If you can't pay in full, ask for an interest-free payment plan.** All three offered one. Cleveland Clinic's example was $150 over six months; HCA said no interest or fees.
