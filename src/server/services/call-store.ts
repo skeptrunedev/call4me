@@ -547,9 +547,9 @@ export function callStore(db: D1Database) {
       await db.prepare(`UPDATE calls SET audio_lost_at = ? WHERE id = ? AND audio_lost_at IS NULL`).bind(at, id).run();
     },
 
-    /** The business put the call on hold at `at`. */
+    /** The business put the call on hold at `at`. Not once the call is billed: a start written late (the session's writeHolds) would leave a hold open on it. */
     async holdStarted(id: string, at: number): Promise<void> {
-      await db.prepare(`UPDATE calls SET hold_since = ? WHERE id = ? AND hold_since IS NULL`).bind(at, id).run();
+      await db.prepare(`UPDATE calls SET hold_since = ? WHERE id = ? AND hold_since IS NULL AND ended_at IS NULL`).bind(at, id).run();
     },
 
     /** The hold that started at hold_since ended at `at`. */

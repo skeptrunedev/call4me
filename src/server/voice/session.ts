@@ -419,6 +419,10 @@ export class VoiceSession extends DurableObject<Env> {
   private answers: { id: string; question: string; answer: string }[] = [];
   /** The limit last put on the call's row (publishLimit), so a heartbeat that changes nothing writes nothing. */
   private publishedLimit: number | null = null;
+  /** Hold changes not yet written to the call's row, oldest first (writeHolds), and the write under way. */
+  private holdWrites: HoldChange[] = [];
+  private holdWriting: Promise<void> = Promise.resolve();
+  private holdWritesSaved = false;
   private framesIn = 0;
   /** Frames in a row from pickup too short to be PCMU (FOREIGN_FRAMES), until a full one shows it is. */
   private shortFrames = 0;
@@ -755,6 +759,11 @@ export class VoiceSession extends DurableObject<Env> {
     if (this.liveStartedAt) return;
     const s = await this.load();
     if (!s || !(await this.ctx.storage.get('liveStarted'))) return;
+    // Hold changes the instance before the restart couldn't write, before the hold is read back.
+    const saved = (await this.ctx.storage.get<HoldChange[]>('holdWrites')) ?? [];
+    this.holdWrites = [...saved, ...this.holdWrites];
+    this.holdWritesSaved ||= saved.length > 0;
+    if (this.holdWrites.length) await this.writeHolds(s.callId);
     const row = await callStore(this.env.DB).byId(s.callId);
     if (!row?.answered_at || !ACTIVE.includes(row.status)) return;
     this.answered = true;
@@ -2747,6 +2756,7 @@ export class VoiceSession extends DurableObject<Env> {
     this.count('alarm');
     const s = await this.load();
     if (!s || this.ended) return;
+    if (this.holdWrites.length) await this.writeHolds(s.callId);
     const now = Date.now();
     if (!this.phone) {
       await this.recoverStream(s, now);
@@ -2902,12 +2912,40 @@ export class VoiceSession extends DurableObject<Env> {
     const s = this.setup;
     const callId = s?.callId;
     if (!change || !s || !callId) return;
-    const db = callStore(this.env.DB);
-    const write = change.type === 'start' ? db.holdStarted(callId, change.at) : db.holdEnded(callId, change.at);
-    write.catch((err) => console.warn('hold write failed', callId, String(err)));
+    this.holdWrites.push(change);
+    void this.writeHolds(callId);
     this.mark(change.type === 'start' ? `on hold (${holdKind(this.hold.byPerson())})` : `off hold after ${change.seconds}s`);
     // A hold that starts with the time limit already close may be short of credits for it.
     if (change.type === 'start') void this.warnBeforeLimit(s).catch((err) => console.warn('low credit check failed', callId, String(err)));
+  }
+
+  /**
+   * The hold changes not yet on the call's row, written in order, one at a time: a start lands only
+   * on a row with no hold under way, so an end that failed would make the next start a no-op and
+   * count everything between as hold. One that fails stays queued, with those after it, and is tried
+   * again at the next heartbeat, with the next change, at a restart and at teardown. Kept in storage
+   * while any is queued, for a restart to pick up. A D1 overload on Dec 21 failed three of
+   * call_u2lz774q1zd1ymbi's hold ends, and its row counted 207s on hold for about 90.
+   */
+  private writeHolds(callId: string): Promise<void> {
+    this.holdWriting = this.holdWriting.then(async () => {
+      const db = callStore(this.env.DB);
+      while (this.holdWrites.length) {
+        const change = this.holdWrites[0];
+        try {
+          await (change.type === 'start' ? db.holdStarted(callId, change.at) : db.holdEnded(callId, change.at));
+        } catch (err) {
+          console.warn('hold write failed; trying again', callId, `${this.holdWrites.length} queued`, String(err));
+          await this.ctx.storage.put('holdWrites', this.holdWrites);
+          this.holdWritesSaved = true;
+          return;
+        }
+        this.holdWrites.shift();
+      }
+      if (this.holdWritesSaved) await this.ctx.storage.delete('holdWrites');
+      this.holdWritesSaved = false;
+    }).catch((err) => console.warn('hold writes not saved', callId, String(err)));
+    return this.holdWriting;
   }
 
   /** The call's limit `limitAt` and price on its row (callStore.publishLimit), once per change. A failed write is tried again at the next alarm. */
@@ -3146,6 +3184,8 @@ export class VoiceSession extends DurableObject<Env> {
     if (this.playout.total.gaps) this.mark(`caller audio ran dry ${this.playout.total.gaps} times in all (${Math.round(this.playout.total.gapMs)}ms of speech lost)`);
     console.log('call session ending:', reason);
     const s = await this.load();
+    // The bill at hangup reads the row's hold: a change still queued goes in first when we can.
+    if (s && this.holdWrites.length) await this.writeHolds(s.callId);
     if (s?.controlId && reason !== 'hangup webhook') {
       // Our side is ending the call: say why before the hangup webhook finishes the row.
       await callStore(this.env.DB).hangingUp(s.callId, reason).catch((err) => console.warn('end reason', String(err)));
