@@ -23,13 +23,16 @@ const BridgeInstructions: FC = () => (
         one-minute trigger.
       </li>
       <li>
-        Ask Instinct to add a row below the headers in your copy: <code>new | business | phone | goal | general | questions: what to ask | | | |</code>. The script places
-        the call through call4me and writes the call_id, outcome and transcript back to the row. Ask Instinct to read the row later and summarize the result.
+        Add a row below the headers in your copy (use Google Sheets on your phone or desktop):{' '}
+        <code>new | business | phone | goal | general | questions: what to ask | | | |</code>. The script places the call through call4me and writes the call_id,
+        outcome and transcript back to the row. Ask Instinct to read the row later and summarize the result.
       </li>
     </ol>
     <p class="small muted">
-      Instinct can write to Google Sheets through its connected Google Workspace accounts. It would not submit a call form, open a call link, or connect a custom MCP
-      server on our test account. See the <a href="/blog/instinct-ai-phone-calls">Instinct phone calls guide</a> for the full test notes and limits.
+      Instinct's assistant can read and edit Google Sheets, but it has a hard limit on initiating calls: once it learns a sheet row starts a call it may refuse to add
+      the row, and plain text like "use call4me and call 2487614355" will not place a call by itself. Add the row yourself for reliable calls. Instinct can read the
+      completed row and report the outcome. It would not submit a call form, open a call link, or connect a custom MCP server on our test account. See the{' '}
+      <a href="/blog/instinct-ai-phone-calls">Instinct phone calls guide</a> for the full test notes and limits.
     </p>
   </div>
 );

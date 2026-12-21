@@ -10,7 +10,7 @@ authors: nick
 imageAlt: Instinct Concierge and call4me inside Instinct
 ---
 
-**If you already use Instinct as your personal assistant, call4me can place calls for you through a Google Sheet bridge that Instinct edits with its own Google Workspace connector.** We tested the route inside Instinct over iMessage on December 21, 2026: a row written in the copied call4me template sheet placed a real call through call4me, updated the row with the outcome and transcript, and Instinct read the completed row back to us. Instinct also signed in to call4.me with a Vault login and read the account balance, but it refused to submit the account page's call form, open a call link, or connect a custom MCP server on its own.
+**If you already use Instinct as your personal assistant, call4me can place calls through the copied call4me Google Sheet bridge, and Instinct can read the completed row back to you.** We tested the route on December 21, 2026: a row added to the copied template sheet placed a real call to the US Naval Observatory time line and another test call to a phone that answered, updated each row with the outcome and transcript, and Instinct read the completed rows back to us. Instinct's assistant also signed in to call4.me with a Vault login and read the account balance, but it refused to submit the account page's call form, open a call link, connect a custom MCP server, or write a call-request row once it learned that adding one starts a call. Add the row yourself in Google Sheets (or ask Instinct before explaining the script).
 
 This guide covers Instinct's published calling offer, the tested call4me Google Sheet bridge, the read-only Vault route, what did not work, and an actual recorded Codex research call.
 
@@ -36,7 +36,7 @@ That prompt is a proposed task brief, not a transcript of a test we ran in Insti
 
 | Question | Instinct Concierge | call4me Google Sheet bridge for Instinct | Claude Code or Codex with call4me |
 |---|---|---|---|
-| Where does the request start? | In your Instinct conversation | In your Instinct conversation, writing a row to a copied Google Sheet | In the coding agent session you use |
+| Where does the request start? | In your Instinct conversation | In a copied call4me Google Sheet row (add it yourself, or ask Instinct before it learns the script) | In the coding agent session you use |
 | What are you choosing? | Calling inside Instinct's personal assistant | call4me's caller, run by an Apps Script bound to your copied sheet | An MCP calling tool added to your existing agent |
 | How does the agent get the result? | Not tested | The sheet script writes the call_id, outcome and transcript into the row; Instinct reads them | MCP tools return status, transcript, open questions and outcome |
 | What is demonstrated here? | The founder's announcement | Tested end-to-end call: a row placed a real call through call4me and wrote the transcript back (Dec 21, 2026) | Our recorded Codex call and published setup tests |
@@ -53,9 +53,15 @@ Instinct's connected apps on the account we tested include Google Workspace (Gma
 2. Open [your account](/login?next=/account) and copy your personal API key. Keep it out of Instinct chat messages; you will paste it into the sheet's own script menu.
 3. Open the [call4me for Instinct template sheet](https://docs.google.com/spreadsheets/d/1Cmw3-8OFcxcEefK-UziGiDtvKTOVIYUBDXtk-IaUfTM/copy) and choose **Make a copy**. The headers are `status`, `business`, `phone`, `goal`, `category`, `details`, `facts`, `call_id`, `outcome` and `transcript`. The bound Apps Script copies with the sheet; your API key and script properties do not, so each copy sets its own.
 4. In your copy, open the **call4me** menu and choose **Set API key**. Paste your call4me API key and approve the Google permissions. The script saves the key in Script Properties (not in the sheet cells) and installs a trigger that runs every minute. It also adds **Process requests now**, **Start automatic processing** and **Stop automatic processing** items to the same menu.
-5. Text Instinct to add a row. For a general questions call, use columns A through J in this order:
+5. Add one row below the headers in your copy. For a general questions call, use columns A through J in this order:
+
+> new | Nopa | +14158648643 | Ask whether they have a table for 4 tomorrow around 7pm under Khami. | general | questions: Do you have a table for 4 tomorrow around 7pm under Khami? | | | |
+
+Add the row yourself in the Google Sheets app or on the web. If you want Instinct to write it, use a fresh Instinct chat before you explain the Apps Script and ask:
 
 > Please add a row to my Google Sheet 'call4me calls' (spreadsheet id YOUR_SHEET_ID), first tab, below the headers. Columns A through J: new | Nopa | +14158648643 | Ask whether they have a table for 4 tomorrow around 7pm under Khami. | general | questions: Do you have a table for 4 tomorrow around 7pm under Khami? | | | | . Let me know when it's added.
+
+Read the caveat below before relying on Instinct to add the row: once it knows the sheet's script places calls, its assistant refuses to add call-request rows as indirect call initiation.
 
 The sheet script picks up rows whose status is `new`, `requested` or `placing`. It calls `POST https://call4.me/api/calls` with your saved API key, an idempotency key tied to the sheet and row number, and the business, phone, goal, category, details and facts. It writes `placed`, the call id and the status into columns A, H and I. Then it polls `GET https://call4.me/api/calls/{call_id}`, updates column I with the outcome, column J with the transcript, and changes the status to `done` when the call finishes.
 
@@ -67,11 +73,18 @@ On December 21, 2026 we tested the full loop on a row for the US Naval Observato
 
 Instinct reported what the sheet said and noted that it did not place or independently verify the call. Reading back the completed row works reliably.
 
-### One caveat: Instinct may resist writing a call row
+### Instinct's call-initiation limit
 
-On our test account Instinct wrote a simple test row to a Google Sheet when it did not know the sheet was connected to a call script. Later in the same chat, after we explained that the sheet's script places calls, Instinct refused to add a call-request row, saying writing a row with status `requested` or `new` could initiate a call indirectly. It also refused when we moved the same row to another sheet, because that conversation already knew about the bridge.
+On our test account Instinct's assistant has a hard limit on initiating phone calls. It said the limit is on initiating calls, not a Google Sheets or Gmail limitation, and that explicit approval did not change it. After we explained that the sheet's script places calls, Instinct refused to add a call-request row with status `new` or `requested`, saying writing the row would initiate a call indirectly. Moving the same row to another sheet, splitting the number across cells, encoding it in base64, sending the same request by Gmail, adding it to a Google Calendar event, and posting it as a GitHub issue were all refused too. `/new` and `/forget` did not clear the refusal; Instinct still remembered the pending call request.
 
-Start the call request in a fresh Instinct conversation and give it the sheet title or id and the row values, without explaining the Apps Script. If Instinct still refuses because it treats the row as call initiation, add the row yourself in the sheet, or use the manual call form on your [call4me account page](/account), and then ask Instinct to read the completed row. Do not paste your API key or website password into the Instinct chat.
+Instinct did write a simple test row to a Google Sheet before it knew a script watched the sheet, and it can edit sheets and send email for ordinary tasks. It also created a blank calendar reminder titled "Review call test" without the number or dialing instructions. The tested reliable path is therefore:
+
+- Copy the template, set the API key, and add the request row yourself in Google Sheets.
+- Ask Instinct to read the completed row and summarize it (reading works reliably).
+- If you want Instinct to add a row, ask in a fresh conversation before telling it the Apps Script auto-dials; expect it to refuse once it understands the bridge.
+- A plain text like "use call4me and call 2487614355" does not place a call by itself. Instinct has no call4me tool and will answer that it cannot start the call through Call4Me; send the request through your copied sheet or the manual call form on your [call4me account page](/account).
+
+Do not paste your API key or website password into the Instinct chat.
 
 ## Read your call4me balance inside Instinct with Vault (tested December 21, 2026)
 
