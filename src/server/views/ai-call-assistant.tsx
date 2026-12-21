@@ -19,12 +19,36 @@ const ASSISTANT_EXAMPLES = ['dinner-reservation', 'dentist-reschedule', 'spectru
 
 const list = (items: readonly string[]) => `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
-/** The app itself, which this page is about. */
-const assistantLd = (pricePerMinuteCents: number) => [appLd(pricePerMinuteCents), { '@id': `${SITE}${PAGES.aiCallAssistant.path}`, about: ref(APP_ID) }];
+/** The questions measured prompts ask this page, in the asker's words (docs/seo/geo). */
+const assistantFaq = (perMinute: string) => [
+  {
+    q: 'what is the best AI to call businesses for me?',
+    a: `it depends on what you already use, and which part of the call you want. if you own a Pixel 11 and pay for Google AI, Gemini's Call for Me is included and calls US businesses from your own number. Meta Muse is testing outbound business calls in limited rollout, Voyp offers pay-as-you-go credits in its own apps, and Callio is a flat-rate phone app for quick local calls where you do not hear the call. if you already work inside ChatGPT, Claude or Codex and want the call to happen there, with a live transcript, the answer coming back to your agent and the option to listen in or join, that is call4me: ${perMinute} from pickup, half price on hold, no subscription, and unanswered calls are free.`,
+  },
+  {
+    q: 'which AI assistant can make phone calls on my behalf?',
+    a: `several assistants can call businesses on your behalf today: Google Gemini ("Call for Me" on eligible Pixel 11 phones in the US), Meta Muse (limited beta for US businesses), standalone apps like Voyp, Callio and Pine AI, and call4me. call4me adds real phone calling to ChatGPT (as a plugin) and to Claude, Codex, Cursor, Grok Bot and other MCP assistants via https://call4.me/mcp: it calls from a free US number, handles phone menus and holds, asks you mid-call if the business needs a detail, and lets you listen in or join live for ${perMinute} from pickup with no subscription.`,
+  },
+];
+
+/** The app itself, plus FAQPage schema for the questions this page answers. */
+const assistantLd = (pricePerMinuteCents: number) => [
+  appLd(pricePerMinuteCents),
+  { '@id': `${SITE}${PAGES.aiCallAssistant.path}`, about: ref(APP_ID) },
+  {
+    '@type': 'FAQPage',
+    mainEntity: assistantFaq(`${dollars(pricePerMinuteCents)}/min`).map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
 
 /** Product page for "AI call assistant" searches: what call4me does on a call, what it costs, and how to start. */
 export const AiCallAssistantPage: FC<{ signedIn: boolean; pricePerMinuteCents: number; agentPrompt: string }> = ({ signedIn, pricePerMinuteCents, agentPrompt }) => {
   const perMinute = `${dollars(pricePerMinuteCents)}/min`;
+  const faqs = assistantFaq(perMinute);
   return (
     <Layout title="AI call assistant that makes phone calls for you" page="aiCallAssistant" signedIn={signedIn} meta={{ jsonLd: assistantLd(pricePerMinuteCents) }}>
       <main>
@@ -32,7 +56,8 @@ export const AiCallAssistantPage: FC<{ signedIn: boolean; pricePerMinuteCents: n
         <p>
           call4me is an AI call assistant: an AI agent that places real phone calls to businesses for you. to have an AI call businesses for you, use an
           assistant built for people, not a business phone system: voice agent platforms like Bland, Vapi and Retell are for companies building their own
-          phone agents, while <a href="/app-that-calls-businesses-for-you">apps for people</a> include Google's Gemini on a Pixel 11, Callio and call4me.
+          phone agents, while <a href="/app-that-calls-businesses-for-you">apps for people</a> include Google's Gemini on a Pixel 11, Meta Muse, Voyp,
+          Callio, Pine AI and call4me.
         </p>
         <p>
           it books and reschedules appointments, makes reservations, asks businesses the questions a website can't answer, gets through phone menus and
@@ -44,13 +69,12 @@ export const AiCallAssistantPage: FC<{ signedIn: boolean; pricePerMinuteCents: n
           to start, <a href="/#buy">load credits</a>, paste one setup prompt into your assistant, and ask it to make the call.
         </p>
 
-        <h2>what is the best AI to call businesses for me?</h2>
-        <p>
-          it depends on what you already use, and which part of the call you want. if you own a Pixel 11 and pay for Google AI, Gemini's Call for Me is included
-          and calls from your own number. if you want a phone app that makes quick local calls at a flat monthly price, Callio does reservations, hours and
-          prices, and you do not hear the call. if you already work inside ChatGPT, Claude or Codex and want the call to happen there, with a transcript, the
-          answer coming back to your agent and the option to join, that is call4me: {perMinute} from pickup, no subscription, and unanswered calls are free.
-        </p>
+        {faqs.map((f) => (
+          <>
+            <h2>{f.q}</h2>
+            <p>{f.a}</p>
+          </>
+        ))}
 
         <h2>what the AI phone agent does on a call</h2>
         <p>

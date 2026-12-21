@@ -284,7 +284,8 @@ export const BlogPost: FC<{
   commentValues?: Record<string, string | undefined>;
   commentError?: string;
   agentPrompt: string;
-}> = ({ signedIn, supporter, post, older, newer, related, engagement, liked, comments, unlocked, commentValues = {}, commentError, agentPrompt }) => {
+  noindex?: boolean;
+}> = ({ signedIn, supporter, post, older, newer, related, engagement, liked, comments, unlocked, commentValues = {}, commentError, agentPrompt, noindex = false }) => {
   const staticPage = Boolean(useStaticRender());
   const v = (k: string) => commentValues[k] ?? '';
   const [introduction, sections] = splitIntroduction(post.html);
@@ -300,6 +301,7 @@ export const BlogPost: FC<{
       page="blog"
       path={here}
       signedIn={signedIn}
+      noindex={noindex}
       meta={{
         description: post.description,
         type: 'article',
@@ -477,7 +479,7 @@ export const BlogPost: FC<{
       <div data-site-comments aria-busy={staticPage ? 'true' : undefined}>
         {staticPage ? <p class="small muted">loading comments</p> : <BlogComments comments={comments} />}
       </div>
-      {staticPage && <noscript><p><a href={`${here}?live=1#comments`}>view current comments and likes</a></p></noscript>}
+      {staticPage && <noscript><p><a href={`${here}?live=1#comments`} rel="nofollow">view current comments and likes</a></p></noscript>}
       {commentError && <p class="err">{commentError}</p>}
       <form class="form" method="post" action={`${here}/comments`}>
         <div class="row">

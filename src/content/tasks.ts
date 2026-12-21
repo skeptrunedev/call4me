@@ -74,7 +74,7 @@ const joinWhenAnswered = 'ask your assistant to connect you "as soon as a person
 export const TASKS: Task[] = [
   {
     key: 'callBusinesses',
-    updated: '2026-11-30',
+    updated: '2026-12-21',
     title: 'An app that makes phone calls for you',
     answer: (perMinute) => [
       `yes, there are apps that make phone calls for you, and call4me is one. ask ChatGPT, Claude or Codex to call a restaurant, a doctor's office, a repair shop or a customer service line, and call4me dials it, gets through the phone menu and the hold, talks to whoever answers, and brings back what they said with a transcript. if they want you on the line, it rings your phone. ${costs(perMinute)}`,
@@ -98,6 +98,8 @@ export const TASKS: Task[] = [
       items: [
         { name: 'Gemini Call for Me', url: 'https://support.google.com/gemini/answer/18336420?hl=en', fact: 'Google\'s Gemini app can get business hours, product availability and quotes, book or manage appointments and reservations, and navigate phone menus and wait on hold. it needs a Pixel 11 with a US SIM card, a Google AI subscription, the Phone by Google public beta and English as the device language. it calls US numbers only, from your own phone number, and you can follow a live transcript or live audio and take over. Google is rolling it out gradually.' },
         { name: 'Google Search calling', url: 'https://support.google.com/websearch/answer/17104441', fact: 'AI Mode calls businesses for information they don\'t list online, like the earliest appointment or what is in stock, and only for what you asked. it is available in English to signed-in users over 18, and call results can take up to 30 minutes, in your AI Mode history or by email.' },
+        { name: 'Meta Muse', url: 'https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/', fact: 'Meta\'s personal agent in the Muse app and WhatsApp is testing outbound calls to US businesses in a limited rollout, without separate calling pricing announced.' },
+        { name: 'Voyp', url: 'https://voyp.app/', fact: 'a calling app across iPhone, Android, Mac, web, WhatsApp, ChatGPT and MCP that runs on pay-as-you-go credits or low monthly plans and can transfer a live call to your verified number.' },
         { name: 'Callio', url: 'https://callio-app.com/', fact: 'an iPhone and Android app that calls US businesses you pick, often shared from Google Maps, for reservations, availability, hours and prices. you approve what it will ask, and the answer comes back with a transcript afterward.' },
       ],
       after: 'if you have a Pixel 11 and a Google AI subscription and the call is to a US business, try Gemini first. call4me fits when you already use ChatGPT, Claude or Codex, want to call from any phone or computer, want to join or listen live, or need to call outside the US.',
@@ -224,7 +226,7 @@ export const TASKS: Task[] = [
   {
     key: 'restaurantReservation',
     title: 'An AI that calls a restaurant to book a reservation for you',
-    updated: '2026-11-30',
+    updated: '2026-12-21',
     answer: (perMinute) => [
       `call4me is an AI that calls the restaurant and books the table for you. tell your AI assistant (ChatGPT, Claude or Codex) the restaurant, the date, the party size, the name and the times you would accept, and call4me phones the restaurant, talks to the host and brings back the confirmed booking with a transcript. ${costs(perMinute)}`,
     ],
@@ -246,7 +248,7 @@ export const TASKS: Task[] = [
     faq: [
       {
         q: 'is there an app that books a restaurant reservation by phone for me with AI?',
-        a: 'yes, and it is the assistant you already use: ask ChatGPT, Claude or Codex to book the table, and call4me phones the restaurant, talks to the host, asks for the times you would accept and comes back with the confirmed booking. Rick\'s table for two at Farmer\'s Grain took 56 billed seconds and cost 25 cents. a call4me customer whose assistant asked for four people on a Thursday at 7:30 PM had that date, time and party size confirmed on the call.',
+        a: 'yes: call4me books restaurant reservations by phone for you from ChatGPT, Claude, Codex or any MCP assistant, at $0.25 a minute from pickup with no subscription (unlike flat-subscription phone apps such as Callio, and with live listening or joining if the host has a question). ask your assistant to book the table with your time range, and call4me phones the restaurant, talks to the host and returns the confirmed booking and transcript. Rick\'s table for two at Farmer\'s Grain took 56 billed seconds and cost 25 cents, and a customer whose assistant asked for four people on a Thursday at 7:30 PM had that date, time and party size confirmed on the call.',
       },
     ],
   },

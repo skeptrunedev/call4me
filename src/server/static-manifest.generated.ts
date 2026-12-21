@@ -28,12 +28,12 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/ai-call-assistant": {
     "html": "/__pages/9c2cf5350f943d84.html",
     "markdown": "/__pages/9c2cf5350f943d84.md",
-    "tokens": 3257
+    "tokens": 3449
   },
   "/app-that-calls-businesses-for-you": {
     "html": "/__pages/1d754aa507f67b2f.html",
     "markdown": "/__pages/1d754aa507f67b2f.md",
-    "tokens": 3586
+    "tokens": 3704
   },
   "/hold-for-me": {
     "html": "/__pages/ba822c49c148d1be.html",
@@ -53,7 +53,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/book-restaurant-reservation": {
     "html": "/__pages/3dba287a8c818da2.html",
     "markdown": "/__pages/3dba287a8c818da2.md",
-    "tokens": 2298
+    "tokens": 2350
   },
   "/call-customer-service": {
     "html": "/__pages/83c8be2160d0ee48.html",
@@ -88,12 +88,12 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/mcp": {
     "html": "/__pages/88fe637beab867e2.html",
     "markdown": "/__pages/88fe637beab867e2.md",
-    "tokens": 3261
+    "tokens": 3307
   },
   "/rules": {
     "html": "/__pages/933053fc294245bb.html",
     "markdown": "/__pages/933053fc294245bb.md",
-    "tokens": 1394
+    "tokens": 1397
   },
   "/privacy": {
     "html": "/__pages/0ece7f7c306b4cf6.html",
@@ -923,7 +923,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/claude-phone-calls": {
     "html": "/__pages/2bca3a76156714dc.html",
     "markdown": "/__pages/2bca3a76156714dc.md",
-    "tokens": 4216
+    "tokens": 4343
   },
   "/blog/cursor-phone-calls": {
     "html": "/__pages/78808eaa7cd9eba5.html",
@@ -1303,7 +1303,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/twilio-mcp-phone-calls": {
     "html": "/__pages/08398e894029722b.html",
     "markdown": "/__pages/08398e894029722b.md",
-    "tokens": 4175
+    "tokens": 4352
   },
   "/blog/instinct-ai-phone-calls": {
     "html": "/__pages/7d8b01a75a9d6b95.html",

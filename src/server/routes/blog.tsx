@@ -178,6 +178,7 @@ async function render(c: AppContext, slug: string, extra: { commentValues?: Reco
       comments={comments}
       unlocked={!post.paid || who.unlocked}
       agentPrompt={postPrompt(origin(c), key, post.slug, post.title)}
+      noindex={c.req.query('live') !== undefined}
       {...extra}
     />,
     status,

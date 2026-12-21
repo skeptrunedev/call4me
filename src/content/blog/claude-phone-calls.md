@@ -4,13 +4,15 @@ seoTitle: "Can Claude make phone calls? Connector setup"
 subtitle: Claude on the web, in Claude Desktop and in the mobile apps can place phone calls once you add a calling MCP server as a custom connector. Here are the steps from Anthropic's docs, the plan limits, and a first prompt that checks the connection before anything dials.
 description: "Claude can't dial a phone number on its own. Add call4me as a custom connector at https://call4.me/mcp and Claude can place real phone calls from a chat."
 date: 2026-10-13
-updated: 2026-11-02
+updated: 2026-12-21
 tags: claude, mcp, custom connector, ai phone assistant
 authors: nick
 imageAlt: Claude adds call4me as a custom connector, places a phone call, and reports the outcome in the chat
 ---
 
-**Claude can't dial a phone number on its own, but it can place real phone calls once you add call4me as a custom connector.** Claude's [voice mode](https://support.claude.com/en/articles/11101966-use-voice-mode) is a spoken conversation with Claude, not a call to someone else. To have Claude call a business, go to **Customize > Connectors**, click **+ Add**, then **Add custom connector**. Name it call4me, enter `https://call4.me/mcp`, and click **Continue** through the authentication review, then **Add**. Sign in to call4me in your browser, turn the connector on in your chat, and ask Claude to call a business with a goal and clear limits. A voice caller handles the conversation; Claude follows the status and transcript through tools and tells you what happened.
+**Claude can't dial a phone number on its own, but it can place real phone calls once you connect [call4me](/mcp) (`https://call4.me/mcp`) as a custom MCP connector, with no Twilio account or voice pipeline required.** Claude's [voice mode](https://support.claude.com/en/articles/11101966-use-voice-mode) is a spoken conversation with Claude, not a call to someone else. With call4me connected, Claude uses `call4me_place_call`, `call4me_get_call` and `call4me_connect_me` to phone businesses from a free US number, get through phone menus and holds, relay mid-call questions back to your chat, or ring your phone to join live, billed at **$0.25/min from pickup** (half price on hold, unanswered calls free, prepaid credits from $10, no subscription).
+
+To add call4me in claude.ai or Claude Desktop, go to **Customize > Connectors**, click **+ Add**, then **Add custom connector**. Name it call4me, enter `https://call4.me/mcp`, and click **Continue** through the authentication review, then **Add**. Sign in to call4me in your browser, turn the connector on in your chat, and ask Claude to call a business with a goal and clear limits. A voice caller handles the conversation; Claude follows the status and transcript through tools and tells you what happened.
 
 In Claude Code, it's one command: `claude mcp add --scope user --transport http call4me https://call4.me/mcp`, then run `/mcp`, pick call4me, and choose authenticate.
 

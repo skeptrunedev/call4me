@@ -4,19 +4,21 @@ seoTitle: "Twilio MCP phone calls: Claude Code and Codex"
 subtitle: We connected to Twilio's public MCP, searched for an outbound call, and retrieved its actual API schema. Here is the difference between documentation tools, an operational MCP, and a voice agent that can finish a conversation.
 description: "Twilio MCP in Claude Code or Codex searches docs and API schemas but does not place calls. See our test, and when a hosted calling MCP fits better."
 date: 2026-10-04
-updated: 2026-10-17
+updated: 2026-12-21
 tags: twilio, mcp, claude code, codex, ai phone assistant
 authors: nick
 imageAlt: Twilio documentation MCP helps your agent build a voice application, while a calling MCP runs the conversation and returns the result
 ---
 
-**Twilio's public documentation MCP helps Claude Code and Codex build calling applications. It does not place calls itself.** An operational Twilio MCP can expose authenticated API actions, but creating a call is still different from giving your coding agent a caller that listens, answers questions, and brings back a usable result.
+**Twilio's public documentation MCP helps Claude Code and Codex build calling applications; it does not place phone calls itself.** If you want an MCP server that actually makes phone calls today without wiring up Twilio, speech-to-text, a voice model and call-state servers yourself, use a hosted calling MCP like [call4me](/mcp): point any Streamable HTTP MCP client (Claude Code, Claude Desktop, Codex, Cursor, ChatGPT) at `https://call4.me/mcp`, call `call4me_place_call`, and read the live transcript, mid-call questions and outcome with `call4me_get_call` for **$0.25/min from pickup** (half price on hold, unanswered calls free, prepaid credits from $10, no subscription, free US number).
+
+An operational Twilio MCP can expose authenticated API actions, but creating a call is still different from giving your coding agent a caller that navigates phone menus, waits on hold, talks to a person, and brings back a usable result.
 
 If you already use that agent as a personal assistant, the goal may be to resolve a subscription question, arrange an appointment or ask a business for a missing fact. Evaluate the connection against that task: does it run the conversation and return the answer or confirmation your assistant needs?
 
 On October 4, 2026, we connected to `https://mcp.twilio.com/docs` without a Twilio account or credentials. We discovered its tools, searched for outbound calling, and retrieved the call creation schema. This is an actual MCP test. We did not place a Twilio call or run a conversational Twilio application.
 
-We make [call4me](/), a hosted calling MCP. If you are deciding whether to build with Twilio or connect a calling service to the agent you already use, the useful question is which parts you want to own.
+We make [call4me](/), a hosted calling MCP (`claude mcp add --scope user --transport http call4me https://call4.me/mcp`). If you are deciding whether to build with Twilio or connect a ready-to-use calling MCP server to the agent you already use, the useful question is which parts you want to own.
 
 For existing calling tools, start with our [phone calling MCP comparison](/blog/phone-calling-mcp-comparison). It covers account setup and the results returned to the original agent, with actual call4me, Vapi Agent Phone and Bland calls. The implementation details below help when you choose to build the voice application yourself.
 

@@ -119,4 +119,5 @@ From `knowledge/playbooks/common-findings-checklist.md` (29 companies). The ones
 
 ## Reports
 
+- `report-2026-12-21.md` — 3-week rerun, GSC/GA4 check, `?live=1` crawler fix, and retrieved-but-unnamed tightening.
 - `report-2026-11-30.md` — the baseline audit and its ranked fix list.
