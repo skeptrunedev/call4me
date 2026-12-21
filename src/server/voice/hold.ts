@@ -393,7 +393,7 @@ export class HoldMeter {
     // ASCII only, so a Japanese agent back from a hold never counted as speech, and freee's support
     // desk billed 17 minutes of conversation as hold, running the call past its time limit.
     // Or the part of it heard so far: our caller speaking over the recording cuts its sentence short.
-    if (this.heardBefore(sentence)) {
+    if (this.heardBefore(sentence, !finished && !/[.?!…]\s*$/.test(sentence))) {
       this.speechAt = null;
       return null;
     }
@@ -442,10 +442,18 @@ export class HoldMeter {
     return null;
   }
 
-  /** Whether this sentence of theirs, whole or the part heard so far, was heard on hold before: a recording going round. */
-  private heardBefore(sentence: string): boolean {
+  /**
+   * Whether this sentence of theirs, whole or the part heard so far, was heard on hold before: a
+   * recording going round. A sentence still coming in (`open`) and too short to tell yet counts
+   * while it is how one heard before begins: the first word of Staples' "We apologize for the delay,
+   * your call will be answered momentarily" came in over our caller, counted as someone talking, and
+   * the next word, once our caller was done, took its question for an answer to them. The hold ended
+   * twice in 14 minutes of that loop (call_8r7bc4worqtb7ixh, Dec 21).
+   */
+  private heardBefore(sentence: string, open: boolean): boolean {
     const words = wordsOf(sentence);
-    if (words.split(' ').length < REPEAT_WORDS) return false;
+    if (!words) return false;
+    if (words.split(' ').length < REPEAT_WORDS) return open && this.heard.some((heard) => `${heard} `.startsWith(`${words} `));
     return this.heard.some((heard) => ` ${heard} `.includes(` ${words} `));
   }
 
