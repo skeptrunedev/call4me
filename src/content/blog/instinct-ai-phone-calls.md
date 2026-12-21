@@ -12,7 +12,7 @@ imageAlt: Instinct Concierge and call4me inside Instinct
 
 **If you already use Instinct as your personal assistant, call4me can place calls through the copied call4me Google Sheet bridge, and Instinct can read the completed row back to you.** We tested the route on December 21, 2026: a row added to the copied template sheet placed a real call to the US Naval Observatory time line and another test call to a phone that answered, updated each row with the outcome and transcript, and Instinct read the completed rows back to us. Instinct's assistant also signed in to call4.me with a Vault login and read the account balance, but it refused to submit the account page's call form, open a call link, connect a custom MCP server, or write a call-request row once it learned that adding one starts a call. Add the row yourself in Google Sheets (or ask Instinct before explaining the script).
 
-This guide covers Instinct's published calling offer, the tested call4me Google Sheet bridge, the read-only Vault route, what did not work, and an actual recorded Codex research call.
+This guide covers Instinct's published calling offer, the tested call4me Google Sheet bridge, the read-only Vault route, what did not work, and an actual recorded Codex research call. For the general Google Sheet custom-integration pattern and the opaque code-word trick, see [how to get Instinct to use custom integrations through Google Sheets](/blog/instinct-google-sheet-custom-integrations).
 
 ## What is Instinct AI?
 

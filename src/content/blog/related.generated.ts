@@ -6,7 +6,7 @@ export const RELATED_METADATA = {
   "prompt": "task: sentence similarity | query: ",
   "recipe": "concise-title-specific-tags-shared-editorial-subject-v1",
   "minimumSimilarity": 0.6,
-  "sourceHash": "db6ac1ad2742ec5816f54d460659069e7f96e35323cfbfcbe3b9a9f6316fb47e"
+  "sourceHash": "d4b25dac2079045186afc0567b51d04a2f95266d347f4abc9b4087a04e61060f"
 };
 
 export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[]> = {
@@ -700,7 +700,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "salon-per-se-bellaire",
-      "similarity": 0.688542
+      "similarity": 0.688543
     },
     {
       "slug": "fresh-blades-barbershop-divisadero",
@@ -2983,7 +2983,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "san-francisco-oral-surgeon-consultation",
-      "similarity": 0.623343
+      "similarity": 0.623342
     },
     {
       "slug": "sabates-eye-centers-pediatric-eye-exam",
@@ -3171,7 +3171,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "inn-at-jim-thorpe-reservations": [
     {
       "slug": "ritz-carlton-bachelor-gulch-reservations",
-      "similarity": 0.670147
+      "similarity": 0.670148
     },
     {
       "slug": "booking-com-customer-service-number",
@@ -3240,6 +3240,40 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "cascaded-voice-stack-vs-gpt-live",
       "similarity": 0.718589
+    }
+  ],
+  "instinct-google-sheet-custom-integrations": [
+    {
+      "slug": "instinct-ai-phone-calls",
+      "similarity": 0.700203
+    },
+    {
+      "slug": "perplexity-phone-calls",
+      "similarity": 0.692529
+    },
+    {
+      "slug": "ai-apps-that-make-calls-for-you",
+      "similarity": 0.688427
+    },
+    {
+      "slug": "gemini-phone-calls",
+      "similarity": 0.681541
+    },
+    {
+      "slug": "vercel-ai-sdk-phone-calls",
+      "similarity": 0.681068
+    },
+    {
+      "slug": "grok-bot-template-troubleshooting",
+      "similarity": 0.680325
+    },
+    {
+      "slug": "agent-web-research-phone-calls-sf-private-dining",
+      "similarity": 0.679275
+    },
+    {
+      "slug": "meta-muse-ai-agent-phone-calls",
+      "similarity": 0.675778
     }
   ],
   "iphone-duo-in-stock": [
@@ -3542,7 +3576,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "pin-on-grand-reservations",
-      "similarity": 0.614578
+      "similarity": 0.614577
     },
     {
       "slug": "posada-real-los-condestables",
@@ -3682,7 +3716,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "mastra-mcp-phone-calls",
-      "similarity": 0.787283
+      "similarity": 0.787284
     },
     {
       "slug": "ai-apps-that-make-calls-for-you",
@@ -3734,7 +3768,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "meta-muse-first-task",
-      "similarity": 0.710196
+      "similarity": 0.710195
     },
     {
       "slug": "grok-bot-vs-meta-muse",
@@ -3880,7 +3914,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "mastra-mcp-phone-calls",
-      "similarity": 0.732185
+      "similarity": 0.732184
     }
   ],
   "n8n-mcp-phone-calls": [
@@ -4684,7 +4718,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "inn-at-jim-thorpe-reservations",
-      "similarity": 0.670147
+      "similarity": 0.670148
     },
     {
       "slug": "posada-real-los-condestables",
@@ -4808,7 +4842,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "salon-per-se-bellaire": [
     {
       "slug": "book-haircut-appointment",
-      "similarity": 0.688542
+      "similarity": 0.688543
     },
     {
       "slug": "fresh-blades-barbershop-divisadero",
@@ -4866,7 +4900,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "how-to-find-a-new-primary-care-doctor",
-      "similarity": 0.623343
+      "similarity": 0.623342
     },
     {
       "slug": "reschedule-dentist-appointment",
@@ -5217,7 +5251,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ps5-in-stock-near-me",
-      "similarity": 0.629199
+      "similarity": 0.6292
     },
     {
       "slug": "pokemon-30th-anniversary-cards-in-stock",
@@ -5255,7 +5289,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "walmart-customer-service-number",
-      "similarity": 0.665719
+      "similarity": 0.665718
     },
     {
       "slug": "best-buy-customer-service-number",
@@ -5355,7 +5389,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "ticketmaster-customer-service-number": [
     {
       "slug": "vivid-seats-customer-service-number",
-      "similarity": 0.697515
+      "similarity": 0.697516
     },
     {
       "slug": "best-buy-customer-service-number",
@@ -5722,7 +5756,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "n8n-mcp-phone-calls",
-      "similarity": 0.783161
+      "similarity": 0.78316
     },
     {
       "slug": "openclaw-phone-calls",
@@ -5829,7 +5863,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ticketmaster-customer-service-number",
-      "similarity": 0.697515
+      "similarity": 0.697516
     },
     {
       "slug": "best-buy-customer-service-number",
@@ -5891,7 +5925,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "suitsupply-customer-service",
-      "similarity": 0.665719
+      "similarity": 0.665718
     },
     {
       "slug": "best-buy-customer-service-number",

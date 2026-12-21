@@ -121,6 +121,7 @@ export const RELATED_TOPICS: Record<string, string[]> = {
   'hulu-customer-service-number': ['media-subscriptions'],
   'netflix-customer-service-number': ['subscription-cancellation', 'media-subscriptions'],
   'instinct-ai-phone-calls': ['agent-software'],
+  'instinct-google-sheet-custom-integrations': ['agent-software'],
   'irs-phone-number': ['personal-finance'],
   'junk-removal-cost': ['furniture-home-services'],
   'lawyer-consultation-fee': ['legal-business-paperwork'],

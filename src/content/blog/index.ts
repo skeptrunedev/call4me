@@ -182,6 +182,7 @@ import agentResearchPhoneCalls from './agent-web-research-phone-calls-sf-private
 import phoneCallingMcpComparison from './phone-calling-mcp-comparison.md';
 import cascadedVoiceStack from './cascaded-voice-stack-vs-gpt-live.md';
 import instinctPhoneCalls from './instinct-ai-phone-calls.md';
+import instinctGoogleSheetIntegrations from './instinct-google-sheet-custom-integrations.md';
 import t3CodePhoneCalls from './t3-code-phone-calls.md';
 import schedulePhoneCalls from './schedule-phone-calls-claude-code-codex.md';
 import aiPhoneTreeNavigation from './ai-phone-tree-navigation.md';
@@ -385,6 +386,7 @@ export const POST_SOURCES: PostSource[] = [
   { slug: 'ai-phone-tree-navigation', markdown: aiPhoneTreeNavigation },
   { slug: 'twilio-mcp-phone-calls', markdown: twilioMcpPhoneCalls },
   { slug: 'instinct-ai-phone-calls', markdown: instinctPhoneCalls },
+  { slug: 'instinct-google-sheet-custom-integrations', markdown: instinctGoogleSheetIntegrations },
   { slug: 'claude-code-phone-calls', markdown: claudeCodePhoneCalls },
   { slug: 'codex-phone-calls', markdown: codexPhoneCalls },
   { slug: 'agent-web-research-phone-calls-sf-private-dining', markdown: agentResearchPhoneCalls },
