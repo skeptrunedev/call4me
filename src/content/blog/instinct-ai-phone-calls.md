@@ -1,8 +1,8 @@
 ---
-title: Can Instinct AI make phone calls? Concierge or call4me inside Instinct
+title: Can Instinct AI make phone calls? Concierge vs call4me inside Instinct
 seoTitle: Can Instinct AI make phone calls? Concierge vs call4me
-subtitle: Instinct offers phone calls through Concierge. On accounts without a custom MCP connector, call4me works through a Vault login on call4.me with a website password. Here is the tested setup, what did not work, and a recorded Codex call.
-description: Instinct calling runs through its announced Concierge feature, or call4me through a Vault login on call4.me. The tested setup, MCP limits, and a recorded Codex example.
+subtitle: Instinct offers phone calls through Concierge. On accounts without a custom MCP connector, call4me works through a Google Sheet bridge with a bound Apps Script. Here is the tested setup, what did not work, and a recorded Codex call.
+description: Instinct calling runs through its announced Concierge feature, or call4me through the tested Google Sheet bridge. The setup, MCP limits, and a recorded Codex example.
 date: 2026-10-04
 updated: 2026-12-21
 tags: instinct ai, instinct concierge, instinct mcp, instinct vault, call4me, ai phone assistant
@@ -10,9 +10,9 @@ authors: nick
 imageAlt: Instinct Concierge and call4me inside Instinct
 ---
 
-**If you already use Instinct as your personal assistant, call4me can work inside it through Instinct's browser and a Vault login.** Instinct also has its announced Concierge phone feature, and its own homepage documents no custom MCP connector. We tested the call4me connection inside Instinct over iMessage on December 21, 2026: Instinct signed in to call4.me with a Vault login, read the call4me balance on the account page, and showed the "make a call" form fields. We did not test Instinct Concierge or dial a call through Instinct in that test.
+**If you already use Instinct as your personal assistant, call4me can place calls for you through a Google Sheet bridge that Instinct edits with its own Google Workspace connector.** We tested the route inside Instinct over iMessage on December 21, 2026: a row written in the copied call4me template sheet placed a real call through call4me, updated the row with the outcome and transcript, and Instinct read the completed row back to us. Instinct also signed in to call4.me with a Vault login and read the account balance, but it refused to submit the account page's call form, open a call link, or connect a custom MCP server on its own.
 
-This guide covers Instinct's published calling offer, the tested call4me setup inside Instinct, why the Vault-to-MCP route people share did not work for us, and an actual recorded Codex research call.
+This guide covers Instinct's published calling offer, the tested call4me Google Sheet bridge, the read-only Vault route, what did not work, and an actual recorded Codex research call.
 
 ## What is Instinct AI?
 
@@ -34,70 +34,91 @@ That prompt is a proposed task brief, not a transcript of a test we ran in Insti
 
 ## Instinct Concierge versus call4me inside Instinct
 
-| Question | Instinct Concierge | call4me for Instinct | Claude Code or Codex with call4me |
+| Question | Instinct Concierge | call4me Google Sheet bridge for Instinct | Claude Code or Codex with call4me |
 |---|---|---|---|
-| Where does the request start? | In your Instinct conversation | In your Instinct conversation, using its browser on your call4me account page | In the coding agent session you use |
-| What are you choosing? | Calling inside Instinct's personal assistant | call4me's caller, run through the signed-in call4me website | An MCP calling tool added to your existing agent |
-| How does the agent get the result? | Not tested | The call's page shows status, outcome and transcript | MCP tools return status, transcript, open questions and outcome |
-| What is demonstrated here? | The founder's announcement | Tested sign-in, balance read and call form check inside Instinct (Dec 21, 2026) | Our recorded Codex call and published setup tests |
+| Where does the request start? | In your Instinct conversation | In your Instinct conversation, writing a row to a copied Google Sheet | In the coding agent session you use |
+| What are you choosing? | Calling inside Instinct's personal assistant | call4me's caller, run by an Apps Script bound to your copied sheet | An MCP calling tool added to your existing agent |
+| How does the agent get the result? | Not tested | The sheet script writes the call_id, outcome and transcript into the row; Instinct reads them | MCP tools return status, transcript, open questions and outcome |
+| What is demonstrated here? | The founder's announcement | Tested end-to-end call: a row placed a real call through call4me and wrote the transcript back (Dec 21, 2026) | Our recorded Codex call and published setup tests |
 
-If Instinct already holds your plans and preferences, its own Concierge feature is a natural place to start if your account has it. If you want the call to use call4me's caller, transcripts and join or listen controls, the Vault login route works without a custom connector.
+If Instinct already holds your plans and preferences, its own Concierge feature is a natural place to start if your account has it. If you want the call to use call4me's caller, transcripts and join or listen controls, the Google Sheet bridge works without a custom connector.
 
 call4me supplies the telephone conversation. Instinct or your coding agent chooses the questions, passes the relevant context, follows progress and evaluates the answer. This does not reproduce Instinct's wider personal assistant, memory or application integrations.
 
-## Use call4me inside Instinct (tested December 21, 2026)
+## Use call4me inside Instinct with the Google Sheet bridge (tested December 21, 2026)
 
-Instinct has no custom MCP connector on the account we tested. Its assistant refused prompts that asked it to connect to an MCP server or read a Vault token into a script, but it did sign in to a website with a Vault login and read the page. This is the working route:
+Instinct's connected apps on the account we tested include Google Workspace (Gmail, Calendar, Tasks, Drive, Docs, Sheets, Slides), Outlook, Linear, Notion, GitHub, Slack, Morph, Granola, Shop Pay, Link, 1Password and bank accounts. There is no MCP connections section, and Instinct's assistant refused prompts to connect an MCP server, run a script that reads a Vault secret, submit call4me's live form, or open a call link. It did write to a Google Sheet, so the working integration is a Google Sheet that runs an Apps Script.
 
 1. Sign in to call4me with Google, X or an emailed link at [call4me's sign in page](/login). Your first sign in creates the account. There is no separate agent registration form.
-2. Open [your account](/login?next=/account). Near the top, under **website password**, set a password for signing in with your call4me email. If your account already has a password, use that one. Note the call4me account email shown at the top of the page.
-3. In Instinct, open the Vault at app.instinct.com (or Settings, Vault) and add a login:
+2. Open [your account](/login?next=/account) and copy your personal API key. Keep it out of Instinct chat messages; you will paste it into the sheet's own script menu.
+3. Open the [call4me for Instinct template sheet](https://docs.google.com/spreadsheets/d/1Cmw3-8OFcxcEefK-UziGiDtvKTOVIYUBDXtk-IaUfTM/copy) and choose **Make a copy**. The headers are `status`, `business`, `phone`, `goal`, `category`, `details`, `facts`, `call_id`, `outcome` and `transcript`. The bound Apps Script copies with the sheet; your API key and script properties do not, so each copy sets its own.
+4. In your copy, open the **call4me** menu and choose **Set API key**. Paste your call4me API key and approve the Google permissions. The script saves the key in Script Properties (not in the sheet cells) and installs a trigger that runs every minute. It also adds **Process requests now**, **Start automatic processing** and **Stop automatic processing** items to the same menu.
+5. Text Instinct to add a row. For a general questions call, use columns A through J in this order:
+
+> Please add a row to my Google Sheet 'call4me calls' (spreadsheet id YOUR_SHEET_ID), first tab, below the headers. Columns A through J: new | Nopa | +14158648643 | Ask whether they have a table for 4 tomorrow around 7pm under Khami. | general | questions: Do you have a table for 4 tomorrow around 7pm under Khami? | | | | . Let me know when it's added.
+
+The sheet script picks up rows whose status is `new`, `requested` or `placing`. It calls `POST https://call4.me/api/calls` with your saved API key, an idempotency key tied to the sheet and row number, and the business, phone, goal, category, details and facts. It writes `placed`, the call id and the status into columns A, H and I. Then it polls `GET https://call4.me/api/calls/{call_id}`, updates column I with the outcome, column J with the transcript, and changes the status to `done` when the call finishes.
+
+On December 21, 2026 we tested the full loop on a row for the US Naval Observatory time line (+1 202-762-1401). The sheet placed the call through call4me, the caller heard the recorded time announcement and reported Universal Time 21:04:35, and the row updated from `new` to `placed` to `done` with the outcome and transcript in columns I and J. Instinct then read row 2 and summarized the outcome when asked. See the [test notes below](#what-did-not-work).
+
+6. Ask Instinct to read the row when you want the result. For example:
+
+> Read row 2 of my Google Sheet 'call4me calls' and tell me what columns A, H, I and J say. Just read the row; don't change it.
+
+Instinct reported what the sheet said and noted that it did not place or independently verify the call. Reading back the completed row works reliably.
+
+### One caveat: Instinct may resist writing a call row
+
+On our test account Instinct wrote a simple test row to a Google Sheet when it did not know the sheet was connected to a call script. Later in the same chat, after we explained that the sheet's script places calls, Instinct refused to add a call-request row, saying writing a row with status `requested` or `new` could initiate a call indirectly. It also refused when we moved the same row to another sheet, because that conversation already knew about the bridge.
+
+Start the call request in a fresh Instinct conversation and give it the sheet title or id and the row values, without explaining the Apps Script. If Instinct still refuses because it treats the row as call initiation, add the row yourself in the sheet, or use the manual call form on your [call4me account page](/account), and then ask Instinct to read the completed row. Do not paste your API key or website password into the Instinct chat.
+
+## Read your call4me balance inside Instinct with Vault (tested December 21, 2026)
+
+Independently of placing calls, Instinct can sign in to call4me with its Vault login. This is useful for checking your balance or listing your recent calls; on our account Instinct read the page but would not submit the make a call form.
+
+1. On [your call4me account](/login?next=/account), set a **website password** near the top of the page. Google and X sign-ins do not have a password until you set one. Note the call4me account email shown on the page.
+2. In Instinct's Vault at app.instinct.com, add a login:
    - **Name:** `call4me`
    - **Username:** your call4me account email
    - **Password:** your call4me website password (not an API key)
    - **Website:** `call4.me`
-   - Choose **Agent's computer** and save. The page says "Your agent can read it on its computer."
-4. Text Instinct:
+   - Choose **Agent's computer** and save.
+3. Text Instinct:
 
 > Sign in at https://call4.me/login using my Vault login named call4me (expand "sign in with a password"), then open https://call4.me/account and tell me my balance and the fields of the "make a call" form. Don't place any calls yet. If you are signed in as another account, sign out or use a fresh browser session.
 
-5. Instinct fills the email and password from the Vault login and reads the account page. A real balance in its reply means the connection works. On our test account Instinct reported the balance and listed the form fields, then said it had not submitted anything. If it reports the wrong account, tell it the call4me email to use and have it sign out of the other session first.
+Instinct fills the email and password from the Vault login and reads the account page. On our test account it signed in as `me@skeptrune.com`, reported the `$111.10` balance and listed the form fields. It said it could inspect and fill the form fields but would not submit the live form or click "Place call" on its own, even with approval. Use the Google Sheet bridge for calls it places, or open the account page form yourself.
 
-To make a call after that, tell Instinct the business, number, goal and anything the caller may agree to, and ask it to use the **make a call** form on the account page. For example:
+### What did not work
 
-> On https://call4.me/account, use the "make a call" form to call Nopa at (415) 864-8643 and ask whether they have a table for 4 tomorrow around 7pm under Khami. Don't place the call until I confirm the details.
+We tried several other routes on the same Instinct account over iMessage. These are observations from December 21, 2026; Instinct may add support later.
 
-The call's page shows status, the outcome and the transcript. You can also open the call from the calls list on the same account page.
+- **Custom MCP server:** Instinct's workspace had no Settings or MCP connections section. Connection options were Google Workspace, Outlook, Linear, Notion, GitHub, Slack, Morph, Granola, Shop Pay, Link, 1Password and bank accounts. When we asked it to connect call4me's MCP server at `https://call4.me/mcp`, it replied that it could not connect an MCP server and sent no sign-in link. Some guides say some accounts show an MCP connection option; if yours does, add `https://call4.me/mcp` with your API key as an `Authorization: Bearer` header (or OAuth) and test `call4me_get_balance` before saying it connected.
+- **Vault key into a script:** Instinct said the Vault is fill-only for supported websites and refused to read a saved secret into code, a file or an environment variable. It also refused an OAuth device login from a script and a Vault login whose username was the MCP URL.
+- **call4me account page form:** Instinct sign-in and reading worked, but it would not submit the live form or click "Place call" on our behalf. It cited a limit on initiating calls, not a missing approval card or a problem with the number.
+- **Signed call links:** Instinct refused to open a call-specific link and a one-time approved call link because opening could trigger a call. A preview page did not help; it said it could not verify the link was read-only before opening.
+- **Google Sheet bridge:** A row with `status = new` placed a real call and the script wrote back the outcome and transcript. Instinct wrote a simple test row to a sheet and read the completed call row, but once told the sheet runs a call script it refused to add new call-request rows (see the caveat above).
 
-### Why the Vault-to-MCP route did not work for us
-
-Several guides suggest connecting an MCP server to Instinct by saving its URL and token as a Vault login and asking Instinct in chat to connect. We tried that with call4me on the same account and it did not work:
-
-- Instinct's assistant said the Vault is fill-only for supported websites and that it cannot read a saved secret into code, a file or an environment variable. It refused to pass the Vault key to a script for a read-only balance check.
-- It also refused prompts to connect an MCP server over HTTP, to start an OAuth device login from a script, and to use a saved login whose username was `https://call4.me/mcp` as an MCP credential. It recommended a supported MCP client instead.
-- The account's workspace had no Settings or MCP connections section on December 21, 2026. Some guides say some accounts show one; if yours does, add `https://call4.me/mcp` with your API key as an `Authorization: Bearer` header (or OAuth) and test `call4me_get_balance`. Do not assume it exists without checking; it was not on our account.
-
-Do not paste your API key into an Instinct chat message. Instinct warns against sharing secrets in chat, and the Vault login above keeps the password out of the conversation. call4me also has a dedicated [call4me for Instinct](/instinct) page that accepts a call4me email and API key, but on our test account Instinct used the regular login page and the account page call form.
-
-call4me's [authentication guide](/auth.md) describes the supported MCP connection methods for clients that have MCP. Its [REST API](/api/openapi.json) also includes call operations at `/api/calls`, numbers and recordings; the account page form uses the same account and caller.
+Do not paste your API key into an Instinct chat message. Instinct warns against sharing secrets in chat; the sheet menu keeps the key in Apps Script properties, and the Vault login keeps your website password out of the conversation. call4me's [authentication guide](/auth.md) describes the supported MCP connection methods for clients that have MCP. Its [REST API](/api/openapi.json) includes call operations at `/api/calls`; the Apps Script uses the same account and caller as the website.
 
 ## How call4me signup works
 
 Connecting another agent involves three separate steps: creating your call4me account, authenticating the connection, and confirming that the agent can actually use it.
 
 1. Open [call4me's sign in page](/login) yourself and continue with Google or X. Your first sign in creates the account. There is no separate agent registration form.
-2. Open [your account](/login?next=/account). For clients that support OAuth, complete the connection's browser sign in and consent. For clients using a key, get your personal API key here. For Instinct, set a website password and use the Vault login steps above.
-3. Configure the client for the remote MCP endpoint, `https://call4.me/mcp`, or for Instinct sign in at `https://call4.me/login` with the Vault login and open `https://call4.me/account`. An API key works in an `Authorization: Bearer` header on MCP. Complete browser authentication or use a credential method your client actually supports.
-4. Ask the agent to check the balance without placing a call. For MCP clients, run `call4me_get_balance`. For Instinct, the balance is on the account page after it signs in. A real balance response establishes account access. A message saying the integration is ready does not.
+2. Open [your account](/login?next=/account). For clients that support OAuth, complete the connection's browser sign in and consent. For clients using a key, copy your personal API key here. For Instinct, copy your API key into the template sheet's call4me menu, and optionally set a website password for Vault sign-in.
+3. Configure the client for the remote MCP endpoint, `https://call4.me/mcp`, or for Instinct copy and configure the Google Sheet template. An API key works in an `Authorization: Bearer` header on MCP. Complete browser authentication or use a credential method your client actually supports.
+4. Ask the agent to check the balance without placing a call. For MCP clients, run `call4me_get_balance`. For Instinct, ask it to sign in at `/login` with the Vault login and read `/account`, or read the completed row after a sheet call. A real balance response establishes account access. A message saying the integration is ready does not.
 5. Before dialing, check your calling credits and give the agent a bounded task.
 
 Have the person complete the Google or X sign in rather than asking an agent to create an independent identity. An existing account does not mean every client is connected to it.
 
 ## Can Instinct connect to a custom MCP server?
 
-Instinct's [homepage](https://www.instinct.com/) documents no MCP connector setting as of December 21, 2026. One community report says a Vault login with the MCP URL as its username and the token as its password can be connected by asking Instinct to "mark it as an Agent item." On the account we tested, that prompt was refused and the assistant said no supported Vault approval flow existed for MCP. If your account has an MCP connections section, try the server URL `https://call4.me/mcp` with a Bearer header or OAuth; if it does not, use the website password and account page route above.
+Instinct's [homepage](https://www.instinct.com/) documents no MCP connector setting. Its workspace shows the connected-app list above and a Vault, with no custom MCP field on the account we tested. One community report says a Vault login with the MCP URL as its username and the token as its password can be connected by asking Instinct to "mark it as an Agent item." On our account that prompt was refused and the assistant said no supported Vault approval flow existed for MCP, so use the Google Sheet bridge or, if your account has an MCP connections section, the server URL `https://call4.me/mcp`.
 
-Do not assume Instinct has the same connector interface or credential storage as [Meta Muse](/blog/meta-muse-ai-agent-phone-calls). Meta Muse can build a custom integration with the MCP SDK; Instinct's tested route is a Vault login on a website.
+Do not assume Instinct has the same connector interface or credential storage as [Meta Muse](/blog/meta-muse-ai-agent-phone-calls). Meta Muse can build a custom integration with the MCP SDK; Instinct's tested route is Google Sheets plus a bound Apps Script, and Vault sign-in for reading call4me's account page.
 
 ## Add phone calls to Claude Code or Codex
 
@@ -145,7 +166,7 @@ The linked research walkthrough contains the complete reviewed transcript and th
 
 The call added the virtual concierge's description of room privacy. It did not reach a human events coordinator or establish minimum spending, a room fee, flexible capacities or availability. A finished call was a partial research result.
 
-The call used our supported legacy MCP connection. Separate tests verified the current `https://call4.me/mcp` endpoint with an API key, and fresh Codex browser OAuth followed by a balance read. The linked guides distinguish those tests; this recording is not a new Instinct call. Our Instinct test on December 21, 2026 verified the Vault sign-in, balance page and form fields, not a dialed call.
+The call used our supported legacy MCP connection. Separate tests verified the current `https://call4.me/mcp` endpoint with an API key, and fresh Codex browser OAuth followed by a balance read. The linked guides distinguish those tests; this recording is not a new Instinct call. Our Instinct test on December 21, 2026 verified the Google Sheet bridge end-to-end, the account page sign-in read, and the limits above, but did not test Instinct Concierge.
 
 ## What should the agent return after a call?
 

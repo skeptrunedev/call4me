@@ -15,12 +15,13 @@ import { ProfileError } from '../services/profiles';
 import { InstinctCallPage, InstinctHomePage, InstinctLoginPage } from '../views/instinct';
 
 /**
- * call4me for Instinct: a small signed-in website Instinct's own cloud browser can use with a
- * Vault login. Instinct has no supported custom MCP connector on accounts without the MCP-rollout
- * flag, and its agent refuses custom scripts that read secrets from Vault; it does sign in to a
- * website with a Vault login. The login username is the call4me account email and the password is
- * the account's API key or website password. The session cookie is signed with BETTER_AUTH_SECRET
- * and scoped to /instinct; normal browser sessions and the password sign-in use /login and /account.
+ * call4me for Instinct: a small signed-in website Instinct's own cloud browser can sign in to
+ * with a Vault login to read the account page and, manually, place calls. On December 21, 2026
+ * Instinct would read /account but not submit its call form, so the tested route for calls it
+ * places is the Google Sheet bridge shown on the /instinct page. The login username is the call4me
+ * account email and the password is the account's API key or website password. The session cookie
+ * is signed with BETTER_AUTH_SECRET and scoped to /instinct; normal browser sessions and the
+ * password sign-in use /login and /account.
  */
 export const instinct = new Hono<AppEnv>();
 

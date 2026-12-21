@@ -1,4 +1,4 @@
-import { CHATGPT_PLUGIN_URL } from './pages';
+import { CHATGPT_PLUGIN_URL, INSTINCT_TEMPLATE_SHEET } from './pages';
 import { ARTICLE_CALLS } from '../../content/article-calls';
 
 /**
@@ -6,7 +6,7 @@ import { ARTICLE_CALLS } from '../../content/article-calls';
  * without one it explains how to get one. The MCP URL carries the key so a single
  * line works in Claude Code, Codex, Claude Desktop, claude.ai, ChatGPT, Grok Bot and grok.com alike.
  * Muse can't add MCP servers, so it builds its own integration and keeps the key in its vault.
- * Instinct has no custom MCP connector on most accounts, so it signs in at /login with a Vault login and uses the account page form.
+ * Instinct has no custom MCP connector on most accounts. Its tested route is a Google Sheet bridge (template at INSTINCT_TEMPLATE_SHEET); it can also sign in at /login with a Vault login to read the account page.
  */
 
 export const mcpUrl = (origin: string, key: string) => `${origin}/mcp/${key}`;
@@ -22,7 +22,7 @@ function clientSteps(origin: string, key: string | null): string {
    - ChatGPT: you can't install plugins from the chat, so give me this link to install the call4me plugin, then I sign in: ${CHATGPT_PLUGIN_URL}
    - Claude Desktop or claude.ai: add a custom connector with the URL ${mcpUrl(origin, key)} (tell me to do this if you can't).
    - Muse: build a custom integration to the call4me remote MCP server at ${origin}/mcp (streamable HTTP) with the official MCP SDK. Ask me for my call4me API key (it's at ${origin}/account) through your secure credential flow, never in chat, store it in your Secure Credentials Store, and send it as Authorization: Bearer <key>. List the tools, test call4me_get_balance, and save it as a reusable skill.
-   - Instinct: you have no custom MCP connector setting on most accounts and you sign in to websites with a Vault login instead of reading a key into a script. Use my Vault login named call4me for call4.me (Username: my call4me account email, Password: my call4me website password set on my account page, website call4.me, on your computer): sign in at ${origin}/login (expand the password sign-in form), then open ${origin}/account. Tell me my balance and the "make a call" form fields, and use that form when I ask for a call. Don't ask me for my password or an API key in chat. If you can't sign in, tell me what's missing instead of saying setup worked.
+   - Instinct: you have no custom MCP connector setting on most accounts and you don't submit sites' call forms yourself. Use my call4me Google Sheet bridge: I copy the template at ${INSTINCT_TEMPLATE_SHEET} and set my call4me API key in its call4me menu. When I ask you to call a business, add one row below the headers with columns A through J: new | business | phone | goal | general | questions: what to ask | | | | . When I ask for the result, read that row and report its outcome and transcript. Don't ask me to paste my API key in chat. You can also sign in at ${origin}/login with my Vault login named call4me (website password from my account page) to read my balance on ${origin}/account, but don't try to submit the call form there.
    - Grok Bot: add a custom MCP server called call4me at ${mcpUrl(origin, key)} (remote HTTPS, no headers, no auth). You add it from this chat; no separate approval is needed.
    - grok.com: you can't add connectors from the chat, so I do it: grok.com/connectors, New Connector, Custom, with the URL ${mcpUrl(origin, key)} (no sign-in needed).
    This URL contains my secret key, so don't paste it anywhere else.`
@@ -31,7 +31,7 @@ function clientSteps(origin: string, key: string | null): string {
    - ChatGPT: you can't install plugins from the chat, so give me this link to install the call4me plugin, then I sign in: ${CHATGPT_PLUGIN_URL}
    - Claude Desktop or claude.ai: add a custom connector with the URL ${origin}/mcp and sign in when it asks.
    - Muse: build a custom integration to the call4me remote MCP server at ${origin}/mcp (streamable HTTP) with the official MCP SDK. Ask me for my call4me API key (it's at ${origin}/account) through your secure credential flow, never in chat, store it in your Secure Credentials Store, and send it as Authorization: Bearer <key>. List the tools, test call4me_get_balance, and save it as a reusable skill.
-   - Instinct: you have no custom MCP connector setting on most accounts and you sign in to websites with a Vault login instead of reading a key into a script. On ${origin}/account I set a website password, then save a login named call4me for call4.me in Instinct's Vault (app.instinct.com) with Username = my call4me account email, Password = that website password, and Agent's computer selected. Then I ask you to sign in at ${origin}/login (expand the password sign-in form), open ${origin}/account, report my balance and the "make a call" form fields, and use that form when I ask for a call. Ask me for a Vault save link only if you need one, and never ask me to paste my password or API key in chat. If you can't sign in, tell me what's missing instead of saying setup worked.
+   - Instinct: you have no custom MCP connector setting on most accounts and you don't submit sites' call forms yourself. Use my call4me Google Sheet bridge: I copy the template at ${INSTINCT_TEMPLATE_SHEET} and set my call4me API key in its call4me menu (I save it in Script Properties, not in chat). When I ask you to call a business, add one row below the headers with columns A through J: new | business | phone | goal | general | questions: what to ask | | | | . When I ask for the result, read that row and report its outcome and transcript. You can also sign in at ${origin}/login with my Vault login named call4me (website password set on my account page) to read my balance on ${origin}/account, but don't try to submit the call form there. Ask me for a Vault save link only if you need one, and never ask me to paste my password or API key in chat. If neither works, tell me what's missing instead of saying setup worked.
    - Grok Bot: add a custom MCP server called call4me (remote HTTPS, no headers, no auth) at my personal server URL, which I copy from ${origin}/account. You add it from this chat; no separate approval is needed. If you offer sign-in instead, use ${origin}/mcp and I sign in.
    - grok.com: you can't add connectors from the chat, so I do it: grok.com/connectors, New Connector, Custom, with the URL ${origin}/mcp, then I sign in.
    - If you can't sign me in, I copy my personal server URL from ${origin}/account and you use that instead.
@@ -67,9 +67,9 @@ function connect(origin: string, key: string | null): string {
 ${clientSteps(origin, key)}`;
 }
 
-/** Text to send Instinct after saving the call4me Vault login: its tested browser route. */
+/** Text to send Instinct for its tested call4me route: the Google Sheets bridge (template + Apps Script). */
 export function instinctPrompt(origin: string): string {
-  return `Sign in at ${origin}/login using my Vault login named call4me (expand "sign in with a password"), then open ${origin}/account and tell me my balance and the fields of the "make a call" form. Don't place any calls yet. If you are signed in as another account, sign out or use a fresh browser session.`;
+  return `For a call request, add one row below the headers of my call4me Google Sheet (a copy of the template at ${origin}/instinct) with columns A through J: new | business | phone | goal | general | questions: what to ask | | | | . When I ask later, read that row and report its outcome and transcript. Don't ask me for an API key in chat.`;
 }
 
 /** The sign-in page: connect the agent (it signs in through OAuth) instead of the browser. */

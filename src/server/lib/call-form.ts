@@ -1,4 +1,5 @@
 import { field } from './context';
+import { hmacHex, safeEqual } from './keys';
 
 export interface CallFormDraft {
   to?: string;
@@ -49,6 +50,28 @@ export function parseCallDetails(text: string): { value?: Record<string, string>
     out[s.slice(0, i).trim()] = s.slice(i + 1).trim();
   }
   return { value: out };
+}
+
+/** A signed, expiring call request a browser (or Instinct) can open as a link. */
+export async function signCallLink(secret: string, accountId: string, raw: Record<string, unknown>, ttlSeconds = 900): Promise<{ token: string; expiresAt: number }> {
+  const expiresAt = Date.now() + ttlSeconds * 1000;
+  const payload = btoa(JSON.stringify({ a: accountId, p: raw, e: expiresAt })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const sig = await hmacHex(secret, `call-link:${payload}`);
+  return { token: `${payload}.${sig}`, expiresAt };
+}
+
+export async function verifyCallLink(secret: string, token: string): Promise<{ accountId: string; raw: Record<string, unknown>; expiresAt: number } | null> {
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return null;
+  const want = await hmacHex(secret, `call-link:${payload}`);
+  if (!safeEqual(sig, want)) return null;
+  try {
+    const decoded = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { a?: unknown; p?: unknown; e?: unknown };
+    if (typeof decoded.a !== 'string' || typeof decoded.e !== 'number' || decoded.e < Date.now() || !decoded.p || typeof decoded.p !== 'object' || Array.isArray(decoded.p)) return null;
+    return { accountId: decoded.a, raw: decoded.p as Record<string, unknown>, expiresAt: decoded.e };
+  } catch {
+    return null;
+  }
 }
 
 export function callInputFromDraft(draft: CallFormDraft): { raw?: Record<string, unknown>; error?: string } {

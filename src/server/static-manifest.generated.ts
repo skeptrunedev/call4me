@@ -3,7 +3,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/": {
     "html": "/__pages/8a5edab282632443.html",
     "markdown": "/__pages/8a5edab282632443.md",
-    "tokens": 3563
+    "tokens": 3603
   },
   "/examples": {
     "html": "/__pages/1a130cabaa8a47b0.html",
@@ -23,57 +23,57 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/superintelligence-calling-index": {
     "html": "/__pages/7fec148cf54c375f.html",
     "markdown": "/__pages/7fec148cf54c375f.md",
-    "tokens": 3420
+    "tokens": 3441
   },
   "/ai-call-assistant": {
     "html": "/__pages/9c2cf5350f943d84.html",
     "markdown": "/__pages/9c2cf5350f943d84.md",
-    "tokens": 3521
+    "tokens": 3572
   },
   "/app-that-calls-businesses-for-you": {
     "html": "/__pages/1d754aa507f67b2f.html",
     "markdown": "/__pages/1d754aa507f67b2f.md",
-    "tokens": 3776
+    "tokens": 3827
   },
   "/hold-for-me": {
     "html": "/__pages/ba822c49c148d1be.html",
     "markdown": "/__pages/ba822c49c148d1be.md",
-    "tokens": 3017
+    "tokens": 3068
   },
   "/book-doctor-appointment": {
     "html": "/__pages/c75d5c79ab7b63e3.html",
     "markdown": "/__pages/c75d5c79ab7b63e3.md",
-    "tokens": 2485
+    "tokens": 2536
   },
   "/cancel-subscription": {
     "html": "/__pages/25b27c4f152aa217.html",
     "markdown": "/__pages/25b27c4f152aa217.md",
-    "tokens": 2627
+    "tokens": 2678
   },
   "/book-restaurant-reservation": {
     "html": "/__pages/3dba287a8c818da2.html",
     "markdown": "/__pages/3dba287a8c818da2.md",
-    "tokens": 2422
+    "tokens": 2473
   },
   "/call-customer-service": {
     "html": "/__pages/83c8be2160d0ee48.html",
     "markdown": "/__pages/83c8be2160d0ee48.md",
-    "tokens": 2628
+    "tokens": 2679
   },
   "/negotiate-bills": {
     "html": "/__pages/71a04d205e1d6891.html",
     "markdown": "/__pages/71a04d205e1d6891.md",
-    "tokens": 2784
+    "tokens": 2835
   },
   "/dispute-a-charge": {
     "html": "/__pages/92ecfc917ddafeee.html",
     "markdown": "/__pages/92ecfc917ddafeee.md",
-    "tokens": 2388
+    "tokens": 2439
   },
   "/phone-anxiety": {
     "html": "/__pages/4278e6ad77a870a4.html",
     "markdown": "/__pages/4278e6ad77a870a4.md",
-    "tokens": 7778
+    "tokens": 7829
   },
   "/hold-times": {
     "html": "/__pages/0adb6fe5d87ff479.html",
@@ -88,12 +88,12 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/mcp": {
     "html": "/__pages/88fe637beab867e2.html",
     "markdown": "/__pages/88fe637beab867e2.md",
-    "tokens": 3379
+    "tokens": 3430
   },
   "/rules": {
     "html": "/__pages/933053fc294245bb.html",
     "markdown": "/__pages/933053fc294245bb.md",
-    "tokens": 1423
+    "tokens": 1412
   },
   "/privacy": {
     "html": "/__pages/0ece7f7c306b4cf6.html",
@@ -208,7 +208,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog?page=18": {
     "html": "/__pages/ccf83eb6730467b6.html",
     "markdown": "/__pages/ccf83eb6730467b6.md",
-    "tokens": 1931
+    "tokens": 1930
   },
   "/blog?page=19": {
     "html": "/__pages/bcb642deee219a0c.html",
@@ -233,7 +233,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/archive": {
     "html": "/__pages/555fc3431f69699a.html",
     "markdown": "/__pages/555fc3431f69699a.md",
-    "tokens": 24459
+    "tokens": 24458
   },
   "/blog/firewood-delivery-truckee": {
     "html": "/__pages/2891b06489407d01.html",
@@ -993,7 +993,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/ai-apps-that-make-calls-for-you": {
     "html": "/__pages/427c0a40de2bba10.html",
     "markdown": "/__pages/427c0a40de2bba10.md",
-    "tokens": 7912
+    "tokens": 7898
   },
   "/blog/hijinx-hotel-irvine": {
     "html": "/__pages/acb492544467c9de.html",
@@ -1308,7 +1308,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/instinct-ai-phone-calls": {
     "html": "/__pages/7d8b01a75a9d6b95.html",
     "markdown": "/__pages/7d8b01a75a9d6b95.md",
-    "tokens": 5173
+    "tokens": 6350
   },
   "/blog/claude-code-phone-calls": {
     "html": "/__pages/b4a4a35039232bdd.html",

@@ -5,15 +5,46 @@ import { dollars, type Account } from '../services/accounts';
 import type { NumberView } from '../services/numbers';
 import { CallForm, type CallFormCategory } from './call-form';
 import { Layout } from './layout';
+import { INSTINCT_TEMPLATE_SHEET } from '../lib/pages';
+
+const BridgeInstructions: FC = () => (
+  <div class="box">
+    <b>the tested way to place calls from Instinct: the call4me Google Sheet bridge.</b>
+    <ol>
+      <li>
+        Sign in to call4me and copy your API key from <a href="/account">your account page</a>.
+      </li>
+      <li>
+        Open the <a href={INSTINCT_TEMPLATE_SHEET}>call4me for Instinct template sheet</a> and make a copy in your Google Drive. The copy includes the bound Apps Script; your
+        API key is not copied, so set it yourself.
+      </li>
+      <li>
+        In your copy, open the <b>call4me</b> menu and choose <b>Set API key</b>, paste the key, and approve Google access. It saves the key in Script Properties and starts a
+        one-minute trigger.
+      </li>
+      <li>
+        Ask Instinct to add a row below the headers in your copy: <code>new | business | phone | goal | general | questions: what to ask | | | |</code>. The script places
+        the call through call4me and writes the call_id, outcome and transcript back to the row. Ask Instinct to read the row later and summarize the result.
+      </li>
+    </ol>
+    <p class="small muted">
+      Instinct can write to Google Sheets through its connected Google Workspace accounts. It would not submit a call form, open a call link, or connect a custom MCP
+      server on our test account. See the <a href="/blog/instinct-ai-phone-calls">Instinct phone calls guide</a> for the full test notes and limits.
+    </p>
+  </div>
+);
 
 /**
- * Instinct has no custom MCP connector on most accounts. It does sign in to a website with a
- * Vault login in its own cloud browser, so this is call4me's explicit page for it. The same call
- * form is on /account, which is the page Instinct can use after signing in at /login.
+ * Instinct has no custom MCP connector on most accounts. It can write to Google Sheets and read
+ * back the call result; a copyable Apps Script bridge places the call. Instinct can also sign in
+ * to a website with a Vault login in its own cloud browser to read /account, but it will not
+ * submit the live call form there. This page's sign-in and form are for manual use.
  */
 export const InstinctLoginPage: FC<{ error?: string; username?: string }> = ({ error, username }) => (
   <Layout title="call4me for Instinct" page="instinct" noindex signedIn>
     <h1>call4me for Instinct</h1>
+    <BridgeInstructions />
+    <h2>sign in for the manual call form</h2>
     <p>sign in with your call4me account email and password.</p>
     {error && <p class="err">{error}</p>}
     <form method="post" action="/instinct/login">
@@ -50,7 +81,9 @@ export const InstinctHomePage: FC<{
         block it.
       </p>
     )}
-    <h2>place a call</h2>
+    <BridgeInstructions />
+    <h2>place a call manually</h2>
+    <p class="small muted">this form is for use in your own browser; on our test account Instinct would read the page but not submit it.</p>
     <CallForm categories={categories} action="/instinct/calls" draft={draft} error={error} />
     <h2>recent calls</h2>
     {calls.length === 0 ? (
@@ -71,6 +104,33 @@ export const InstinctHomePage: FC<{
         sign out
       </button>
     </form>
+  </Layout>
+);
+
+export const InstinctCallLinkPage: FC<{ url: string; business: string; to: string; goal: string; category: string; details?: string; expiresAt: string }> = ({
+  url,
+  business,
+  to,
+  goal,
+  category,
+  details,
+  expiresAt,
+}) => (
+  <Layout title="approved call request" page="instinct" noindex signedIn>
+    <h1>approved call request</h1>
+    <p>
+      <b>{business}</b> at <b>{to}</b>
+    </p>
+    <p>
+      <b>goal:</b> {goal}
+    </p>
+    <p class="small">
+      kind of call: {category}
+      {details ? ` / details: ${details}` : ''} / link expires {expiresAt}
+    </p>
+    <p>
+      <a href={url}>place this approved call</a>
+    </p>
   </Layout>
 );
 

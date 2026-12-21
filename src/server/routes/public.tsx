@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { createAuth } from '../lib/auth';
-import { callFormDraft, callInputFromDraft, type CallFormDraft } from '../lib/call-form';
+import { callFormDraft, callInputFromDraft, signCallLink, verifyCallLink, type CallFormDraft } from '../lib/call-form';
+import { fingerprintOf, IdempotentReplay } from '../lib/idempotency';
 import { placeCallInput } from '../lib/call-schema';
 import { field, origin, ownerKey, sameOrigin, stripeFor, viewerKey, visitor, type AppContext, type AppEnv } from '../lib/context';
 import { accountPrompt, aiCallAssistantPrompt, callPrompt, companiesPrompt, studentsPrompt, examplesPrompt, voicesPrompt, installPrompt, privacyPrompt, rulesPrompt, supportPrompt, taskPrompt, termsPrompt } from '../lib/prompts';
@@ -23,6 +24,7 @@ import { safeEqual } from '../lib/keys';
 import { validCampaignUnsubscribe } from '../services/campaign-unsubscribe';
 import { getCallRecordings, recordingUrl } from '../services/recordings';
 import { AccountPage, CallPage, NewKeyPage, type CallRecordings } from '../views/account';
+import { InstinctCallLinkPage } from '../views/instinct';
 import { AboutPage, AddCreditsPage, HomePage, MessagePage, PricingPage, PrivacyPage, RulesPage, SupportPage, TermsPage, UnsubscribePage, WelcomePage } from '../views/public';
 import { ExamplesPage } from '../views/examples';
 import { VoicesPage } from '../views/voices';
@@ -302,6 +304,63 @@ pub.post('/account/calls', async (c) => {
     return c.redirect(`/account/calls/${row.id}`, 303);
   } catch (err) {
     if (err instanceof CallError || err instanceof NumberError || err instanceof ProfileError) return accountPage(c, account, { callForm: { error: err.message, draft } });
+    throw err;
+  }
+});
+
+/** Create a signed, expiring call link for a browser or Instinct to open. */
+pub.post('/account/call-link', async (c) => {
+  if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
+  const account = c.get('account');
+  if (!account) return c.redirect('/login?next=/account', 303);
+  const form = await c.req.formData();
+  const draft = callFormDraft(form);
+  const parsed = callInputFromDraft(draft);
+  if (parsed.error) return c.json({ error: parsed.error }, 400);
+  const input = manualPlaceCall.safeParse(parsed.raw);
+  if (!input.success) return c.json({ error: z.prettifyError(input.error) }, 400);
+  const { token, expiresAt } = await signCallLink(c.env.BETTER_AUTH_SECRET, account.id, input.data);
+  return c.json({ url: `${origin(c)}/account/call-link?t=${encodeURIComponent(token)}`, expires_at: new Date(expiresAt).toISOString() });
+});
+
+/** Short opaque entry for an approved call link: sign in if needed, then place the signed request once. */
+pub.get('/i/:token', async (c) => {
+  const token = c.req.param('token');
+  if (!c.get('account')) return c.redirect(`/login?next=${encodeURIComponent(`/i/${token}`)}`, 303);
+  return c.redirect(`/account/call-link?t=${encodeURIComponent(token)}&go=1`, 303);
+});
+
+/** Open a signed call link: places the call once (the token is the idempotency key), then redirects to the call page. */
+pub.get('/account/call-link', async (c) => {
+  const account = c.get('account');
+  if (!account) return c.redirect(`/login?next=${encodeURIComponent('/account')}`, 303);
+  const token = c.req.query('t') ?? '';
+  const verified = await verifyCallLink(c.env.BETTER_AUTH_SECRET, token);
+  if (!verified || verified.accountId !== account.id) {
+    return c.html(<MessagePage title="call link expired" message="this call link is invalid or expired. create a new one from your account page." signedIn />, 400);
+  }
+  const input = manualPlaceCall.safeParse(verified.raw);
+  if (!input.success) return c.html(<MessagePage title="call not placed" message={z.prettifyError(input.error)} signedIn />, 400);
+  if (c.req.query('go') !== '1') {
+    return c.html(
+      <InstinctCallLinkPage
+        url={`/account/call-link?t=${encodeURIComponent(token)}&go=1`}
+        business={input.data.business}
+        to={input.data.to}
+        goal={input.data.goal}
+        category={input.data.category}
+        details={input.data.details ? JSON.stringify(input.data.details) : undefined}
+        expiresAt={new Date(verified.expiresAt).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'}
+      />,
+    );
+  }
+  try {
+    const idempotency = { key: `call-link:${token.split('.')[1]}`, fingerprint: await fingerprintOf(input.data) };
+    const row = await placeCall(c.env, origin(c), account, input.data, 'agents', { idempotency });
+    return c.redirect(`/account/calls/${row.id}`, 303);
+  } catch (err) {
+    if (err instanceof IdempotentReplay && err.sameRequest) return c.redirect(`/account/calls/${err.row.id}`, 303);
+    if (err instanceof CallError || err instanceof NumberError || err instanceof ProfileError) return c.html(<MessagePage title="call not placed" message={err.message} signedIn />, 400);
     throw err;
   }
 });

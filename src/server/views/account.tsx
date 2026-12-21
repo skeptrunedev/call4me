@@ -188,7 +188,7 @@ export const AccountPage: FC<{
     {p.calls.length === 0 ? <FirstCall email={p.account.email} installPrompt={p.installPrompt} /> : <CopyBlock id="agent-prompt" text={p.agentPrompt} rows={12} hidden />}
     {!p.account.found_via && <FoundViaForm />}
     <h2 id="make-a-call">make a call</h2>
-    <p class="small">place a call from here yourself or from Instinct's browser; the caller handles the conversation and the result is on the call's page.</p>
+    <p class="small">place a call from here yourself in your browser; the caller handles the conversation and the result is on the call's page. Instinct uses the Google Sheet bridge on the <a href="/instinct">Instinct page</a>.</p>
     <CallForm categories={p.callCategories} action="/account/calls" draft={p.callForm?.draft} error={p.callForm?.error} />
     <h2 id="password">website password</h2>
     <p class="small">

@@ -12,6 +12,9 @@ export const SITE = 'https://call4.me';
 /** call4me's listing in ChatGPT's plugin directory: install and sign in, no server URL to type. */
 export const CHATGPT_PLUGIN_URL = 'https://chatgpt.com/plugins/plugin_asdk_app_6abdec89d46c81919cda058ca9f62cb8';
 
+/** Copyable Google Sheet with the tested call4me for Instinct Apps Script bridge. */
+export const INSTINCT_TEMPLATE_SHEET = 'https://docs.google.com/spreadsheets/d/1Cmw3-8OFcxcEefK-UziGiDtvKTOVIYUBDXtk-IaUfTM/copy';
+
 /** Go straight to the page an anonymous visitor can open, keeping the destination after sign-in. */
 export const accountPath = (signedIn: boolean) => signedIn ? '/account' : '/login?next=/account';
 export const SITE_TITLE = 'Call for me: an AI that makes phone calls for you | call4me';
@@ -74,7 +77,7 @@ export const PAGES = {
   welcome: { description: 'credits loaded. copy the prompt into your agent and it installs call4me itself.', card: 'welcome', path: '/welcome', noindex: true },
   key: { description: 'a new call4me key and the prompt that installs it in your agent.', card: 'key', path: '/account', noindex: true },
   consent: { description: 'let an AI agent make phone calls from your call4me account.', card: 'connect', path: '/oauth/consent', noindex: true },
-  instinct: { description: 'call4me for Instinct: sign in with your call4me account email and password, then place calls and read their transcripts in a form Instinct can use.', card: 'site', path: '/instinct', noindex: true },
+  instinct: { description: 'call4me for Instinct: the tested Google Sheets bridge with a copyable Apps Script template, plus the Vault sign-in route for reading your call4me account page.', card: 'site', path: '/instinct', noindex: true },
   rules: { description: 'what call4me will and will not call for: bookings, appointments, questions for a business. no telemarketing, no pretending to be you.', card: 'rules', path: '/rules' },
   privacy: { description: 'what call4me stores (your email, balance history, call briefs, outcomes, transcripts) and what it never records.', card: 'privacy', path: '/privacy' },
   about: { description: 'about call4me, the phone for your AI agent: what it does, who builds it (Nick Khami, a y combinator founder), and where it has been covered.', card: 'about', path: '/about' },

@@ -1,5 +1,5 @@
 import { lastModified, type Post } from './blog';
-import { PAGES, type PageKey } from './pages';
+import { INSTINCT_TEMPLATE_SHEET, PAGES, type PageKey } from './pages';
 import { SI_UPDATED } from '../../content/superintelligence-calling';
 import { HOLD_DATA_PATH, HOLD_PATH, HOLD_TIMES, HOLD_UPDATED } from '../../content/hold-times';
 import { TASKS } from '../../content/tasks';
@@ -119,7 +119,7 @@ export function llmsTxt(site: string, pricePerMinuteCents: number, posts: PostEn
     '',
     `> your AI agent makes phone calls for you: restaurant bookings, doctor, dentist, and vet appointments, dealership and service questions, home internet, flight changes, and questions for any business in the US, Canada and Europe, or elsewhere with a call4me number in that country. The caller sounds like a normal person, asks your agent mid-call when it needs something, and your agent gets the outcome and transcript. Prepaid credits from $10; ${price} per minute from pickup, including phone menus and hold time; unanswered calls are free.`,
     '',
-    'Everything goes through the MCP server, signed in as a call4me user (Google or X in the browser, then OAuth for the agent), or with an API key from the account page. There is no separate sign-up: the first Google or X sign-in creates the account. Instinct accounts without a custom MCP connector sign in at /login with a website password saved in Instinct Vault and use the make a call form on /account instead.',
+    'Everything goes through the MCP server, signed in as a call4me user (Google or X in the browser, then OAuth for the agent), or with an API key from the account page. There is no separate sign-up: the first Google or X sign-in creates the account. Instinct accounts without a custom MCP connector use the tested Google Sheet bridge (copyable template with a bound Apps Script) to place calls and read outcomes; Vault sign-in to /login can also read the /account page.',
     '',
     '## For agents',
     '',
@@ -143,7 +143,7 @@ export function llmsTxt(site: string, pricePerMinuteCents: number, posts: PostEn
     `- [Superintelligence Calling Index](${site}/superintelligence-calling-index): personal superintelligence phone calling tools, dated evidence and recordings. Download the evidence dataset as [CSV](${site}/static/data/superintelligence-calling-index.csv) or [JSON](${site}/static/data/superintelligence-calling-index.json).`,
     `- [Voices](${site}/voices): a phone-quality sample of each caller voice, and how to pick one`,
     `- [Install MCP](${site}/mcp): one prompt for Claude Code, Codex, Claude Desktop, claude.ai, ChatGPT, Muse, and Grok Bot`,
-    `- [Instinct phone calls guide](${site}/blog/instinct-ai-phone-calls): the tested Vault-login route (website password, sign in at /login, make a call on /account) for Instinct accounts without a custom MCP connector`,
+    `- [Instinct phone calls guide](${site}/blog/instinct-ai-phone-calls): the tested Google Sheet bridge (copyable template with a bound Apps Script, call4me API key in Script Properties, request rows written by Instinct's Google Sheets connector) and the Vault sign-in route for reading /account`,
     `- [Rules](${site}/rules): what call4me will and will not call for`,
     `- [Blog](${site}/blog): notes on AI agents that make phone calls, what call4me is good at, what changed (Atom feed at ${site}/blog/feed.xml)`,
     ...posts.map((p) => `  - [${p.title}](${site}/blog/${p.slug}): ${p.description}`),
@@ -241,7 +241,7 @@ export function authMd(site: string): string {
     '',
     '## Instinct',
     '',
-    `Instinct has no custom MCP connector on most accounts (checked December 21, 2026), and its chat assistant refused scripts that read a Vault token. It signs in to websites with a Vault login instead: the user sets a website password on ${site}/account, then saves a Vault login for ${site.replace('https://', '')} with their call4me account email as username, that website password as password, and Agent's computer selected. Ask them to save it themselves in Instinct's Vault, then text Instinct to sign in at ${site}/login (expand the password sign-in form), open ${site}/account, check their balance and use the make a call form there. Never ask the user to paste the password or an API key in chat.`,
+    `Instinct has no custom MCP connector on most accounts (checked December 21, 2026), and its chat assistant refused MCP setup, scripts that read a Vault token, submitting a call form, and opening a call link. The tested working route is a Google Sheet bridge: the user copies the template at ${INSTINCT_TEMPLATE_SHEET} (the bound Apps Script copies with it; Script Properties and the API key do not), opens the call4me menu and chooses Set API key with their key from ${site}/account, then asks Instinct to add one row below the headers with columns A through J: new | business | phone | goal | general | questions: what to ask | | | | . The script places the call through POST ${site}/api/calls and writes call_id, status, outcome and transcript back into the row. Ask Instinct later to read that row and summarize the outcome. Instinct can also sign in to ${site}/login with a Vault login (username: call4me account email; password: a website password set on ${site}/account) to read the balance on ${site}/account, but it will not submit the make a call form there. Never ask the user to paste the password or an API key in chat.`,
     '',
     '## Revocation',
     '',
