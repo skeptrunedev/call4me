@@ -14,7 +14,8 @@ ALTER TABLE accounts ADD COLUMN auto_topup_claim_until INTEGER;
 CREATE TABLE auto_topups (
   id TEXT PRIMARY KEY,
   account_id TEXT NOT NULL,
-  cents INTEGER NOT NULL,
+  cents INTEGER NOT NULL, -- credits it adds
+  charged_cents INTEGER NOT NULL, -- what the card pays: less with the customer's lifetime discount
   status TEXT NOT NULL, -- pending, paid, failed, refunded
   payment_intent_id TEXT,
   error TEXT,

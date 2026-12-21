@@ -10,6 +10,7 @@ import { mayCall, numbers } from './numbers';
 import { profiles } from './profiles';
 import { isScheduledId, scheduledCalls, scheduledView, type ScheduledView } from './scheduled';
 import { reloadOf } from './topups';
+import { autoTopupOf } from './auto-topups';
 
 /**
  * The call operations behind both the MCP tools (mcp/server.ts) and the /api routes
@@ -171,6 +172,7 @@ export async function balanceView(env: Env, account: Account) {
   const price = zdrPrice(pricePerMinute(env), account.zdr);
   const reload = await reloadOf(env.DB, account.id);
   const owned = await numbers(env).views(account.id);
+  const auto = await autoTopupOf(env.DB, account.id);
   return {
     balance: dollars(balance),
     balance_cents: balance,
@@ -186,6 +188,8 @@ export async function balanceView(env: Env, account: Account) {
     numbers: owned,
     email: account.email,
     monthly_reload: reload ? { amount: dollars(reload.cents), status: reload.status, next: reload.renewsAt ? new Date(reload.renewsAt).toISOString().slice(0, 10) : null, subscriptions: reload.count } : null,
+    auto_top_up: auto.cents !== null && auto.card && !auto.error ? { amount: dollars(auto.cents), below: dollars(auto.belowCents ?? 0), card: auto.card } : null,
+    ...(auto.cents !== null && auto.error ? { auto_top_up_failed: auto.error } : {}),
   };
 }
 

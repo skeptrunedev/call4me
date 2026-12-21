@@ -805,6 +805,9 @@ can't sign in?   create a key at ${origin}/account and use ${origin}/mcp/<key>, 
       <li>
         <code>call4me_add_funds</code> a checkout link that adds credits now and reloads the same amount every month
       </li>
+      <li>
+        <code>call4me_auto_top_up</code> adds credits from your saved card whenever the balance falls below an amount you pick
+      </li>
     </ul>
     <p>
       plus <code>call4me_get_profile</code> and <code>call4me_save_profile</code> for details you reuse, <code>call4me_get_usage</code>, and number tools (<code>call4me_list_numbers</code>, <code>call4me_buy_number</code>, <code>call4me_release_number</code>, <code>call4me_verify_number</code>).

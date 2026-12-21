@@ -18,7 +18,7 @@ import { errorText } from '../lib/errors';
 import { realEmail } from '../lib/auth-options';
 import { isRecipientRejected, makeMessenger, type Messenger } from '../lib/messaging';
 import { accounts, type Account } from './accounts';
-import { makeStripe, MAX_TOPUP_CENTS, MIN_TOPUP_CENTS, STATEMENT_SUFFIX, TopupError } from './topups';
+import { lifetimePromotion, makeStripe, MAX_TOPUP_CENTS, MIN_TOPUP_CENTS, STATEMENT_SUFFIX, TopupError } from './topups';
 
 /** The threshold's least: below $1 an agent is refused a call before it fires. At most the largest top-up. */
 export const MIN_BELOW_CENTS = 100;
@@ -42,6 +42,19 @@ export interface AutoTopup {
   card: string | null;
   /** Why the last charge failed, which turned it off; null when it's working. */
   error: string | null;
+}
+
+type Tally = { paid: number; failed: number; pending: number };
+type ChargeOpts = { messenger: Messenger; origin: string };
+
+/** Stripe's least card charge. */
+const MIN_CHARGE_CENTS = 50;
+
+/** What `cents` costs after a coupon, as Checkout would charge it. */
+export function discounted(cents: number, coupon: string | Stripe.Coupon | null | undefined): number {
+  if (!coupon || typeof coupon === 'string') return cents;
+  const off = coupon.percent_off ? Math.round((cents * coupon.percent_off) / 100) : (coupon.amount_off ?? 0);
+  return Math.max(MIN_CHARGE_CENTS, cents - off);
 }
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -74,6 +87,15 @@ export function autoTopupFailedEmail(t: { cents: number; error: string }, link: 
   };
 }
 
+/** The account's auto top-up settings, from our own records (no Stripe call). */
+export async function autoTopupOf(db: D1Database, accountId: string): Promise<AutoTopup> {
+  const row = await db
+    .prepare(`SELECT auto_topup_cents AS cents, auto_topup_below_cents AS belowCents, auto_topup_card AS card, auto_topup_error AS error FROM accounts WHERE id = ?`)
+    .bind(accountId)
+    .first<AutoTopup>();
+  return row ?? { cents: null, belowCents: null, card: null, error: null };
+}
+
 export function autoTopups(db: D1Database, stripe: Stripe) {
   const ledger = accounts(db);
 
@@ -88,9 +110,10 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
   }
 
   /** Credit a succeeded charge once, and mark it paid. */
-  async function paid(id: string, accountId: string, cents: number, paymentIntentId: string): Promise<void> {
+  async function paid(id: string, accountId: string, paymentIntentId: string): Promise<void> {
     await db.prepare(`UPDATE auto_topups SET status = 'paid', payment_intent_id = ? WHERE id = ? AND status = 'pending'`).bind(paymentIntentId, id).run();
-    await ledger.post(accountId, cents, 'topup', `autotopup:${id}`, 'card, auto top-up');
+    const row = await db.prepare(`SELECT cents FROM auto_topups WHERE id = ? AND account_id = ?`).bind(id, accountId).first<{ cents: number }>();
+    if (row) await ledger.post(accountId, row.cents, 'topup', `autotopup:${id}`, 'card, auto top-up');
   }
 
   /** A declined charge: record it, and turn auto top-up off until a card is saved again. Returns true the first time. */
@@ -100,14 +123,73 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
     return (r.meta.changes ?? 0) > 0;
   }
 
-  return {
-    async get(accountId: string): Promise<AutoTopup> {
-      const row = await db
-        .prepare(`SELECT auto_topup_cents AS cents, auto_topup_below_cents AS belowCents, auto_topup_card AS card, auto_topup_error AS error FROM accounts WHERE id = ?`)
+  /** Claim and charge one account if it's due. Null when it wasn't (or another run has it). */
+  async function chargeOne(accountId: string, opts: ChargeOpts, at: number): Promise<keyof Tally | null> {
+    const until = at + CLAIM_MS;
+    const claim = await db.prepare(`UPDATE accounts SET auto_topup_claim_until = ?2 WHERE id = ?3 AND ${DUE}`).bind(at, until, accountId).run();
+    if (!claim.meta.changes) return null;
+    try {
+      const a = await db
+        .prepare(`SELECT stripe_customer_id AS customer, email, auto_topup_cents AS cents, auto_topup_payment_method AS pm FROM accounts WHERE id = ?`)
         .bind(accountId)
-        .first<AutoTopup>();
-      return row ?? { cents: null, belowCents: null, card: null, error: null };
-    },
+        .first<{ customer: string | null; email: string; cents: number; pm: string }>();
+      if (!a?.customer) return null;
+      const pending = await db.prepare(`SELECT id, cents, charged_cents FROM auto_topups WHERE account_id = ? AND status = 'pending'`).bind(accountId).first<{ id: string; cents: number; charged_cents: number }>();
+      const id = pending?.id ?? newId();
+      const cents = pending?.cents ?? a.cents;
+      // The customer's lifetime discount, as on every other top-up: they pay less, and get the full credits.
+      const charged = pending?.charged_cents ?? discounted(cents, (await lifetimePromotion(stripe, a.customer))?.promotion.coupon);
+      if (!pending) await db.prepare(`INSERT INTO auto_topups (id, account_id, cents, charged_cents, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)`).bind(id, accountId, cents, charged, at).run();
+      let pi: Stripe.PaymentIntent;
+      try {
+        pi = await stripe.paymentIntents.create(
+          {
+            amount: charged,
+            currency: 'usd',
+            customer: a.customer,
+            payment_method: a.pm,
+            off_session: true,
+            confirm: true,
+            statement_descriptor_suffix: STATEMENT_SUFFIX,
+            description: `call4me credits, auto top-up (${dollars(cents)})`,
+            metadata: { app: 'callbay', kind: METADATA_KIND, auto_topup_id: id, account_id: accountId, credit_cents: String(cents) },
+          },
+          { idempotencyKey: `autotopup:${id}` },
+        );
+      } catch (err) {
+        // The pending charge was first tried with another card: drop it and start over next run.
+        if (err instanceof Stripe.errors.StripeIdempotencyError) {
+          await db.prepare(`UPDATE auto_topups SET status = 'failed', error = 'superseded' WHERE id = ? AND status = 'pending'`).bind(id).run();
+          return 'pending';
+        }
+        if (!(err instanceof Stripe.errors.StripeCardError)) throw err;
+        const message = err.message || 'card declined';
+        if (!(await failed(id, accountId, message, err.payment_intent?.id ?? null))) return null;
+        const { subject, text } = autoTopupFailedEmail({ cents, error: message }, `${opts.origin}/account#auto-topup`);
+        await opts.messenger.sendEmail(a.email, subject, text).catch((e) => console.error('auto top-up failure email', accountId, isRecipientRejected(e) ? 'rejected' : errorText(e)));
+        return 'failed';
+      }
+      if (pi.status === 'succeeded') {
+        await paid(id, accountId, pi.id);
+        return 'paid';
+      }
+      if (pi.status === 'processing') {
+        await db.prepare(`UPDATE auto_topups SET payment_intent_id = ? WHERE id = ?`).bind(pi.id, id).run();
+        return 'pending'; // the webhook settles it
+      }
+      // requires_action (the bank wants the cardholder present) or another dead end off session.
+      await stripe.paymentIntents.cancel(pi.id).catch(() => undefined);
+      return (await failed(id, accountId, `the bank wants you to confirm the payment (${pi.status.replace(/_/g, ' ')})`, pi.id)) ? 'failed' : null;
+    } catch (err) {
+      console.error('auto top-up failed', accountId, errorText(err));
+      return 'pending';
+    } finally {
+      await db.prepare(`UPDATE accounts SET auto_topup_claim_until = NULL WHERE id = ? AND auto_topup_claim_until = ?`).bind(accountId, until).run();
+    }
+  }
+
+  return {
+    get: (accountId: string) => autoTopupOf(db, accountId),
 
     /** Turn it on (or change it). The caller saves a card first when there is none. */
     async set(accountId: string, cents: number, belowCents: number): Promise<void> {
@@ -154,79 +236,29 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
      * Charge every account that's due. Returns what happened. A charge Stripe can't answer for
      * (network, a 500) stays pending and is retried next run under the same idempotency key.
      */
-    async chargeDue(opts: { messenger: Messenger; origin: string }, at = now()): Promise<{ paid: number; failed: number; pending: number }> {
+    async chargeDue(opts: ChargeOpts, at = now()): Promise<Tally> {
       const tally = { paid: 0, failed: 0, pending: 0 };
-      const { results } = await db
-        .prepare(`SELECT id, stripe_customer_id, email, auto_topup_cents AS cents, auto_topup_payment_method AS pm FROM accounts WHERE ${DUE}`)
-        .bind(at)
-        .all<{ id: string; stripe_customer_id: string | null; email: string; cents: number; pm: string }>();
-      for (const a of results) {
-        const until = at + CLAIM_MS;
-        const claim = await db.prepare(`UPDATE accounts SET auto_topup_claim_until = ?2 WHERE id = ?3 AND ${DUE}`).bind(at, until, a.id).run();
-        if (!claim.meta.changes || !a.stripe_customer_id) continue;
-        try {
-          const pending = await db.prepare(`SELECT id, cents FROM auto_topups WHERE account_id = ? AND status = 'pending'`).bind(a.id).first<{ id: string; cents: number }>();
-          const id = pending?.id ?? newId();
-          const cents = pending?.cents ?? a.cents;
-          if (!pending) await db.prepare(`INSERT INTO auto_topups (id, account_id, cents, status, created_at) VALUES (?, ?, ?, 'pending', ?)`).bind(id, a.id, cents, at).run();
-          let pi: Stripe.PaymentIntent;
-          try {
-            pi = await stripe.paymentIntents.create(
-              {
-                amount: cents,
-                currency: 'usd',
-                customer: a.stripe_customer_id,
-                payment_method: a.pm,
-                off_session: true,
-                confirm: true,
-                statement_descriptor_suffix: STATEMENT_SUFFIX,
-                description: 'call4me credits, auto top-up',
-                metadata: { app: 'callbay', kind: METADATA_KIND, auto_topup_id: id, account_id: a.id },
-              },
-              { idempotencyKey: `autotopup:${id}` },
-            );
-          } catch (err) {
-            // The pending charge was first tried with another card or amount: drop it and start over next run.
-            if (err instanceof Stripe.errors.StripeIdempotencyError) {
-              await db.prepare(`UPDATE auto_topups SET status = 'failed', error = ? WHERE id = ? AND status = 'pending'`).bind('superseded', id).run();
-              tally.pending++;
-              continue;
-            }
-            if (!(err instanceof Stripe.errors.StripeCardError)) throw err;
-            const message = err.message || 'card declined';
-            if (await failed(id, a.id, message, err.payment_intent?.id ?? null)) {
-              tally.failed++;
-              const { subject, text } = autoTopupFailedEmail({ cents, error: message }, `${opts.origin}/account#auto-topup`);
-              await opts.messenger.sendEmail(a.email, subject, text).catch((e) => console.error('auto top-up failure email', a.id, isRecipientRejected(e) ? 'rejected' : errorText(e)));
-            }
-            continue;
-          }
-          if (pi.status === 'succeeded') {
-            await paid(id, a.id, cents, pi.id);
-            tally.paid++;
-          } else if (pi.status === 'processing') {
-            await db.prepare(`UPDATE auto_topups SET payment_intent_id = ? WHERE id = ?`).bind(pi.id, id).run();
-            tally.pending++; // the webhook settles it
-          } else {
-            // requires_action (the bank wants the cardholder present) or another dead end off session.
-            if (await failed(id, a.id, `the card needs you to confirm the payment (${pi.status.replace(/_/g, ' ')})`, pi.id)) tally.failed++;
-            await stripe.paymentIntents.cancel(pi.id).catch(() => undefined);
-          }
-        } catch (err) {
-          console.error('auto top-up failed', a.id, errorText(err));
-          tally.pending++;
-        } finally {
-          await db.prepare(`UPDATE accounts SET auto_topup_claim_until = NULL WHERE id = ? AND auto_topup_claim_until = ?`).bind(a.id, until).run();
-        }
+      const { results } = await db.prepare(`SELECT id FROM accounts WHERE ${DUE}`).bind(at).all<{ id: string }>();
+      for (const { id } of results) {
+        const r = await chargeOne(id, opts, at);
+        if (r) tally[r]++;
       }
       return tally;
+    },
+
+    /**
+     * Charge one account now if it's due, for a call about to be refused for its balance (an
+     * outgoing call, or a caller ringing its number), so it can go ahead. True when credits landed.
+     */
+    async chargeNow(accountId: string, opts: ChargeOpts, at = now()): Promise<boolean> {
+      return (await chargeOne(accountId, opts, at)) === 'paid';
     },
 
     /** A PaymentIntent event: settles an auto top-up whose result came after its run. False when it isn't one. */
     async settle(pi: Stripe.PaymentIntent): Promise<boolean> {
       const m = pi.metadata ?? {};
       if (m.app !== 'callbay' || m.kind !== METADATA_KIND || !m.auto_topup_id || !m.account_id) return false;
-      if (pi.status === 'succeeded') await paid(m.auto_topup_id, m.account_id, pi.amount, pi.id);
+      if (pi.status === 'succeeded') await paid(m.auto_topup_id, m.account_id, pi.id);
       else if (pi.status === 'requires_payment_method' || pi.status === 'canceled') await failed(m.auto_topup_id, m.account_id, pi.last_payment_error?.message ?? 'card declined', pi.id);
       return true;
     },
@@ -236,7 +268,10 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
       const m = pi.metadata ?? {};
       if (m.app !== 'callbay' || m.kind !== METADATA_KIND || !m.auto_topup_id || !m.account_id) return false;
       await db.prepare(`UPDATE auto_topups SET status = 'refunded' WHERE id = ?`).bind(m.auto_topup_id).run();
-      await ledger.post(m.account_id, -pi.amount, 'refund', `refund:autotopup:${m.auto_topup_id}`, 'card refund, auto top-up');
+      // The credits it added, which are more than it charged when a discount applied.
+      const credit = await db.prepare(`SELECT amount_cents FROM ledger WHERE ref = ?`).bind(`autotopup:${m.auto_topup_id}`).first<{ amount_cents: number }>();
+      if (!credit) return true;
+      await ledger.post(m.account_id, -credit.amount_cents, 'refund', `refund:autotopup:${m.auto_topup_id}`, 'card refund, auto top-up');
       return true;
     },
   };
@@ -245,4 +280,11 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
 /** The cron's entry point. */
 export async function chargeAutoTopups(env: Env, messenger: Messenger = makeMessenger(env)) {
   return autoTopups(env.DB, makeStripe(env.STRIPE_SECRET_KEY)).chargeDue({ messenger, origin: `https://${env.CANONICAL_HOST}` });
+}
+
+/** chargeNow for a call about to be refused; never throws, so the refusal still goes out if it fails. */
+export async function topUpNow(env: Env, accountId: string): Promise<boolean> {
+  return autoTopups(env.DB, makeStripe(env.STRIPE_SECRET_KEY))
+    .chargeNow(accountId, { messenger: makeMessenger(env), origin: `https://${env.CANONICAL_HOST}` })
+    .catch((err) => (console.error('auto top-up at refusal failed', accountId, errorText(err)), false));
 }

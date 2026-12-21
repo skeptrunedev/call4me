@@ -93,6 +93,18 @@ export async function reloadOf(db: D1Database, accountId: string): Promise<Reloa
   };
 }
 
+/**
+ * A lifetime discount given to one customer (a forever coupon behind a code restricted to them):
+ * it applies to every top-up, auto top-ups included, without them entering the code.
+ */
+export async function lifetimePromotion(stripe: Stripe, customer: string): Promise<Stripe.PromotionCode | undefined> {
+  for await (const candidate of stripe.promotionCodes.list({ customer, active: true, limit: 100, expand: ['data.promotion.coupon'] })) {
+    const coupon = candidate.promotion.coupon;
+    if (typeof coupon === 'object' && coupon?.valid && coupon.duration === 'forever') return candidate;
+  }
+  return undefined;
+}
+
 export function topups(db: D1Database, stripe: Stripe) {
   const ledger = accounts(db);
 
@@ -177,15 +189,7 @@ export function topups(db: D1Database, stripe: Stripe) {
         }
         if (!promotion) throw new TopupError(PROMOTION_ERROR);
       } else if (customer) {
-        // A lifetime discount given to one customer (a forever coupon behind a code restricted
-        // to them) applies to every top-up without them entering the code.
-        for await (const candidate of stripe.promotionCodes.list({ customer, active: true, limit: 100, expand: ['data.promotion.coupon'] })) {
-          const coupon = candidate.promotion.coupon;
-          if (typeof coupon === 'object' && coupon?.valid && coupon.duration === 'forever') {
-            promotion = candidate;
-            break;
-          }
-        }
+        promotion = await lifetimePromotion(stripe, customer);
       }
       // Adjustable: $10 units, quantity chosen on Stripe's page (the "add funds" button goes
       // straight there). Otherwise the amount was chosen on our form.

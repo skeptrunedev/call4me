@@ -9,6 +9,7 @@ import { callPrice, placeCall, pricePerMinute } from '../services/dialer';
 import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { ABROAD_CALLING, FROM_HOME_PLACES } from '../lib/coverage';
 import { parseAmountCents, topups, TopupError } from '../services/topups';
+import { autoTopups, parseBelowCents } from '../services/auto-topups';
 import { catalog, type Surface } from '../services/intake';
 import { ProfileError } from '../services/profiles';
 import { answerInput, callAtInput, callIdArg, connectInput, followedIdArg, listBeforeInput, listLimitInput, placeCallInput, profileInput, scheduledIdArg, steerInput, waitSecondsInput } from '../lib/call-schema';
@@ -396,7 +397,8 @@ export function createCall4meServer(deps: McpDeps): McpServer {
         const out = await balanceView(env, account);
         const owned = out.numbers;
         const reloadText = out.monthly_reload ? `reloads ${out.monthly_reload.amount} monthly${out.monthly_reload.next ? ` (next ${out.monthly_reload.next})` : ''}` : 'no monthly reload';
-        return ok(`balance ${out.balance} (${out.unlimited ? 'no credit limit on this account' : `~${out.minutes_left} min`} at ${out.price_per_minute}/min; UAE calls ${out.price_per_minute_by_country.AE}/min, Japan ${out.price_per_minute_by_country.JP}/min), ${reloadText}.${out.zero_data_retention ? ' Zero data retention is on (1.5x the price): each call\'s brief, transcript, outcome and recording are deleted an hour after it ends.' : ''}${out.answers_incoming_calls ? '' : ` ${INCOMING_OFF}`} ${owned.length ? `numbers: ${owned.map(numberText).join('; ')}. Show these to the user and suggest saving them as a contact named call4me` : 'number: assigned on the first call. Explain this during setup, then show calling_number from the first call result'}. Call4me may ring the personal phone in the user's profile if a business needs account verification or the user asks to join. They are on the call as soon as they answer; the caller keeps working with them on the line, and they press * or hang up to leave. They can also just listen in (listen_in on call4me_place_call, or mode "listen" on call4me_connect_me) and press 1 to join. Give a heads up before a call that may ring them and before connecting them.`, out);
+        const autoText = out.auto_top_up ? `, auto top-up adds ${out.auto_top_up.amount} from ${out.auto_top_up.card} whenever the balance falls below ${out.auto_top_up.below}` : out.auto_top_up_failed ? `, auto top-up is off because the card failed (${out.auto_top_up_failed})` : '';
+        return ok(`balance ${out.balance} (${out.unlimited ? 'no credit limit on this account' : `~${out.minutes_left} min`} at ${out.price_per_minute}/min; UAE calls ${out.price_per_minute_by_country.AE}/min, Japan ${out.price_per_minute_by_country.JP}/min), ${reloadText}${autoText}.${out.zero_data_retention ? ' Zero data retention is on (1.5x the price): each call\'s brief, transcript, outcome and recording are deleted an hour after it ends.' : ''}${out.answers_incoming_calls ? '' : ` ${INCOMING_OFF}`} ${owned.length ? `numbers: ${owned.map(numberText).join('; ')}. Show these to the user and suggest saving them as a contact named call4me` : 'number: assigned on the first call. Explain this during setup, then show calling_number from the first call result'}. Call4me may ring the personal phone in the user's profile if a business needs account verification or the user asks to join. They are on the call as soon as they answer; the caller keeps working with them on the line, and they press * or hang up to leave. They can also just listen in (listen_in on call4me_place_call, or mode "listen" on call4me_connect_me) and press 1 to join. Give a heads up before a call that may ring them and before connecting them.`, out);
       })()) as never,
   );
 
@@ -482,6 +484,37 @@ function registerPurchaseTools(server: McpServer, deps: McpDeps, guard: (fn: () 
       guard(async () => {
         const url = await topups(env.DB, deps.stripe()).checkout({ amountCents: parseAmountCents(args.amount_dollars), monthly: true, origin: deps.origin, account });
         return ok(`open this to pay (reloads monthly): ${url}`, { url, monthly: true });
+      })()) as never,
+  );
+
+  server.registerTool(
+    'call4me_auto_top_up',
+    titled({
+      title: 'Auto top-up',
+      description:
+        "Turn auto top-up on, change it, or turn it off: whenever the balance falls below below_dollars, call4me charges the user's saved card amount_dollars, so calls never stop for credits. Only with the user's agreement on both amounts. If no card is saved (or the saved one was declined), returns a Stripe link for the user to save a card; it is on once they do. off: true turns it off.",
+      inputSchema: z.object({
+        amount_dollars: z.number().min(10).max(500).default(20),
+        below_dollars: z.number().min(1).max(500).default(5),
+        off: z.boolean().default(false),
+      }),
+      annotations: { ...OPEN, openWorldHint: false },
+    }),
+    (async (args: { amount_dollars: number; below_dollars: number; off: boolean }) =>
+      guard(async () => {
+        const t = autoTopups(env.DB, deps.stripe());
+        if (args.off) {
+          await t.off(account.id);
+          return ok('auto top-up is off.', { auto_top_up: null });
+        }
+        await t.set(account.id, parseAmountCents(args.amount_dollars), parseBelowCents(String(args.below_dollars)));
+        const saved = await t.get(account.id);
+        const terms = `adds $${args.amount_dollars} whenever the balance falls below $${args.below_dollars}`;
+        if (!saved.card || saved.error) {
+          const url = await t.saveCardCheckout(account, deps.origin);
+          return ok(`auto top-up ${terms} once the user saves a card. give them this link to save one (nothing is charged now): ${url}`, { url, card_needed: true });
+        }
+        return ok(`auto top-up is on: ${terms}, from ${saved.card}.`, { auto_top_up: { amount_dollars: args.amount_dollars, below_dollars: args.below_dollars, card: saved.card } });
       })()) as never,
   );
 

@@ -18,6 +18,7 @@ import { accentOf, answeringInstructionsOf, assistantNameOf, namePronunciationOf
 import { calls, CallError, LIMITS, likelyTask, localTimeIn, openTaskOf, SECRET_MASK, todayUtc, zdrOf, type Brief, type CallRow, type OfferedTask, type Outcome, type PlaceCallInput, type TaskInFull } from './calls';
 import { analytics } from './analytics';
 import { errorText } from '../lib/errors';
+import { topUpNow } from './auto-topups';
 
 export { VOICES, type Voice } from '../voice/voices';
 
@@ -194,7 +195,13 @@ export async function placeCall(
   // Held at the destination's price; billed by the caller ID the call goes out from (callPrice).
   let price = zdrPrice(pricePerMinuteTo(env, input.to, input.from), zdrOf(account, input));
   const db = calls(env.DB);
-  const { call, secrets, to, personPhone, personName } = await db.create(account, input, price, surface, execution.idempotency);
+  // A call refused for its balance on an account with auto top-up charges the saved card now and
+  // goes ahead, instead of waiting for the cron (services/auto-topups.ts).
+  const created = await db.create(account, input, price, surface, execution.idempotency).catch(async (err: unknown) => {
+    if (!(err instanceof CallError && err.status === 402 && (await topUpNow(env, account.id)))) throw err;
+    return db.create(account, input, price, surface, execution.idempotency);
+  });
+  const { call, secrets, to, personPhone, personName } = created;
   let controlId: string | null = null;
   const brief = JSON.parse(call.brief) as Brief;
   if (!account.display_name) await accounts(env.DB).setDisplayName(account.id, brief.on_behalf_of);
@@ -397,7 +404,9 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
     // The least answering costs: a callback about a task placed with zero data retention costs more (below).
     const leastPrice = zdrPrice(pricePerMinute(env), account?.zdr ?? 0);
     const balance = rowsOf<{ b: number }>(balanceRead)[0]?.b ?? 0;
-    const funds = account ? fundsOf(account, balance) : 0;
+    let funds = account ? fundsOf(account, balance) : 0;
+    // Short of a minute with auto top-up on: charge the saved card while it rings, then answer.
+    if (account && account.answer_calls === 1 && funds < leastPrice && (await topUpNow(env, account.id))) funds = fundsOf(account, await accounts(env.DB).balanceCents(account.id));
     // An account that turned off incoming calls has every one turned away, its owner's own phone
     // included, before anything is held or written.
     if (!account || account.answer_calls !== 1 || funds < leastPrice) {

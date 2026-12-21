@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import Stripe from 'stripe';
 import { d1 } from './sqlite-d1';
-import { autoTopups, MAX_PER_DAY } from '../src/server/services/auto-topups';
+import { autoTopups, discounted, MAX_PER_DAY } from '../src/server/services/auto-topups';
 import { accounts } from '../src/server/services/accounts';
 
 type Create = (params: Record<string, unknown>, opts: { idempotencyKey: string }) => Promise<unknown>;
@@ -11,6 +11,7 @@ function setup(create: Create) {
   const db = d1();
   const calls: { params: Record<string, unknown>; key: string }[] = [];
   const stripe = {
+    promotionCodes: { list: () => [] },
     paymentIntents: {
       create: (params: Record<string, unknown>, opts: { idempotencyKey: string }) => (calls.push({ params, key: opts.idempotencyKey }), create(params, opts)),
       cancel: async () => ({}),
@@ -104,4 +105,25 @@ test('the webhook credits a charge that settled after its run, once', async () =
   assert.equal(await accounts(db).balanceCents('acct_alice'), 2000);
   await t.refunded(pi);
   assert.equal(await accounts(db).balanceCents('acct_alice'), 0);
+});
+
+test("a customer's lifetime discount lowers the charge, not the credits", async () => {
+  const { db, stripe, calls, messenger } = setup(succeeded);
+  (stripe as unknown as { promotionCodes: unknown }).promotionCodes = {
+    list: () => [{ id: 'promo_1', promotion: { coupon: { valid: true, duration: 'forever', percent_off: 25 } } }],
+  };
+  await enable(db, 0);
+  await autoTopups(db, stripe).chargeDue({ messenger, origin });
+  assert.equal(calls[0].params.amount, 1500);
+  assert.equal(await accounts(db).balanceCents('acct_alice'), 2000);
+  assert.equal(discounted(2000, { amount_off: 1990 } as Stripe.Coupon), 50);
+});
+
+test('chargeNow tops up one account on the spot, and only once while it is claimed or above', async () => {
+  const { db, t, calls, messenger } = setup(succeeded);
+  await enable(db, 0);
+  assert.equal(await t.chargeNow('acct_alice', { messenger, origin }), true);
+  assert.equal(await t.chargeNow('acct_alice', { messenger, origin }), false);
+  assert.equal(calls.length, 1);
+  assert.equal(await t.chargeNow('acct_bob', { messenger, origin }), false);
 });

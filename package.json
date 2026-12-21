@@ -60,6 +60,7 @@
     "geo:pack": "tsx scripts/geo-check.ts --pack",
     "geo:targets": "tsx scripts/geo-targets.ts",
     "test": "node --import tsx --test test/*.test.ts",
+    "test:auto-topup:stripe": "tsx scripts/auto-topup-stripe-test.ts",
     "test:menu:live": "tsx scripts/eval-menu-recovery.ts",
     "test:speech-menu:live": "tsx scripts/eval-speech-menu.ts",
     "test:backchannel:live": "tsx scripts/eval-backchannel.ts",
