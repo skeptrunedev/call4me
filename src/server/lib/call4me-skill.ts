@@ -72,7 +72,7 @@ ${CATEGORIES.map((c) => `- \`${c.slug}\`: ${c.name} (${c.examples})`).join('\n')
 - \`call4me_get_balance\`: balance, price per minute, minutes left, the account's assigned call4me \`numbers\`, and the monthly reload. \`phone_number\` is null when no number is assigned yet. Show the returned numbers and their countries to the user during setup; calls and verification rings use the \`calling_number\` returned for that particular call, and businesses can call it back to finish the unfinished task or leave a message.
 - \`call4me_verify_number\`: when the user wants businesses to see their own phone number, verify it once: without \`code\` the carrier texts it a code (\`method: "call"\` reads it out on a call instead), then call again with the code the user got. After that, pass it as \`from\` to \`call4me_place_call\` for businesses in its country; it is never used unless named. \`call4me_remove_own_number\` stops using it.
 - \`call4me_list_calls\`: scheduled calls still to dial, then recent calls, newest first; \`call4me_get_call\` for any one's outcome and transcript.
-- \`call4me_add_funds\`: a Stripe checkout link ($10 to $500; reloads that amount monthly). Give the link to the user; nothing is charged until they pay.
+- \`call4me_add_funds\`: a Stripe checkout link ($10 to $500; reloads that amount monthly, with auto top-up on unless the user turns it off on the payment page; tell them both). Give the link to the user; nothing is charged until they pay.
 - \`call4me_auto_top_up\`: with the user's agreement, charge their saved card amount_dollars whenever the balance falls below below_dollars (off: true stops it). Without a saved card it returns a link to save one.
 
 ## Rules

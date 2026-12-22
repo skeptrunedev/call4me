@@ -9,7 +9,7 @@ import { callPrice, placeCall, pricePerMinute } from '../services/dialer';
 import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { ABROAD_CALLING, FROM_HOME_PLACES } from '../lib/coverage';
 import { parseAmountCents, topups, TopupError } from '../services/topups';
-import { autoTopups, parseBelowCents } from '../services/auto-topups';
+import { autoTopupOf, autoTopups, checkoutOffer, DEFAULT_TERMS, parseBelowCents, termsText } from '../services/auto-topups';
 import { catalog, type Surface } from '../services/intake';
 import { ProfileError } from '../services/profiles';
 import { answerInput, callAtInput, callIdArg, connectInput, followedIdArg, listBeforeInput, listLimitInput, placeCallInput, profileInput, scheduledIdArg, steerInput, waitSecondsInput } from '../lib/call-schema';
@@ -474,7 +474,7 @@ function registerPurchaseTools(server: McpServer, deps: McpDeps, guard: (fn: () 
     titled({
       title: 'Add funds',
       description:
-        'A Stripe checkout link that adds credits now and reloads the same amount every month (replacing any current monthly reload). Give the link to the user to open; nothing is charged until they pay.',
+        'A Stripe checkout link that adds credits now and reloads the same amount every month (replacing any current monthly reload). The payment page also has auto top-up on unless the user already has it or turned it off before: it charges the same card when the balance runs low ('+ termsText(DEFAULT_TERMS) +' by default), and they can switch it off there. Tell the user about both. Give the link to the user to open; nothing is charged until they pay.',
       inputSchema: z.object({
         amount_dollars: z.number().min(10).max(500).default(10),
       }),
@@ -483,7 +483,9 @@ function registerPurchaseTools(server: McpServer, deps: McpDeps, guard: (fn: () 
     (async (args: { amount_dollars: number }) =>
       guard(async () => {
         const url = await topups(env.DB, deps.stripe()).checkout({ amountCents: parseAmountCents(args.amount_dollars), monthly: true, origin: deps.origin, account });
-        return ok(`open this to pay (reloads monthly): ${url}`, { url, monthly: true });
+        const offer = account.unmetered ? null : checkoutOffer(await autoTopupOf(env.DB, account.id));
+        const autoText = offer?.chosen ? `; auto top-up is on unless the user turns it off on that page: it adds ${termsText(offer)}` : '';
+        return ok(`open this to pay (reloads monthly${autoText}): ${url}`, { url, monthly: true });
       })()) as never,
   );
 

@@ -62,6 +62,8 @@ const statements = [
   `UPDATE numbers SET account_id = ${i} WHERE account_id = ${f}`,
   ...oneEach.flatMap((t) => [`UPDATE OR IGNORE ${t} SET account_id = ${i} WHERE account_id = ${f}`, `DELETE FROM ${t} WHERE account_id = ${f}`]),
   `UPDATE accounts SET stripe_customer_id = COALESCE(stripe_customer_id, (SELECT stripe_customer_id FROM accounts WHERE id = ${f})), sales_calls = MAX(sales_calls, (SELECT sales_calls FROM accounts WHERE id = ${f})), unmetered = MAX(unmetered, (SELECT unmetered FROM accounts WHERE id = ${f})) WHERE id = ${i}`,
+  // Working auto top-up settings come along, card included, unless the one that stays has its own (as services/auto-topups.ts moveStatement).
+  `UPDATE accounts SET auto_topup_cents = f.auto_topup_cents, auto_topup_below_cents = f.auto_topup_below_cents, auto_topup_payment_method = f.auto_topup_payment_method, auto_topup_card = f.auto_topup_card, auto_topup_customer_id = COALESCE(f.auto_topup_customer_id, f.stripe_customer_id), auto_topup_error = NULL FROM accounts f WHERE f.id = ${f} AND f.auto_topup_cents IS NOT NULL AND f.auto_topup_payment_method IS NOT NULL AND f.auto_topup_error IS NULL AND accounts.id = ${i} AND NOT (accounts.auto_topup_cents IS NOT NULL AND accounts.auto_topup_payment_method IS NOT NULL AND accounts.auto_topup_error IS NULL)`,
   `DELETE FROM accounts WHERE id = ${f}`,
 ];
 // Signing in the way the merged account did (its Google login, its agents' OAuth grants) now opens the one that stays.

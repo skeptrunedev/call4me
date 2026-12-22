@@ -4,7 +4,7 @@ import { accounts, type Account } from './accounts';
 import { realEmail } from '../lib/auth-options';
 import type { Visitor } from './analytics';
 import { attachRedditVisit } from '../lib/reddit';
-import { autoTopups } from './auto-topups';
+import { autoTopupOf, autoTopups, checkoutOffer, checkoutParams } from './auto-topups';
 
 export const MIN_TOPUP_CENTS = 1000;
 /** "Add funds" sells credits in $10 units; the buyer picks how many on Stripe's page. */
@@ -127,6 +127,12 @@ export async function lifetimePromotion(stripe: Stripe, customer: string): Promi
 export function topups(db: D1Database, stripe: Stripe) {
   const ledger = accounts(db);
 
+  /** Take a refunded payment's credits back, with auto top-up off first: the emptied balance would charge the card again. */
+  async function takeBack(accountId: string, cents: number, ref: string, note: string): Promise<void> {
+    await autoTopups(db, stripe).off(accountId);
+    await ledger.post(accountId, -cents, 'refund', ref, note);
+  }
+
   async function attach(account: Account, customerId: string | null): Promise<void> {
     if (customerId) await db.prepare(`UPDATE accounts SET stripe_customer_id = COALESCE(stripe_customer_id, ?) WHERE id = ?`).bind(customerId, account.id).run();
   }
@@ -185,7 +191,8 @@ export function topups(db: D1Database, stripe: Stripe) {
   return {
     /**
      * A Checkout session that adds `amountCents` now and, when `monthly`, again every month
-     * (a subscription for that amount). New buyers give an email; existing accounts are passed in.
+     * (a subscription for that amount). It offers auto top-up, on by default, on Stripe's page
+     * (services/auto-topups.ts), so every way to buy credits does. New buyers give an email; existing accounts are passed in.
      * `from` is the browser it started in, so the purchase lands in that visit (lib/ga.ts) and
      * matches its ad click (lib/meta.ts).
      */
@@ -216,7 +223,9 @@ export function topups(db: D1Database, stripe: Stripe) {
       const quantity = opts.adjustable
         ? { quantity: Math.max(1, Math.round(opts.amountCents / UNIT_CENTS)), adjustable_quantity: { enabled: true, minimum: MIN_TOPUP_CENTS / UNIT_CENTS, maximum: MAX_TOPUP_CENTS / UNIT_CENTS } }
         : { quantity: 1 };
+      const offer = opts.account?.unmetered ? null : checkoutOffer(opts.account ? await autoTopupOf(db, opts.account.id) : null);
       const session = await stripe.checkout.sessions.create({
+        ...(offer ? checkoutParams(offer, opts.monthly ? 'subscription' : 'payment') : {}),
         ...(customer ? { customer } : { customer_email: email }),
         // No client_reference_id: other apps on this Stripe account (skillbay) treat any session
         // carrying one as theirs. Ours are found by session id and tagged app=callbay.
@@ -243,10 +252,10 @@ export function topups(db: D1Database, stripe: Stripe) {
       const { ga, meta, touch } = opts.from ?? { ga: null, meta: null, touch: null };
       await db
         .prepare(
-          `INSERT INTO topups (id, account_id, email, amount_cents, monthly, stripe_session_id, ga_client_id, ga_session_id, meta_fbp, meta_fbc, meta_ip, meta_user_agent, first_touch, reddit_visit_id, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO topups (id, account_id, email, amount_cents, monthly, stripe_session_id, ga_client_id, ga_session_id, meta_fbp, meta_fbc, meta_ip, meta_user_agent, first_touch, reddit_visit_id, auto_topup_cents, auto_topup_below_cents, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .bind(id, opts.account?.id ?? null, email ?? null, opts.amountCents, opts.monthly ? 1 : 0, session.id, ga?.clientId ?? null, ga?.sessionId ?? null, meta?.fbp ?? null, meta?.fbc ?? null, meta?.ip ?? null, meta?.userAgent ?? null, touch ? JSON.stringify(touch) : null, opts.from?.redditVisitId ?? null, now())
+        .bind(id, opts.account?.id ?? null, email ?? null, opts.amountCents, opts.monthly ? 1 : 0, session.id, ga?.clientId ?? null, ga?.sessionId ?? null, meta?.fbp ?? null, meta?.fbc ?? null, meta?.ip ?? null, meta?.userAgent ?? null, touch ? JSON.stringify(touch) : null, opts.from?.redditVisitId ?? null, offer?.cents ?? null, offer?.belowCents ?? null, now())
         .run();
       return session.url!;
     },
@@ -256,7 +265,7 @@ export function topups(db: D1Database, stripe: Stripe) {
      * ledger refs (the session, or the first invoice) make the money land exactly once.
      */
     async fulfill(sessionId: string): Promise<{ account: Account; topup: TopupRow; paidCents: number; firstPayment: boolean } | null> {
-      const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['subscription', 'invoice'] });
+      const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['subscription.default_payment_method', 'invoice', 'payment_intent.payment_method'] });
       if (session.status !== 'complete' || session.payment_status === 'unpaid') return null;
       const topup = await db.prepare(`SELECT * FROM topups WHERE stripe_session_id = ?`).bind(sessionId).first<TopupRow>();
       if (!topup) return null;
@@ -289,6 +298,7 @@ export function topups(db: D1Database, stripe: Stripe) {
       } else {
         await ledger.post(account.id, creditCents, 'topup', `stripe:${sessionId}`, 'card');
       }
+      await autoTopups(db, stripe).checkoutDone(session, topup.id, account.id);
       const first = await db.prepare(`SELECT id FROM topups WHERE account_id = ? AND status = 'paid' ORDER BY paid_at, created_at, id LIMIT 1`).bind(account.id).first<{ id: string }>();
       return { account, topup: { ...topup, account_id: account.id, amount_cents: creditCents, status: 'paid' }, paidCents: session.amount_total ?? creditCents, firstPayment: first?.id === topup.id };
     },
@@ -330,6 +340,7 @@ export function topups(db: D1Database, stripe: Stripe) {
         ...CLAIM_TABLES.merge.map((t) => db.prepare(`UPDATE OR IGNORE ${t} SET account_id = ?1 WHERE account_id = ?2`).bind(to.id, fromId)),
         ...[...CLAIM_TABLES.merge, ...CLAIM_TABLES.drop].map((t) => db.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(fromId)),
         db.prepare(`UPDATE accounts SET stripe_customer_id = COALESCE(stripe_customer_id, ?), reddit_first_visit_id = COALESCE(reddit_first_visit_id, (SELECT reddit_first_visit_id FROM accounts WHERE id = ?)), reddit_last_visit_id = COALESCE((SELECT reddit_last_visit_id FROM accounts WHERE id = ?), reddit_last_visit_id) WHERE id = ?`).bind(from.stripe_customer_id, fromId, fromId, to.id),
+        autoTopups(db, stripe).moveStatement(fromId, to.id),
         db.prepare(`DELETE FROM accounts WHERE id = ?`).bind(fromId),
       ]);
       return true;
@@ -350,20 +361,20 @@ export function topups(db: D1Database, stripe: Stripe) {
           // The ledger knows where the invoice's credits went and how many (fulfill and invoicePaid post them under its id).
           const invoiceId = typeof paid.invoice === 'string' ? paid.invoice : paid.invoice.id;
           const credit = await db.prepare(`SELECT account_id, amount_cents FROM ledger WHERE ref = ?`).bind(`invoice:${invoiceId}`).first<{ account_id: string; amount_cents: number }>();
-          if (credit) await ledger.post(credit.account_id, -credit.amount_cents, 'refund', `refund:invoice:${invoiceId}`, 'card refund, monthly reload');
+          if (credit) await takeBack(credit.account_id, credit.amount_cents, `refund:invoice:${invoiceId}`, 'card refund, monthly reload');
           return;
         }
         // x402 purchases have no Checkout session; their PaymentIntent names the account and transaction (services/x402.ts).
         const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
         if (await autoTopups(db, stripe).refunded(pi)) return;
         const m = pi.metadata ?? {};
-        if (m.app === 'callbay' && m.x402 === '1' && m.account_id && m.transaction) await ledger.post(m.account_id, -pi.amount, 'refund', `refund:x402:${m.transaction}`, 'USDC refund');
+        if (m.app === 'callbay' && m.x402 === '1' && m.account_id && m.transaction) await takeBack(m.account_id, pi.amount, `refund:x402:${m.transaction}`, 'USDC refund');
         return;
       }
       const topup = await db.prepare(`SELECT * FROM topups WHERE stripe_session_id = ?`).bind(s.id).first<TopupRow>();
       if (!topup?.account_id) return;
       await db.prepare(`UPDATE topups SET status = 'refunded' WHERE id = ?`).bind(topup.id).run();
-      await ledger.post(topup.account_id, -topup.amount_cents, 'refund', `refund:${s.id}`, 'card refund');
+      await takeBack(topup.account_id, topup.amount_cents, `refund:${s.id}`, 'card refund');
     },
   };
 }

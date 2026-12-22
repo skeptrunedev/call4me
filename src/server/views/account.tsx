@@ -12,7 +12,7 @@ import { DESTINATION_PRICE_CENTS } from '../lib/rates';
 import { PROFILE_FIELDS, type Profile, type ProfileKey } from '../services/intake';
 import { DEFAULT_VOICE, VOICE_ACCENTS, VOICES } from '../voice/voices';
 import { MIN_TOPUP_CENTS, type Reload } from '../services/topups';
-import type { AutoTopup } from '../services/auto-topups';
+import { autoTopupOn, checkoutOffer, DEFAULT_TERMS, termsText, type AutoTopup } from '../services/auto-topups';
 import { CopyBlock, Layout } from './layout';
 import { CallOnboarding } from './onboarding';
 import type { CallFormDraft } from '../lib/call-form';
@@ -215,6 +215,7 @@ export const AccountPage: FC<{
       <label for="amount">add credits (dollars, min ${MIN_TOPUP_CENTS / 100})</label>
       <input type="text" id="amount" name="amount" class="amount" inputmode="decimal" value={String(p.reload ? p.reload.cents / 100 : MIN_TOPUP_CENTS / 100)} /> <button type="submit">pay with card</button>
       <MonthlyBox replacing={Boolean(p.reload)} />
+      {!p.account.unmetered && <AutoTopupNote auto={p.autoTopup} />}
     </form>
     {!p.account.unmetered && <AutoTopupBox auto={p.autoTopup} error={p.autoTopupError} />}
     <h2>numbers</h2>
@@ -450,7 +451,6 @@ const FirstCall: FC<{ email: string; installPrompt: string }> = ({ email, instal
   </section>
 );
 
-/** Monthly reload is the default: whatever you load comes back every month until you stop it. */
 /** The UTC dates of the last `n` days, oldest first. */
 function lastDays(n: number, now = Date.now()): string[] {
   return Array.from({ length: n }, (_, i) => new Date(now - (n - 1 - i) * 86_400_000).toISOString().slice(0, 10));
@@ -572,20 +572,20 @@ const ZdrBox: FC<{ on: boolean; zdrPricePerMinuteCents: number }> = ({ on, zdrPr
  * Off, it's the form that turns it on; on, it says what it does, with the form to change it.
  */
 export const AutoTopupBox: FC<{ auto: AutoTopup; error?: string }> = ({ auto, error }) => {
-  const on = auto.cents !== null && Boolean(auto.card) && !auto.error;
+  const on = autoTopupOn(auto);
   return (
     <form method="post" action="/account/auto-topup" class="buy" id="auto-topup">
       {error && <p class="err">{error}</p>}
       {auto.error && auto.cents !== null && <p class="err">auto top-up is off: {auto.card ?? 'your card'} was declined ({auto.error}). save a card to turn it back on.</p>}
       {on ? (
         <p class="small">
-          auto top-up is on: adds <span class="price">{dollars(auto.cents!)}</span> from {auto.card} whenever your balance falls below <span class="price">{dollars(auto.belowCents!)}</span>.
+          auto top-up is on: adds <span class="price">{dollars(auto.cents)}</span> from {auto.card} whenever your balance falls below <span class="price">{dollars(auto.belowCents)}</span>.
         </p>
       ) : (
         <p class="small muted">auto top-up is off. turn it on and calls never stop for credits.</p>
       )}
-      <label for="auto-amount">add (dollars)</label> <input type="text" id="auto-amount" name="amount" class="amount" inputmode="decimal" value={String((auto.cents ?? 2000) / 100)} />{' '}
-      <label for="auto-below">when the balance falls below</label> <input type="text" id="auto-below" name="below" class="amount" inputmode="decimal" value={String((auto.belowCents ?? 500) / 100)} />{' '}
+      <label for="auto-amount">add (dollars)</label> <input type="text" id="auto-amount" name="amount" class="amount" inputmode="decimal" value={String((auto.cents ?? DEFAULT_TERMS.cents) / 100)} />{' '}
+      <label for="auto-below">when the balance falls below</label> <input type="text" id="auto-below" name="below" class="amount" inputmode="decimal" value={String((auto.belowCents ?? DEFAULT_TERMS.belowCents) / 100)} />{' '}
       <button type="submit">{on ? 'save' : auto.card && !auto.error ? 'turn on auto top-up' : 'save a card and turn on'}</button>
       {on && (
         <>
@@ -599,6 +599,13 @@ export const AutoTopupBox: FC<{ auto: AutoTopup; error?: string }> = ({ auto, er
   );
 };
 
+/** Under a form that buys credits: what the payment page will have chosen (services/auto-topups.ts checkoutOffer). Nothing when it is already on or was turned off. */
+export const AutoTopupNote: FC<{ auto: AutoTopup | null }> = ({ auto }) => {
+  const offer = checkoutOffer(auto);
+  return offer?.chosen ? <p class="small muted">auto top-up is on by default too: it adds {termsText(offer)}. you can turn it off on the payment page.</p> : null;
+};
+
+/** Monthly reload is the default: whatever you load comes back every month until you stop it. */
 export const MonthlyBox: FC<{ replacing?: boolean }> = ({ replacing }) => (
   <label class="check">
     <input type="checkbox" name="monthly" checked /> reload this amount every month{replacing ? ' (replaces your current reload)' : ''}. stop anytime.
@@ -823,7 +830,7 @@ can't sign in?   create a key at ${origin}/account and use ${origin}/mcp/<key>, 
         <code>call4me_get_balance</code> balance, price per minute, and your call4me phone numbers
       </li>
       <li>
-        <code>call4me_add_funds</code> a checkout link that adds credits now and reloads the same amount every month
+        <code>call4me_add_funds</code> a checkout link that adds credits now and reloads the same amount every month, with auto top-up on unless you turn it off there
       </li>
       <li>
         <code>call4me_auto_top_up</code> adds credits from your saved card whenever the balance falls below an amount you pick

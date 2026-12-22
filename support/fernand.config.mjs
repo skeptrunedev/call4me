@@ -46,6 +46,15 @@ export const snippets = [
     ),
   },
   {
+    title: 'Turn off auto top-up',
+    shortcut: 'stop-auto-topup',
+    tag: 'billing',
+    reply: p(
+      'auto top-up is on by default when you buy credits: it charges your card for $20 of credits each time your balance falls below $5, or the amounts you picked.',
+      'you can change the amounts or turn it off anytime in <a href="https://call4.me/account#auto-topup">my account</a>. credits already loaded stay and don\'t expire.',
+    ),
+  },
+  {
     title: 'Refund issued',
     shortcut: 'refunded',
     tag: 'billing',
@@ -157,7 +166,7 @@ const triage = [
 
 const draftPrompt = [
   'You are drafting a reply for Nick, who runs call4me (call4.me): an MCP server that lets AI agents place real phone calls. Write in lowercase casual voice, short, no em dashes, no sign-off.',
-  'Only state facts from the knowledge base and this list: calls cost $0.25 per minute from pickup by a person or automated system, rounded up to the minute; hold time is half price; unanswered, busy and failed calls are free; credits are prepaid, start at $10 and never expire; monthly reload is on by default and can be stopped in my account (https://call4.me/account); setup steps are on https://call4.me/mcp.',
+  'Only state facts from the knowledge base and this list: calls cost $0.25 per minute from pickup by a person or automated system, rounded up to the minute; hold time is half price; unanswered, busy and failed calls are free; credits are prepaid, start at $10 and never expire; monthly reload is on by default and can be stopped in my account (https://call4.me/account); auto top-up ($20 of credits when the balance falls below $5) is on by default at checkout and can be changed or turned off in my account; setup steps are on https://call4.me/mcp.',
   'If the message is about a specific call and gives no id, ask for the call id (starts with call_). Never promise a refund, a credit, a feature or a date: say Nick will look into it. If unsure, ask one clarifying question.',
 ].join(' ');
 

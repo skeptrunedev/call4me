@@ -3,7 +3,8 @@ import { raw } from 'hono/html';
 import { dollars } from '../services/accounts';
 import type { CountryOffer, NumberView } from '../services/numbers';
 import { MAX_TOPUP_CENTS, MIN_TOPUP_CENTS } from '../services/topups';
-import { FoundViaForm, MonthlyBox } from './account';
+import { DEFAULT_TERMS, MAX_PER_DAY, termsText, type AutoTopupTerms } from '../services/auto-topups';
+import { AutoTopupNote, FoundViaForm, MonthlyBox } from './account';
 import { accountPath, CHATGPT_PLUGIN_URL, PAGES, SITE, SITE_PITCH } from '../lib/pages';
 import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { andList, FROM_HOME_PLACES } from '../lib/coverage';
@@ -27,6 +28,7 @@ export const BuyForm: FC<{ signedIn: boolean; error?: string; amount?: string }>
     <label for="amount">amount in dollars (min ${MIN_TOPUP_CENTS / 100})</label>
     <input type="text" id="amount" name="amount" class="amount" inputmode="decimal" required value={amount} /> <button type="submit">pay with card</button>
     <MonthlyBox />
+    {!signedIn && <AutoTopupNote auto={null} />}
   </form>
 );
 
@@ -143,7 +145,7 @@ export const HomeCredits: FC<HomePageProps> = (p) => (
               <rect x="198" y="112" width="68" height="34" rx="3" fill="#ffb000" />
               <path d="M222 129h19m-6-6 6 6-6 6" fill="none" stroke="#151515" stroke-width="1.5" />
             </svg>
-            load credits (<span class="price">from {dollars(MIN_TOPUP_CENTS)}</span>, reloads monthly unless you untick it). calls cost <span class="price">{dollars(p.pricePerMinuteCents)}/min</span> from pickup, including phone menus, and half that on hold. the maximum cost is held up front and settled when the call ends.
+            load credits (<span class="price">from {dollars(MIN_TOPUP_CENTS)}</span>, reloads monthly unless you untick it, with auto top-up when you run low unless you turn it off). calls cost <span class="price">{dollars(p.pricePerMinuteCents)}/min</span> from pickup, including phone menus, and half that on hold. the maximum cost is held up front and settled when the call ends.
           </li>
           <li>
             <svg class="step-graphic" viewBox="0 0 320 190" width="320" height="190" aria-hidden="true" focusable="false">
@@ -284,7 +286,7 @@ export const Faq: FC<{ signedIn: boolean; pricePerMinuteCents: number; countries
           each call reserves its maximum cost and returns unused credit when it ends. unanswered, busy, and failed calls are free.
         </p>
         {extra && <p>higher rates: {extra}.</p>}
-        <p>monthly reload is on by default. untick it before paying or stop it in <a href={accountPath(signedIn)}>my account</a>.</p>
+        <p>monthly reload is on by default. untick it before paying or stop it in <a href={accountPath(signedIn)}>my account</a>. auto top-up is on by default too: it adds {termsText(DEFAULT_TERMS)}. turn it off on the payment page or in your account.</p>
         <p>every price, with what real calls cost, is on the <a href="/pricing">pricing page</a>.</p>
       </details>
       <details>
@@ -346,7 +348,7 @@ export const Faq: FC<{ signedIn: boolean; pricePerMinuteCents: number; countries
   );
 };
 
-export const WelcomePage: FC<{ apiKey: string | null; installPrompt: string; balanceCents: number; email: string; pending?: boolean; signedOut?: boolean; next?: string; numbers?: NumberView[]; redditEvents?: RedditPixelEvent[]; askFoundVia?: boolean }> = (p) => (
+export const WelcomePage: FC<{ apiKey: string | null; installPrompt: string; balanceCents: number; email: string; pending?: boolean; signedOut?: boolean; next?: string; numbers?: NumberView[]; redditEvents?: RedditPixelEvent[]; askFoundVia?: boolean; autoTopup?: AutoTopupTerms | null }> = (p) => (
   <Layout title="you're in" page="welcome" signedIn={!p.signedOut && !p.pending} redditEvents={p.redditEvents}>
     {p.pending ? (
       <>
@@ -368,12 +370,14 @@ export const WelcomePage: FC<{ apiKey: string | null; installPrompt: string; bal
           or <a href={`/login?next=${encodeURIComponent(p.next ?? '/account')}`}>sign in with google or x</a>: with the same email the credits are already there, and any other
           sign-in brings you back here to move them to that account.
         </p>
+        {p.autoTopup && <p class="small">auto top-up is on: it adds {termsText(p.autoTopup)}. change it or turn it off in your account once you're signed in.</p>}
       </>
     ) : (
       <>
         <h1>
           paid. balance: <span class="price">{dollars(p.balanceCents)}</span>
         </h1>
+        {p.autoTopup && <p class="small">auto top-up is on: it adds {termsText(p.autoTopup)}. change it or turn it off in <a href="/account#auto-topup">my account</a>.</p>}
         <CallOnboarding numbers={p.numbers} />
         {p.askFoundVia && <FoundViaForm />}
         {p.apiKey ? (
@@ -415,7 +419,7 @@ export const MessagePage: FC<{ title: string; message: string; signedIn?: boolea
 export const AddCreditsPage: FC<{ path: string }> = ({ path }) => (
   <Layout title="add credits">
     <h1>add credits</h1>
-    <p>taking you to checkout. credits reload monthly, and you can stop that anytime from your account.</p>
+    <p>taking you to checkout. credits reload monthly, and auto top-up adds more when you run low unless you turn it off on the payment page. you can stop either anytime from your account.</p>
     <form method="post" action={path} id="add-credits" class="inline">
       <button type="submit">continue to checkout</button>
     </form>
@@ -655,6 +659,7 @@ export const PricingPage: FC<{ signedIn: boolean; pricePerMinuteCents: number }>
       <ul>
         <li>load {dollars(MIN_TOPUP_CENTS)} to {dollars(MAX_TOPUP_CENTS)} at a time. credits don't expire.</li>
         <li>what you load reloads every month by default. untick it before paying, or stop it anytime in <a href={accountPath(signedIn)}>my account</a>; credits already loaded stay.</li>
+        <li>auto top-up is on by default too: it charges your card for {termsText(DEFAULT_TERMS)}. turn it off on the payment page, or change the amounts or turn it off anytime in <a href={accountPath(signedIn)}>my account</a>.</li>
         <li>students get ${STUDENT_CREDIT_DOLLARS} in free credits, approved by hand: see <a href="/students">call4me for students</a>.</li>
       </ul>
 
@@ -686,7 +691,7 @@ export const SupportPage: FC<{ signedIn: boolean; agentPrompt: string }> = ({ si
     </p>
     <ul>
       <li>a call went wrong: open it in <a href={accountPath(signedIn)}>my account</a> for the outcome and the full transcript, and send us the call id. time from pickup, including phone menus and hold time (at half price), is billed; unanswered, busy and failed calls are free.</li>
-      <li>credits and the monthly reload: your balance and reload are in <a href={accountPath(signedIn)}>my account</a>, where you can stop the reload anytime. credits already loaded stay and don't expire.</li>
+      <li>credits and the monthly reload: your balance and reload are in <a href={accountPath(signedIn)}>my account</a>, where you can stop the reload and auto top-up anytime. credits already loaded stay and don't expire.</li>
       <li>connecting your agent: the <a href="/mcp">install page</a> has the steps for each app. in chatgpt, install the <a href={CHATGPT_PLUGIN_URL}>call4me plugin</a> and sign in when it asks.</li>
       <li>someone you don't know called from a call4me number: tell us the number and we stop calls to yours.</li>
       <li>deleting your account: email us from the address you signed in with, and we delete the account, its calling profile and its call history.</li>
@@ -701,6 +706,7 @@ export const TermsPage: FC<{ signedIn: boolean; agentPrompt: string }> = ({ sign
     <ul>
       <li>credits are prepaid and don't expire. a call holds its maximum cost from your balance before it dials and settles when it ends: time from pickup by a person or automated system, including phone menus, with hold time at half price, rounded up to the minute. the rest of the hold comes back.</li>
       <li>by default, what you load reloads every month: the same amount is charged to your card and added as credits. stop it anytime from your account; credits already loaded stay.</li>
+      <li>auto top-up is also on by default when you buy credits: we save the card you pay with and charge it for {termsText(DEFAULT_TERMS)}, at most {MAX_PER_DAY} times a day. the payment page shows the amounts and lets you turn it off before you pay, and you can change or turn it off anytime from your account.</li>
       <li>unanswered, busy, and failed calls are free.</li>
       <li>you're responsible for the calls you ask for and must follow the <a href="/rules">rules</a>.</li>
       <li>the service is provided as is. a call can fail, get something wrong, or end without a result; check anything important.</li>

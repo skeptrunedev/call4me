@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { d1 } from '../test/sqlite-d1';
 import { autoTopups } from '../src/server/services/auto-topups';
 import { accounts, type Account } from '../src/server/services/accounts';
-import { makeStripe } from '../src/server/services/topups';
+import { makeStripe, topups } from '../src/server/services/topups';
 
 const key = process.env.STRIPE_SECRET_KEY ?? readFileSync(new URL('../.dev.vars', import.meta.url), 'utf8').match(/^STRIPE_SECRET_KEY=(.+)$/m)?.[1]?.trim();
 if (!key?.startsWith('sk_test_')) throw new Error('needs a Stripe test key (sk_test_...)');
@@ -68,6 +68,18 @@ await check('the setup Checkout session is accepted by Stripe', async () => {
   const { t } = await scenario('pm_card_visa');
   const url = await t.saveCardCheckout({ id: 'acct_alice', email: 'alice@example.com' } as Account, 'https://call4.me');
   assert.match(url, /^https:\/\/checkout\.stripe\.com\//);
+});
+
+await check('credits checkouts offering auto top-up are accepted, chosen, monthly and one-time', async () => {
+  for (const monthly of [true, false]) {
+    const { db } = await scenario('pm_card_visa');
+    await db.prepare(`UPDATE accounts SET auto_topup_cents = NULL, auto_topup_below_cents = NULL WHERE id = 'acct_alice'`).run();
+    await topups(db, stripe).checkout({ amountCents: 1000, monthly, adjustable: monthly, origin: 'https://call4.me', account: { id: 'acct_alice', email: 'alice@example.com', unmetered: 0 } as Account });
+    const { id } = (await db.prepare(`SELECT stripe_session_id AS id FROM topups`).first<{ id: string }>())!;
+    const session = await stripe.checkout.sessions.retrieve(id);
+    assert.equal(session.custom_fields[0].dropdown?.default_value, 'on');
+    await stripe.checkout.sessions.expire(id);
+  }
 });
 
 console.log(`\n${results.length} passed`);

@@ -135,7 +135,8 @@ the proposed tool calls, and never executes a tool or places a phone call.
 ## Credits
 
 Everything is prepaid. Loads start at $10 and, by default, the same amount reloads monthly (a Stripe
-subscription; `invoice.paid` adds the credits). A call holds its maximum cost before it dials, in one
+subscription; `invoice.paid` adds the credits). Auto top-up is on by default too: every checkout offers it on
+Stripe's page, and it charges the card when the balance runs low (`src/server/services/auto-topups.ts`). A call holds its maximum cost before it dials, in one
 conditional insert so parallel calls can't overspend, and settles to the real talk time when it ends.
 4. Secrets (`wrangler secret put`): see `src/server/env.d.ts`.
 

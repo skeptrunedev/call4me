@@ -253,7 +253,7 @@ function costAt(row: Metered, at: number, pricePerMinuteCents: number): { cents:
  * Credits held for a call that its time up to `at` hasn't used. They are held at full price, so a
  * call that spent its time on hold has about half its credits left when its limit comes up.
  */
-function unusedHoldCents(row: Pick<CallRow, 'hold_cents'> & Metered, at: number, pricePerMinuteCents: number): number {
+export function unusedHoldCents(row: Pick<CallRow, 'hold_cents'> & Metered, at: number, pricePerMinuteCents: number): number {
   if (!row.hold_cents || !row.answered_at) return 0;
   return Math.max(0, row.hold_cents - costAt(row, at, pricePerMinuteCents).cents);
 }

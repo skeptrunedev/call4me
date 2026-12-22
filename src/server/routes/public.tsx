@@ -18,7 +18,7 @@ import { NumberError, numbers } from '../services/numbers';
 import { outlive } from '../lib/outlive';
 import { ProfileError, profiles } from '../services/profiles';
 import { MIN_TOPUP_CENTS, parseAmountCents, reloadOf, topups, TopupError } from '../services/topups';
-import { autoTopups, parseBelowCents } from '../services/auto-topups';
+import { autoTopupOf, autoTopupOn, autoTopups, parseBelowCents } from '../services/auto-topups';
 import { addCreditsAccount, addCreditsPath, validUnsubscribe } from '../services/drip';
 import { safeEqual } from '../lib/keys';
 import { validCampaignUnsubscribe } from '../services/campaign-unsubscribe';
@@ -125,17 +125,21 @@ pub.get('/welcome', async (c) => {
     ...(done.firstPayment ? [{ name: 'Custom' as const, customEventName: 'First payment', conversionId: `first_payment:${done.account.id}` }] : []),
   ];
   const viewer = c.get('account');
+  const autoTopupTerms = async (accountId: string) => {
+    const auto = await autoTopupOf(c.env.DB, accountId);
+    return autoTopupOn(auto) ? auto : null;
+  };
   // Paid signed out: the credits wait on the account for the checkout email. Signing in with
   // that email opens it; signing in any other way brings the buyer back here to claim it.
   if (!viewer) {
     const balance = await accounts(c.env.DB).balanceCents(done.account.id);
-    return c.html(<WelcomePage signedOut apiKey={null} installPrompt="" balanceCents={balance} email={done.account.email} next={`/welcome?session_id=${encodeURIComponent(sessionId)}`} redditEvents={redditEvents} />);
+    return c.html(<WelcomePage signedOut apiKey={null} installPrompt="" balanceCents={balance} email={done.account.email} next={`/welcome?session_id=${encodeURIComponent(sessionId)}`} redditEvents={redditEvents} autoTopup={await autoTopupTerms(done.account.id)} />);
   }
   const owner = viewer.id === done.account.id || (await t.claim(done.account.id, viewer)) ? viewer : null;
   if (!owner) return c.html(<MessagePage title="already claimed" message={`these credits belong to the account for ${done.account.email}. sign in with that email to use them.`} signedIn />, 409);
   const key = await ownerKey(c, owner);
   const [balance, owned] = await Promise.all([accounts(c.env.DB).balanceCents(owner.id), numbers(c.env).views(owner.id)]);
-  return c.html(<WelcomePage apiKey={key} installPrompt={installPrompt(origin(c), key)} balanceCents={balance} email={owner.email} numbers={owned} redditEvents={redditEvents} askFoundVia={!owner.found_via} />);
+  return c.html(<WelcomePage apiKey={key} installPrompt={installPrompt(origin(c), key)} balanceCents={balance} email={owner.email} numbers={owned} redditEvents={redditEvents} askFoundVia={!owner.found_via} autoTopup={await autoTopupTerms(owner.id)} />);
 });
 
 // ---- account

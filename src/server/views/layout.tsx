@@ -133,7 +133,7 @@ const WEBMCP_SCRIPT = `
       execute: function () { return fetch('/mcp').then(function (r) { return r.text(); }).then(function (h) { var t = new DOMParser().parseFromString(h, 'text/html').getElementById('install-prompt'); return { prompt: t ? t.textContent : '' }; }); } },
     { name: 'call4me_open_page', description: 'Navigate this tab to a call4me page.', inputSchema: pageArg,
       execute: function (a) { location.href = PAGES[a.page] || '/'; return { ok: true }; } },
-    { name: 'call4me_add_funds', description: 'Open the Stripe checkout for call4me credits in this tab ($10 units, the person picks how many; reloads monthly unless they untick it). Nothing is charged until the person pays on Stripe.',
+    { name: 'call4me_add_funds', description: 'Open the Stripe checkout for call4me credits in this tab ($10 units, the person picks how many; reloads monthly until stopped in their account, with auto top-up when the balance runs low unless they turn it off on Stripe). Nothing is charged until the person pays on Stripe.',
       inputSchema: { type: 'object', properties: {} },
       execute: function () { var f = document.createElement('form'); f.method = 'post'; f.action = '/add-funds'; document.body.appendChild(f); f.submit(); return { ok: true }; } }
   ];

@@ -139,7 +139,7 @@ export const AiCallAssistantPage: FC<{ signedIn: boolean; pricePerMinuteCents: n
         </table>
         <p>
           each call reserves its maximum cost up front and returns unused credit when it ends. ask your assistant to set a maximum call length to cap
-          the cost. what you load reloads every month by default; untick it before paying or stop it anytime in <a href={accountPath(signedIn)}>your account</a>.
+          the cost. what you load reloads every month by default; untick it before paying or stop it anytime in <a href={accountPath(signedIn)}>your account</a>. auto top-up when you run low is on by default too, and can be turned off in the same places.
           students can ask for <a href="/students">${STUDENT_CREDIT_DOLLARS} in free credits</a>, approved by hand.
         </p>
 

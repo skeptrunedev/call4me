@@ -3,14 +3,17 @@
  * the amount it chose, off session, and credit it. Monthly reloads add credits on a calendar; this
  * adds them when they run low, so an agent mid-task isn't refused a call for its balance.
  *
- * The card is saved through a Stripe Checkout setup session (saveCardCheckout, cardSaved). The
+ * It is on by default: every credits checkout offers it, chosen, on Stripe's page with its terms
+ * (checkoutOffer, checkoutParams), and saves the card it was paid with when the buyer leaves it on
+ * (checkoutDone). A card is also saved through a setup session (saveCardCheckout, cardSaved). The
  * every-minute cron runs chargeDue: each due account is claimed (as for the low-balance email,
  * services/low-balance.ts), a pending auto_topups row is written, and its id is the Stripe
  * idempotency key, so a run that dies after charging and is retried gets the same PaymentIntent
  * back instead of charging twice. The credit is a ledger 'topup' under ref autotopup:<id>, so the
  * payment notice (services/payments.ts) and any bonus (services/topup-bonuses.ts) see it like any
  * other top-up. The webhook settles a charge whose result came after the run (settle). A declined
- * card turns auto top-up off until a card is saved again, and the user is emailed why.
+ * card turns auto top-up off until a card is saved again, and the user is emailed why. A refund
+ * turns it off too: the balance it empties would otherwise charge the refunded card again.
  */
 import Stripe from 'stripe';
 import { newId, now } from '../lib/ids';
@@ -18,10 +21,14 @@ import { errorText } from '../lib/errors';
 import { realEmail } from '../lib/auth-options';
 import { isRecipientRejected, makeMessenger, type Messenger } from '../lib/messaging';
 import { accounts, type Account } from './accounts';
+import { unusedHoldCents, type CallRow } from './call-store';
 import { lifetimePromotion, makeStripe, MAX_TOPUP_CENTS, MIN_TOPUP_CENTS, STATEMENT_SUFFIX, TopupError } from './topups';
 
 /** The threshold's least: below $1 an agent is refused a call before it fires. At most the largest top-up. */
 export const MIN_BELOW_CENTS = 100;
+
+/** What it adds, and below which balance, until the user picks their own amounts. */
+export const DEFAULT_TERMS = { cents: 2000, belowCents: 500 };
 
 /** A runaway guard: at most this many charges a day, and a pause between them for held credits to settle. */
 export const MAX_PER_DAY = 5;
@@ -44,6 +51,11 @@ export interface AutoTopup {
   error: string | null;
 }
 
+export interface AutoTopupTerms {
+  cents: number;
+  belowCents: number;
+}
+
 type Tally = { paid: number; failed: number; pending: number };
 type ChargeOpts = { messenger: Messenger; origin: string };
 
@@ -58,13 +70,69 @@ export function discounted(cents: number, coupon: string | Stripe.Coupon | null 
 }
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+/** "$20", "$12.50". */
+const short = (cents: number) => dollars(cents).replace(/\.00$/, '');
+
+/** On, with a card that works. */
+export const autoTopupOn = (auto: AutoTopup): auto is AutoTopup & AutoTopupTerms => auto.cents !== null && auto.belowCents !== null && auto.card !== null && auto.error === null;
+
+/** autoTopupOn in SQL, on accounts. */
+const ON = `(accounts.auto_topup_cents IS NOT NULL AND accounts.auto_topup_payment_method IS NOT NULL AND accounts.auto_topup_error IS NULL)`;
+
+/**
+ * What a credits checkout offers an account with these settings (null: a buyer with no account
+ * yet), or null when it is already on. Chosen by default, except for a user who turned it off.
+ */
+export function checkoutOffer(auto: AutoTopup | null): (AutoTopupTerms & { chosen: boolean }) | null {
+  if (auto && autoTopupOn(auto)) return null;
+  const turnedOff = Boolean(auto && auto.cents === null && auto.belowCents !== null);
+  return { cents: auto?.cents ?? DEFAULT_TERMS.cents, belowCents: auto?.belowCents ?? DEFAULT_TERMS.belowCents, chosen: !turnedOff };
+}
+
+/** "$20 of credits each time your balance falls below $5" */
+export const termsText = (t: AutoTopupTerms) => `${short(t.cents)} of credits each time your balance falls below ${short(t.belowCents)}`;
+
+/** The choice's key among a Checkout session's custom fields. */
+const CHOICE_FIELD = 'autotopup';
+
+/**
+ * The offer on a credits Checkout session: a choice on Stripe's page, its terms next to the pay
+ * button, and the card kept for charges off session (a subscription keeps its card by itself).
+ */
+export function checkoutParams(offer: AutoTopupTerms & { chosen: boolean }, mode: 'payment' | 'subscription'): Pick<Stripe.Checkout.SessionCreateParams, 'custom_fields' | 'custom_text' | 'payment_method_options'> {
+  return {
+    custom_fields: [
+      {
+        key: CHOICE_FIELD,
+        type: 'dropdown',
+        label: { type: 'custom', custom: 'Auto top-up' },
+        dropdown: {
+          default_value: offer.chosen ? 'on' : 'off',
+          options: [
+            { value: 'on', label: `On: add ${short(offer.cents)} when my balance is below ${short(offer.belowCents)}` },
+            { value: 'off', label: 'Off' },
+          ],
+        },
+      },
+    ],
+    custom_text: {
+      submit: {
+        message: `With auto top-up on, call4me charges this card for ${termsText(offer)}, at most ${MAX_PER_DAY} times a day, until you turn it off in your account.`,
+      },
+    },
+    ...(mode === 'payment' ? { payment_method_options: { card: { setup_future_usage: 'off_session' as const }, link: { setup_future_usage: 'off_session' as const } } } : {}),
+  };
+}
+
+/** "visa 4242" */
+const cardName = (pm: Stripe.PaymentMethod) => (pm.card ? `${pm.card.brand} ${pm.card.last4}` : pm.type);
 
 /**
  * Due at `?1`: on, with a card, metered, not failed, not claimed, under its threshold, past the
  * gap since its last charge and under the day's cap. A pending charge (a run that died) is due
  * again so it's finished with its own idempotency key.
  */
-const DUE = `accounts.auto_topup_cents IS NOT NULL AND accounts.auto_topup_payment_method IS NOT NULL AND accounts.auto_topup_error IS NULL
+const DUE = `${ON}
   AND accounts.unmetered = 0
   AND (accounts.auto_topup_claim_until IS NULL OR accounts.auto_topup_claim_until <= ?1)
   AND (SELECT COALESCE(SUM(amount_cents), 0) FROM ledger WHERE ledger.account_id = accounts.id) < accounts.auto_topup_below_cents
@@ -109,6 +177,23 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
     return (await db.prepare(`SELECT stripe_customer_id FROM accounts WHERE id = ?`).bind(account.id).first<{ stripe_customer_id: string }>())!.stripe_customer_id;
   }
 
+  /**
+   * Credits held for the account's live calls that they haven't used. Most come back when the calls
+   * end, so the cron counts them as balance: a 30 minute hold on a $10 balance isn't $7.50 spent.
+   */
+  async function unusedHolds(accountId: string, at: number): Promise<number> {
+    const { results } = await db
+      .prepare(`SELECT hold_cents, answered_at, hold_seconds, hold_since, price_cents FROM calls WHERE account_id = ? AND status IN ('queued', 'dialing', 'in_progress') AND hold_cents > 0`)
+      .bind(accountId)
+      .all<Pick<CallRow, 'answered_at' | 'hold_seconds' | 'hold_since' | 'price_cents'> & { hold_cents: number }>();
+    // Not answered, or answered a moment ago (its session has yet to publish its price): nothing used.
+    return results.reduce((sum, c) => sum + (c.answered_at === null || c.price_cents === null ? c.hold_cents : unusedHoldCents(c, at, c.price_cents)), 0);
+  }
+
+  async function off(accountId: string): Promise<void> {
+    await db.prepare(`UPDATE accounts SET auto_topup_cents = NULL WHERE id = ?`).bind(accountId).run();
+  }
+
   /** Credit a succeeded charge once, and mark it paid. */
   async function paid(id: string, accountId: string, paymentIntentId: string): Promise<void> {
     await db.prepare(`UPDATE auto_topups SET status = 'paid', payment_intent_id = ? WHERE id = ? AND status = 'pending'`).bind(paymentIntentId, id).run();
@@ -130,10 +215,10 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
     if (!claim.meta.changes) return null;
     try {
       const a = await db
-        .prepare(`SELECT stripe_customer_id AS customer, email, auto_topup_cents AS cents, auto_topup_payment_method AS pm FROM accounts WHERE id = ?`)
+        .prepare(`SELECT stripe_customer_id AS customer, COALESCE(auto_topup_customer_id, stripe_customer_id) AS cardCustomer, email, auto_topup_cents AS cents, auto_topup_payment_method AS pm FROM accounts WHERE id = ?`)
         .bind(accountId)
-        .first<{ customer: string | null; email: string; cents: number; pm: string }>();
-      if (!a?.customer) return null;
+        .first<{ customer: string | null; cardCustomer: string | null; email: string; cents: number; pm: string }>();
+      if (!a?.customer || !a.cardCustomer) return null;
       const pending = await db.prepare(`SELECT id, cents, charged_cents FROM auto_topups WHERE account_id = ? AND status = 'pending'`).bind(accountId).first<{ id: string; cents: number; charged_cents: number }>();
       const id = pending?.id ?? newId();
       const cents = pending?.cents ?? a.cents;
@@ -146,7 +231,7 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
           {
             amount: charged,
             currency: 'usd',
-            customer: a.customer,
+            customer: a.cardCustomer,
             payment_method: a.pm,
             off_session: true,
             confirm: true,
@@ -197,9 +282,47 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
       await db.prepare(`UPDATE accounts SET auto_topup_cents = ?, auto_topup_below_cents = ? WHERE id = ?`).bind(cents, belowCents, accountId).run();
     },
 
-    async off(accountId: string): Promise<void> {
-      await db.prepare(`UPDATE accounts SET auto_topup_cents = NULL WHERE id = ?`).bind(accountId).run();
+    off,
+
+    /**
+     * A credits checkout went through (session expanded with its payment method): turn auto top-up
+     * on with the terms it offered when the buyer left it chosen, on the card they paid with. Only
+     * the first time, as the welcome page looks at the same checkout again on every load, and never
+     * over settings that already work. A payment method Stripe can't keep for later leaves it off.
+     */
+    async checkoutDone(session: Stripe.Checkout.Session, topupId: string, accountId: string): Promise<void> {
+      const choice = session.custom_fields?.find((f) => f.key === CHOICE_FIELD)?.dropdown?.value;
+      if (!choice) return;
+      const source = session.mode === 'subscription' ? (session.subscription as Stripe.Subscription | null)?.default_payment_method : (session.payment_intent as Stripe.PaymentIntent | null)?.payment_method;
+      const pm = source && typeof source === 'object' ? source : null;
+      const customer = typeof pm?.customer === 'string' ? pm.customer : pm?.customer?.id;
+      const kept = pm && customer && (pm.type === 'card' || pm.type === 'link');
+      if (choice === 'on' && !kept) console.warn('auto top-up chosen, payment method not kept', accountId, pm?.type ?? 'none');
+      await db.batch([
+        ...(choice === 'on' && kept
+          ? [
+              db
+                .prepare(
+                  `UPDATE accounts SET auto_topup_cents = t.auto_topup_cents, auto_topup_below_cents = t.auto_topup_below_cents,
+                     auto_topup_payment_method = ?1, auto_topup_card = ?2, auto_topup_customer_id = ?3, auto_topup_error = NULL
+                   FROM topups t WHERE t.id = ?4 AND t.auto_topup_cents IS NOT NULL AND t.auto_topup_choice IS NULL AND accounts.id = ?5 AND NOT ${ON}`,
+                )
+                .bind(pm.id, cardName(pm), customer, topupId, accountId),
+            ]
+          : []),
+        db.prepare(`UPDATE topups SET auto_topup_choice = ? WHERE id = ? AND auto_topup_choice IS NULL`).bind(choice, topupId),
+      ]);
     },
+
+    /** One account's working settings moved onto another that has none, card included, for a claimed checkout. Run before `fromId` goes. */
+    moveStatement: (fromId: string, toId: string): D1PreparedStatement =>
+      db
+        .prepare(
+          `UPDATE accounts SET auto_topup_cents = f.auto_topup_cents, auto_topup_below_cents = f.auto_topup_below_cents, auto_topup_payment_method = f.auto_topup_payment_method,
+             auto_topup_card = f.auto_topup_card, auto_topup_customer_id = COALESCE(f.auto_topup_customer_id, f.stripe_customer_id), auto_topup_error = NULL
+           FROM accounts f WHERE f.id = ?1 AND f.auto_topup_cents IS NOT NULL AND f.auto_topup_payment_method IS NOT NULL AND f.auto_topup_error IS NULL AND accounts.id = ?2 AND NOT ${ON}`,
+        )
+        .bind(fromId, toId),
 
     /** A Checkout setup session that saves a card for auto top-up; cardSaved finishes it. */
     async saveCardCheckout(account: Account, origin: string): Promise<string> {
@@ -227,8 +350,8 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
       const intent = session.setup_intent as Stripe.SetupIntent | null;
       const pm = intent?.payment_method as Stripe.PaymentMethod | null;
       if (!pm) return false;
-      const card = pm.card ? `${pm.card.brand} ${pm.card.last4}` : pm.type;
-      await db.prepare(`UPDATE accounts SET auto_topup_payment_method = ?, auto_topup_card = ?, auto_topup_error = NULL WHERE id = ?`).bind(pm.id, card, owner).run();
+      const customer = typeof session.customer === 'string' ? session.customer : (session.customer?.id ?? null);
+      await db.prepare(`UPDATE accounts SET auto_topup_payment_method = ?, auto_topup_card = ?, auto_topup_customer_id = ?, auto_topup_error = NULL WHERE id = ?`).bind(pm.id, cardName(pm), customer, owner).run();
       return true;
     },
 
@@ -238,8 +361,17 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
      */
     async chargeDue(opts: ChargeOpts, at = now()): Promise<Tally> {
       const tally = { paid: 0, failed: 0, pending: 0 };
-      const { results } = await db.prepare(`SELECT id FROM accounts WHERE ${DUE}`).bind(at).all<{ id: string }>();
-      for (const { id } of results) {
+      const { results } = await db
+        .prepare(
+          `SELECT id, auto_topup_below_cents AS below, (SELECT COALESCE(SUM(amount_cents), 0) FROM ledger WHERE ledger.account_id = accounts.id) AS balance,
+             EXISTS (SELECT 1 FROM auto_topups t WHERE t.account_id = accounts.id AND t.status = 'pending') AS pending
+           FROM accounts WHERE ${DUE}`,
+        )
+        .bind(at)
+        .all<{ id: string; below: number; balance: number; pending: number }>();
+      for (const { id, below, balance, pending } of results) {
+        // Under the threshold only for credits held by calls that haven't used them. A charge already begun is finished regardless.
+        if (!pending && balance + (await unusedHolds(id, at)) >= below) continue;
         const r = await chargeOne(id, opts, at);
         if (r) tally[r]++;
       }
@@ -271,6 +403,7 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
       // The credits it added, which are more than it charged when a discount applied.
       const credit = await db.prepare(`SELECT amount_cents FROM ledger WHERE ref = ?`).bind(`autotopup:${m.auto_topup_id}`).first<{ amount_cents: number }>();
       if (!credit) return true;
+      await off(m.account_id);
       await ledger.post(m.account_id, -credit.amount_cents, 'refund', `refund:autotopup:${m.auto_topup_id}`, 'card refund, auto top-up');
       return true;
     },

@@ -88,7 +88,7 @@ First call call4me_get_balance. Show me any assigned call4me numbers from its nu
 Then, depending on what I ask:
 - Balance, price per minute, and my call4me phone number: call4me_get_balance.
 - My recent calls: call4me_list_calls (outbound calls and callbacks to my number, newest first). For any one, call4me_get_call with its call_id gives the outcome and transcript. Summarize each in one line: who, what for, and the result.
-- Add credits: call4me_add_funds with amount_dollars (10 to 500). It reloads that amount monthly. Give me the checkout link; nothing is charged until I pay.
+- Add credits: call4me_add_funds with amount_dollars (10 to 500). It reloads that amount monthly, and the payment page has auto top-up on by default, which I can turn off there. Give me the checkout link; nothing is charged until I pay.
 - Auto top-up: call4me_auto_top_up with amount_dollars and below_dollars charges my saved card whenever the balance falls below that, only once I agree to both amounts.
 - My calling profile (name, date of birth, phone, address, insurance, car): call4me_get_profile to see it, call4me_save_profile to change it (an empty string removes a field).
 - Replacing my API key is only done on ${origin}/account (the old one stops working); agents signed in through OAuth don't need one.`;
@@ -146,7 +146,7 @@ export function supportPrompt(origin: string, key: string | null): string {
 ${connect(origin, key)}
 
 - A call went wrong: call4me_list_calls to find it, then call4me_get_call with its call_id for the outcome and transcript. Tell me in a few lines what happened and why it didn't get done, and offer to try again with what was missing.
-- Credits or the monthly reload: call4me_get_balance shows the balance, price per minute and reload. The reload is stopped at ${origin}/account.
+- Credits or the monthly reload: call4me_get_balance shows the balance, price per minute and reload. The reload and auto top-up are stopped at ${origin}/account.
 - Anything that needs a person (a refund, deleting my account, a number that keeps getting called): draft a short email to me@call4.me with the call id and what happened, and show it to me before I send it.`;
 }
 
