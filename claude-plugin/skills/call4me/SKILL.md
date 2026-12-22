@@ -5,7 +5,7 @@ description: Place real phone calls for the user with call4me. Use when the user
 
 # call4me
 
-call4me gives you one capability: a phone call. A caller that sounds like a normal person dials the business, has the conversation, asks you mid-call when it needs something it wasn't given, and hands you the outcome and a transcript. The tools come from the call4me connector bundled with this plugin; the user signs in to their call4me account the first time it is used.
+call4me gives you one capability: a phone call. An AI caller dials the business, announces that it is an AI assistant placing the call and that the call is recorded, asks if that is okay, has the conversation, asks you mid-call when it needs something it wasn't given, and hands you the outcome and a transcript. The tools come from the call4me connector bundled with this plugin; the user signs in to their call4me account the first time it is used.
 
 Credits are prepaid on the call4me website. Answered call time is billed per minute (whole minutes on hold at half the rate); unanswered calls are free. `call4me_get_balance` shows the balance, the price per minute, and the minutes left. If the balance is too low, tell the user they can add credits on the call4me website.
 
@@ -45,4 +45,4 @@ The caller can only say what you give it.
 
 ## Rules
 
-Only call businesses and services the user wants to reach, never personal numbers that don't expect the call. No telemarketing, surveys, collections, emergency services, or premium-rate numbers. The caller calls for the user and never pretends to be them. Businesses in the US, Canada, and Europe can always be called. Full rules: https://call4.me/rules
+Only call businesses and services the user wants to reach, never personal numbers that don't expect the call. No telemarketing, surveys, collections, emergency services, or premium-rate numbers. The caller calls for the user and never pretends to be them, and on calls placed through this connector it announces up front that it is an AI assistant and that the call is recorded and asks consent. Full rules: https://call4.me/rules

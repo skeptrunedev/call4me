@@ -2,6 +2,8 @@
 
 call4me makes real phone calls to businesses for you. Tell Claude what you need, like a table for four on Saturday, a vet appointment next week, a quote from a plumber, or whether a store has something in stock, and call4me phones the business, talks to whoever answers, and reports back with the outcome and a transcript.
 
+**AI caller and recording disclosure:** On every call placed through the Claude connector (`https://call4.me/claude/mcp`), as soon as a person answers, the caller opens by announcing that it is an AI assistant placing the call for the user and that the call is recorded, and asks if that is okay. Calls are recorded and transcribed by call4me's phone carrier unless zero data retention is turned on; if the person prefers not to talk to an AI or be recorded, the caller thanks them and hangs up.
+
 ## What's in the plugin
 
 - **call4me connector**: the remote MCP server at `https://call4.me/claude/mcp`. You sign in with your call4me account (Google or X) the first time Claude uses it.
@@ -25,7 +27,7 @@ Claude asks for anything the call needs in one message, confirms, and dials. You
 
 ## Data and billing
 
-The plugin runs no local code. Claude sends call details (the business's number, the goal, and the facts you give it for the call) to call4me at call4.me, which places the call and stores the call record, transcript, and recording in your account. Profile details are saved only when you agree. Accounts can turn on zero data retention in their account settings (1.5x the call price), and then each call's brief, transcript, outcome and recording are deleted an hour after it ends. Calls use prepaid credits from your call4me account; answered time is billed per minute and unanswered calls are free. Credits are bought on the call4me website, never in the chat.
+The plugin runs no local code. Claude sends call details (the business's number, the goal, and the facts you give it for the call) to call4me at call4.me, which places the call and stores the call record, transcript, and recording in your account. Call4me's phone carrier records and transcribes answered calls unless zero data retention is enabled; each call placed through this connector announces that it is an AI assistant and that the call is recorded and asks consent when a person answers. Profile details are saved only when you agree. Accounts can turn on zero data retention in their account settings (1.5x the call price), and then each call's brief, transcript, outcome and recording are deleted an hour after it ends. Calls use prepaid credits from your call4me account; answered time is billed per minute and unanswered calls are free. Credits are bought on the call4me website, never in the chat.
 
 call4me only calls businesses and services you want to reach, never personal numbers, emergency services, or premium-rate numbers. A call can fail or end without the result you wanted, so check anything important.
 
