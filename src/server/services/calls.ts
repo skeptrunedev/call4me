@@ -3,7 +3,7 @@ import { replayOf, type Idempotency } from '../lib/idempotency';
 import { checkDialable, formatPhone, type PhoneCheck } from '../lib/phone';
 import { accounts, fundsOf, type Account } from './accounts';
 import { catalog, missingMessage, normalizeAccent, normalizeName, PROFILE_FIELDS, resolveIntake, savedContext, type Surface } from './intake';
-import { heldIn, mayCall, placesCallsTo, ringablePhone } from './numbers';
+import { heldIn, joinRefusal, mayCall, placesCallsTo, ringablePhone } from './numbers';
 import { profiles } from './profiles';
 
 type Dialable = Extract<PhoneCheck, { ok: true }>;
@@ -135,7 +135,8 @@ export function calls(db: D1Database) {
       if (input.connect_number?.trim()) {
         const p = checkDialable(input.connect_number);
         if (!p.ok) throw new CallError(`connect_number: ${p.reason}`);
-        if (!(await mayCall(db, account.id, p))) throw new CallError(`connect_number: calling ${p.country} numbers needs a number in ${p.country}${surface === 'agents' ? ' (call4me_buy_number)' : ''}`, 422);
+        const refusal = await joinRefusal(db, account.id, p, surface);
+        if (refusal) throw new CallError(`connect_number: ${refusal}`, 422);
         personPhone = p.e164;
         personName = input.connect_name?.trim() || onBehalfOf;
       } else {

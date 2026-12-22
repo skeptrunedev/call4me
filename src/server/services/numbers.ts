@@ -1,10 +1,11 @@
 import { newId, now } from '../lib/ids';
 import { CODE_ATTEMPTS, FREE_NUMBER_SWAP_DAYS, IDLE_FREE_NUMBER_DAYS, VERIFICATIONS_PER_DAY } from '../lib/number-schema';
 import { checkDialable, formatPhone, type PhoneCheck } from '../lib/phone';
-import { EEA, EUROPE, FROM_HOME } from '../lib/coverage';
+import { EEA, EUROPE, FROM_HOME, NO_JOINING } from '../lib/coverage';
 import { telnyx, TelnyxError, type NumberOrderStatus } from '../lib/telnyx';
 import { accounts, dollars, type Account } from './accounts';
 import { CALLBACK_WINDOW_MS } from './call-store';
+import type { Surface } from './intake';
 import { addCreditsPath } from './drip';
 import { isRecipientRejected, makeMessenger, type Messenger } from '../lib/messaging';
 import { errorText } from '../lib/errors';
@@ -284,11 +285,18 @@ export async function ownNumberCaveat(db: D1Database, accountId: string, e164: s
   return ` It doesn't let this account call ${name} numbers: it only sets the caller ID, and calling ${name} still needs a call4me number there (call4me_list_numbers).`;
 }
 
+/** Why call4me can't ring `phone` to bring a person onto one of the account's calls, or null when it can. */
+export async function joinRefusal(db: D1Database, accountId: string, phone: Extract<PhoneCheck, { ok: true }>, surface: Surface = 'agents'): Promise<string | null> {
+  if (NO_JOINING.has(phone.country)) return `call4me can't ring ${phone.country} phones to join a call; use a phone in another country`;
+  if (await mayCall(db, accountId, phone)) return null;
+  return `calling ${phone.country} numbers needs a number in ${phone.country}${surface === 'agents' ? ' (call4me_buy_number)' : ''}`;
+}
+
 /** A phone the user typed (in their profile or for one call), as E.164, when call4me may ring it. */
 export async function ringablePhone(db: D1Database, accountId: string, phone: string | null | undefined): Promise<string | null> {
   // People type numbers however they like; Telnyx dials E.164 only.
   const p = phone?.trim() ? checkDialable(phone) : null;
-  return p?.ok && (await mayCall(db, accountId, p)) ? p.e164 : null;
+  return p?.ok && !(await joinRefusal(db, accountId, p)) ? p.e164 : null;
 }
 
 /** The number call4me shares with every account in `country`, if it holds one there. */

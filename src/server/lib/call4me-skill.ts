@@ -20,6 +20,7 @@ export function call4meSkillMd(site: string, pricePerMinuteCents: number): strin
   const price = `$${(pricePerMinuteCents / 100).toFixed(2)}`;
   const uaePrice = `$${(DESTINATION_PRICE_CENTS.AE / 100).toFixed(2)}`;
   const japanPrice = `$${(DESTINATION_PRICE_CENTS.JP / 100).toFixed(2)}`;
+  const chinaPrice = `$${(DESTINATION_PRICE_CENTS.CN / 100).toFixed(2)}`;
   return `---
 name: call4me
 description: Place real phone calls for the user with call4me (${site}): book restaurants, doctor, dentist, and vet appointments, call dealerships, home internet providers, and airlines, or ask any business a question (US, Canada, Europe, ${FROM_HOME_PLACES.join(', ')}, or elsewhere from a call4me number in that country). Use when the user asks you to call somewhere, book something by phone, or find something out from a business that has no online way to do it.
@@ -27,7 +28,7 @@ description: Place real phone calls for the user with call4me (${site}): book re
 
 # call4me
 
-call4me gives you one capability: a phone call. A caller that sounds like a normal person dials the business, has the conversation, asks you mid-call when it needs something it wasn't given, and hands you the outcome and a transcript. Credits are prepaid (from $10); answered call time costs ${price} per minute (UAE calls ${uaePrice}, Japan ${japanPrice}), held up front and settled when the call ends; unanswered calls are free. Billing starts when a person or automated system answers, rounded up to the minute; phone menus and conversation cost the full rate, and whole minutes on hold cost half. A call still on hold when it reaches \`max_minutes\` keeps waiting (call4me holds 15 more minutes of credits at a time, while the balance covers them, up to 4 hours), and one still mid-conversation gets 2 more minutes at a time to finish rather than hang up on the person. So \`max_minutes\` is a budget for the call, not a hard cutoff. Explain this before arranging a long hold.
+call4me gives you one capability: a phone call. A caller that sounds like a normal person dials the business, has the conversation, asks you mid-call when it needs something it wasn't given, and hands you the outcome and a transcript. Credits are prepaid (from $10); answered call time costs ${price} per minute (UAE calls ${uaePrice}, Japan ${japanPrice}, China ${chinaPrice}), held up front and settled when the call ends; unanswered calls are free. Billing starts when a person or automated system answers, rounded up to the minute; phone menus and conversation cost the full rate, and whole minutes on hold cost half. A call still on hold when it reaches \`max_minutes\` keeps waiting (call4me holds 15 more minutes of credits at a time, while the balance covers them, up to 4 hours), and one still mid-conversation gets 2 more minutes at a time to finish rather than hang up on the person. So \`max_minutes\` is a budget for the call, not a hard cutoff. Explain this before arranging a long hold.
 
 ## Connect
 

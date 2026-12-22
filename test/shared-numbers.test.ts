@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 import { checkDialable } from '../src/server/lib/phone';
 import type { Account } from '../src/server/services/accounts';
-import { answeringAccountId, mayCall, numbers } from '../src/server/services/numbers';
+import { pricePerMinuteTo } from '../src/server/services/dialer';
+import { answeringAccountId, mayCall, ringablePhone } from '../src/server/services/numbers';
 import { d1 } from './sqlite-d1';
 
 /**
@@ -32,6 +33,15 @@ async function placed(account: string, from: string, to: string, at: number) {
 beforeEach(() => {
   db = d1();
   env = { DB: db, TELNYX_API_KEY: 'test', TELNYX_CONNECTION_ID: 'conn' } as unknown as Env;
+});
+
+test('any account calls China at its own price, but no Chinese phone is rung to join a call', async () => {
+  const shop = checkDialable('+86 755 8439 1000');
+  if (!shop.ok) throw new Error('test number');
+  assert.equal(await mayCall(db, 'acct_bob', shop), true);
+  assert.equal(pricePerMinuteTo(env, shop.e164, '+15732851172'), 115);
+  assert.equal(await ringablePhone(db, 'acct_bob', '+86 189 1891 0000'), null);
+  assert.equal(await ringablePhone(db, 'acct_bob', '+65 9123 4567'), '+6591234567');
 });
 
 test('a stranger, or a business called too long ago, reaching a shared number is answered by no one', async () => {

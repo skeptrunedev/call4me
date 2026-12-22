@@ -6,7 +6,7 @@ import { ACTIVE, CallError, calls, type CallRow, type Outcome, type Question, ty
 import { callStore, creditMinutesLeft } from './call-store';
 import { callPrice, pricePerMinute } from './dialer';
 import { PROFILE_FIELDS, type Catalog } from './intake';
-import { mayCall, numbers } from './numbers';
+import { joinRefusal, numbers } from './numbers';
 import { profiles } from './profiles';
 import { isScheduledId, scheduledCalls, scheduledView, type ScheduledView } from './scheduled';
 import { reloadOf } from './topups';
@@ -288,7 +288,8 @@ export async function connectPerson(env: Env, accountId: string, callId: string,
   if (opts.phone) {
     const p = checkDialable(opts.phone);
     if (!p.ok) throw new CallError(`phone: ${p.reason}`);
-    if (!(await mayCall(env.DB, accountId, p))) throw new CallError(`phone: calling ${p.country} needs a number there (call4me_buy_number)`);
+    const refusal = await joinRefusal(env.DB, accountId, p);
+    if (refusal) throw new CallError(`phone: ${refusal}`);
     phone = p.e164;
   }
   const res = await sessionFor(env, row.id).fetch('https://session/connect-person', { method: 'POST', body: JSON.stringify({ phone, mode: opts.mode }) });

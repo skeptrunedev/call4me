@@ -26,10 +26,16 @@ export const EEA = new Set([...EUROPE].filter((c) => c !== 'GB' && c !== 'CH'));
  * can't be verified there either), so a US caller ID is the only way in. Thailand too, so a user
  * needn't buy a number there for one call (Claudia, 2026-11-03), and Brazil, Nepal and Uzbekistan,
  * where call4me sells no numbers (Eduardo, Michael and Stanislav, 2026-11-03 to -07), then Indonesia
- * (2026-11-10), Australia (2026-11-22) and Singapore, where it sells none either (Claudia, 2026-12-08).
- * Calls to the UAE and Japan cost more (lib/rates.ts).
+ * (2026-11-10), Australia (2026-11-22), Singapore, where it sells none either (Claudia, 2026-12-08),
+ * and China (2026-12-22). Calls to the UAE, Japan and China cost more (lib/rates.ts).
  */
-export const FROM_HOME = new Set([...EUROPE, 'AE', 'JP', 'TH', 'BR', 'NP', 'UZ', 'ID', 'AU', 'SG']);
+export const FROM_HOME = new Set([...EUROPE, 'AE', 'JP', 'TH', 'BR', 'NP', 'UZ', 'ID', 'AU', 'SG', 'CN']);
+
+/**
+ * Countries call4me calls but where it never rings a person to join a call: their leg isn't billed
+ * on top of the call's own price, and one to China costs the carrier $0.7225/min (lib/rates.ts).
+ */
+export const NO_JOINING = new Set(['CN']);
 
 /** Names a description uses where the region's English name reads badly in a sentence. */
 const SHORT_NAMES: Readonly<Record<string, string>> = { AE: 'the UAE' };

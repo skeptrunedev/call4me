@@ -21,7 +21,9 @@
 // SG has no published rate any more (the carrier's country pages now show only US rates); others put
 // Telnyx at $0.013/min there and Twilio at SGD 0.0538 (about $0.04) to mobiles (checked 2026-12-08): the
 // standard price covers it until a call's record shows the rate, and MAX_DESTINATION_RATE caps it.
-export const DESTINATION_PRICE_CENTS: Readonly<Record<string, number>> = { AE: 40, JP: 40, PH: 40, PA: 50, GH: 60, BO: 60, UA: 65, GR: 75, UZ: 40 };
+// CN costs $0.7225/min from a US number, billed by the whole minute, to landlines and mobiles alike
+// (the carrier's records of calls to Shenzhen, China Telecom and China Unicom on 2026-12-22).
+export const DESTINATION_PRICE_CENTS: Readonly<Record<string, number>> = { AE: 40, JP: 40, PH: 40, PA: 50, GH: 60, BO: 60, UA: 65, GR: 75, UZ: 40, CN: 115 };
 
 /** Zero data retention (services/zdr.ts) costs this many times a call's price per minute. */
 export const ZDR_PRICE_MULTIPLIER = 1.5;
