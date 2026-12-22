@@ -1,7 +1,7 @@
 import { newId, now } from '../lib/ids';
 import type { Idempotency } from '../lib/idempotency';
 import { hmacHex } from '../lib/keys';
-import { checkDialable, type PhoneCheck } from '../lib/phone';
+import { callingCode, checkDialable, type PhoneCheck } from '../lib/phone';
 import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { callEnded, telnyx, TelnyxError } from '../lib/telnyx';
 import { backOfficeInstructions, callInstructions, inboundBackOfficeInstructions, inboundInstructions } from '../voice/prompt';
@@ -237,6 +237,7 @@ export async function placeCall(
         accent: brief.accent || accentOf(profile),
         ownerPronunciation: namePronunciationOf(profile),
         callingAs: brief.calling_as ?? null,
+        home: callingCode(call.to_number),
         announceAi: brief.announce_ai === true,
         connectWhen: brief.connect_when ?? null,
         ownerReachable: Boolean(person.phone),

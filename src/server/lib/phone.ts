@@ -73,6 +73,35 @@ export function phonesIn(text: string): string[] {
   return findPhoneNumbersInText(text).map((found) => found.number.number);
 }
 
+/** `text` with each phone number written with its country code (as phonesIn finds them) put the way `say` writes it. */
+export function replacePhones(text: string, say: (e164: string) => string): string {
+  let out = '';
+  let at = 0;
+  for (const found of findPhoneNumbersInText(text)) {
+    out += text.slice(at, found.startsAt) + say(found.number.number);
+    at = found.endsAt;
+  }
+  return out + text.slice(at);
+}
+
+/** A number's country calling code: +14155550123 -> "1", +34612345678 -> "34". */
+export function callingCode(e164: string): string | undefined {
+  return parsePhoneNumberFromString(e164)?.countryCallingCode;
+}
+
+/**
+ * A number in its country's groups, the way people read one out: as dialed at home to someone in a
+ * country with the same calling code (`home`), with its country code to anyone else.
+ * +14155550123 -> 415-555-0123; +34612345678 -> 612-34-56-78 at home ("34"), +34 612-34-56-78 elsewhere.
+ */
+export function groupedPhone(e164: string, home = '1'): string {
+  const parsed = parsePhoneNumberFromString(e164);
+  if (!parsed) return e164;
+  const cc = parsed.countryCallingCode;
+  const [prefix, rest] = cc === home ? ['', parsed.formatNational()] : [`+${cc} `, parsed.formatInternational().slice(cc.length + 2)];
+  return prefix + rest.replace(/[()]/g, '').trim().split(/[\s-]+/).join('-');
+}
+
 /** +14155550123 -> (415) 555-0123; +31201234567 -> +31 20 123 4567 */
 export function formatPhone(e164: string): string {
   const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);

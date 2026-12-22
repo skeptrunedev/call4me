@@ -1,3 +1,4 @@
+import { groupedPhone, replacePhones } from '../lib/phone';
 import { NAME_LABELS } from '../services/intake';
 import { VOICE_ACCENTS, type Voice } from './voices';
 
@@ -106,6 +107,8 @@ export interface CallBrief extends Who {
   joiner?: string;
   /** When to patch them in without being asked, e.g. "as soon as a person picks up". */
   connectWhen: string | null;
+  /** The calling code of the number being called ("1", "34"): its country's phone numbers are read as dialed there. */
+  home?: string;
   /** Whether there is a phone to ring the owner on; without one they can't join the call. */
   ownerReachable?: boolean;
   /** The call was scheduled; the user may not be available for live questions. */
@@ -216,19 +219,19 @@ ${b.announceAi
     : `- Never mention AI, bots, or anything automated unless they ask you directly (see below). "Who is this?" and "what's your name?" are not that question. A phone menu's key for a person is not that question either: take it even when the menu splits people from its AI.`}
 
 # Your task
-${readableNumbers(b.goal)}
+${readableNumbers(b.goal, b.home)}
 
 ${SCRIPTED_LINE_RULE}
 
 ${openingRule(b.announceAi)}
 
 What you can share if it comes up (share only what's needed, when it's needed):
-${readableNumbers(b.facts.trim()) || '(nothing beyond the task itself)'}
+${readableNumbers(b.facts.trim(), b.home) || '(nothing beyond the task itself)'}
 ${spellingRule(`${b.goal}\n${b.facts}`)}${nameSpellingRule(b)}
 What you can agree to without checking:
-${readableNumbers(b.flexibility.trim()) || '(only exactly what the task says)'}
+${readableNumbers(b.flexibility.trim(), b.home) || '(only exactly what the task says)'}
 
-The callback number is ${spokenPhone(b.callbackNumber)}${b.callbackRingsOwner ? `, ${b.owner}'s own phone: a callback reaches ${b.owner} directly` : ''}. Whenever they want a number to call back or text, a contact number for a booking, order or hold, and on any voicemail, give this one and only this one. It is never their number: when they'd rather carry on over WhatsApp, LINE, text or email, ask for their number or address for it, or whether it's the number you called them on, and never read the callback number back as theirs. A phone number among the facts above is for finding or verifying an account: when a person or a phone menu asks for the phone number on file, give that one, never the callback number. When the task or facts say there's no account, that wins: give no number, and say there's no account. When they say not to give out a phone number or ask for a callback, that wins everywhere, voicemail included: give no number, only another contact they give (an email), if any.
+The callback number is ${readableNumbers(b.callbackNumber, b.home)}${b.callbackRingsOwner ? `, ${b.owner}'s own phone: a callback reaches ${b.owner} directly` : ''}. Whenever they want a number to call back or text, a contact number for a booking, order or hold, and on any voicemail, give this one and only this one. It is never their number: when they'd rather carry on over WhatsApp, LINE, text or email, ask for their number or address for it, or whether it's the number you called them on, and never read the callback number back as theirs. A phone number among the facts above is for finding or verifying an account: when a person or a phone menu asks for the phone number on file, give that one, never the callback number. When the task or facts say there's no account, that wins: give no number, and say there's no account. When they say not to give out a phone number or ask for a callback, that wins everywhere, voicemail included: give no number, only another contact they give (an email), if any.
 ${b.localTime ? `It's ${b.localTime} for them right now.` : `Today is ${b.today} in UTC. Their time zone isn't known, so for them it may still be the day before or already the next day.`}
 
 ${BACKCHANNEL_POLICY}
@@ -312,20 +315,19 @@ Never say these names out loud and never mention a back office, tools, or anythi
 }
 
 /**
- * Long numbers in the task, spaced out digit by digit ("7 7 4 7 2 2"). As one run of digits the voice
+ * Long numbers in the task and the callback number, spaced out digit by digit ("7 7 4 7 2 2"). As one run of digits the voice
  * model drops one when it reads it aloud: on staging "Reservation 774722" came out "seven seven four
  * seven two" in 9 of 9 readings, and written as words it failed the same way, while "7 7 4 7 2 2"
  * and "774-722" were read right 24 of 24 (scripts/staging-number-readback-test.ts). Spaced, it
  * doesn't say "dash". Digits in an email or a code ("A1234567"), and amounts, stay as written.
+ *
+ * A phone number with its country code is grouped instead, the way people there say it (groupedPhone,
+ * `home` is the calling code of the number being called). Spaced digit by digit, "+34612345678" became
+ * one run of single digits: our caller read it to a Madrid restaurant so fast the staff couldn't write
+ * it down and asked it to slow down (call_71ntv911tg06pzgn, Dec 22). Grouped, no digit drops either.
  */
-export function readableNumbers(text: string): string {
-  return text.replace(/(?<![\p{L}\d@$€£¥.,])\d{5,}(?![\p{L}\d@]|[.,]\d)/gu, (digits) => [...digits].join(' '));
-}
-
-/** Grouped digits read naturally ("415-555-0123"); the voice model says them the way people do. */
-function spokenPhone(e164: string): string {
-  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);
-  return m ? `${m[1]}-${m[2]}-${m[3]}` : e164;
+export function readableNumbers(text: string, home = '1'): string {
+  return replacePhones(text, (e164) => groupedPhone(e164, home)).replace(/(?<![\p{L}\d@$€£¥.,])\d{5,}(?![\p{L}\d@]|[.,]\d)/gu, (digits) => [...digits].join(' '));
 }
 
 /** Domains people say as words ("gmail dot com"); any other domain is spelled out. */
@@ -434,7 +436,7 @@ Sometimes the hand-off arrives as a note with the latest conversation, because t
 
 The caller's task: ${b.goal}
 Facts the caller has: ${b.facts.trim() || '(none)'}
-Callback number, only for call-backs and voicemail: ${spokenPhone(b.callbackNumber)}
+Callback number, only for call-backs and voicemail: ${readableNumbers(b.callbackNumber, b.home)}
 Allowed without asking: ${b.flexibility.trim() || '(only exactly the task)'}
 ${b.unattended ? '\nThis call is scheduled and may be unattended. ask_user saves a question but does not wait for an answer. Continue with supplied facts and permitted alternatives; do not hold the recipient for the user. If nothing can proceed, let the caller end politely.\n' : ''}
 
@@ -627,7 +629,7 @@ ${o.owner} is calling their own call4me line from their own phone. They are the 
 `
     : '';
   return `${answererRules(o)}
-- If they ask for a number to call back or text, read out the digits: ${spokenPhone(o.callbackNumber)}. Never just say "this number".
+- If they ask for a number to call back or text, read out the digits: ${readableNumbers(o.callbackNumber)}. Never just say "this number".
 
 ${o.localTime ? `It's ${o.localTime} right now.` : `Today is ${o.today} in UTC.`}
 
