@@ -8,6 +8,7 @@ import { SAMPLE_LANGUAGES } from '../../content/voices';
 import { EXAMPLES } from '../../content/examples';
 import { CopyBlock, Layout } from './layout';
 import { pricierDestinations } from './public';
+import { zdrPrice } from '../lib/rates';
 import { STUDENT_CREDIT_DOLLARS } from './students';
 
 /** Recorded calls that show each part of the page: a booking, a reschedule, a hold and patch-in, a question, a stock check. */
@@ -123,6 +124,15 @@ export const AiCallAssistantPage: FC<{ signedIn: boolean; pricePerMinuteCents: n
           the monthly cost every 30 days from your credits. you can release a number anytime.
         </p>
 
+        <h2>zero data retention for private calls</h2>
+        <p>
+          for sensitive medical, pharmacy, banking, legal, insurance or business calls, you can turn on{' '}
+          <a href={`${accountPath(signedIn)}#zdr`}>zero data retention</a> in your account (or ask your assistant to set{' '}
+          <code>zero_data_retention</code> on a single call) at 1.5x the call price ({dollars(zdrPrice(pricePerMinuteCents, 1))}/min at the standard rate).
+          an hour after the call ends, call4me deletes the brief, business name, goal, transcript, outcome, mid-call questions and the Telnyx recording,
+          skips third-party monitoring, and does not record callbacks it answers. only phone numbers, times, duration and billing records stay.
+        </p>
+
         <h2>what call4me costs</h2>
         <table>
           <thead>
@@ -131,6 +141,7 @@ export const AiCallAssistantPage: FC<{ signedIn: boolean; pricePerMinuteCents: n
           <tbody>
             <tr><td>a call, from pickup by a person or automated system</td><td>{perMinute}, rounded up to the minute. phone menus cost the same; hold time is half price.</td></tr>
             <tr><td>higher-rate destinations</td><td>{pricierDestinations()}</td></tr>
+            <tr><td>zero data retention (optional, per account or per call)</td><td>1.5x ({dollars(zdrPrice(pricePerMinuteCents, 1))}/min at standard rate)</td></tr>
             <tr><td>unanswered, busy and failed calls</td><td>free</td></tr>
             <tr><td>your call4me US number</td><td>free</td></tr>
             <tr><td>extra numbers</td><td>our carrier's cost, no markup</td></tr>

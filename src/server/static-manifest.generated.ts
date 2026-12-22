@@ -3,7 +3,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/": {
     "html": "/__pages/8a5edab282632443.html",
     "markdown": "/__pages/8a5edab282632443.md",
-    "tokens": 3669
+    "tokens": 3674
   },
   "/examples": {
     "html": "/__pages/1a130cabaa8a47b0.html",
@@ -28,52 +28,77 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/ai-call-assistant": {
     "html": "/__pages/9c2cf5350f943d84.html",
     "markdown": "/__pages/9c2cf5350f943d84.md",
-    "tokens": 3610
+    "tokens": 3794
   },
   "/app-that-calls-businesses-for-you": {
     "html": "/__pages/1d754aa507f67b2f.html",
     "markdown": "/__pages/1d754aa507f67b2f.md",
-    "tokens": 3841
+    "tokens": 3972
   },
   "/hold-for-me": {
     "html": "/__pages/ba822c49c148d1be.html",
     "markdown": "/__pages/ba822c49c148d1be.md",
-    "tokens": 3082
+    "tokens": 3211
   },
   "/book-doctor-appointment": {
     "html": "/__pages/c75d5c79ab7b63e3.html",
     "markdown": "/__pages/c75d5c79ab7b63e3.md",
-    "tokens": 2550
+    "tokens": 2679
   },
   "/cancel-subscription": {
     "html": "/__pages/25b27c4f152aa217.html",
     "markdown": "/__pages/25b27c4f152aa217.md",
-    "tokens": 2692
+    "tokens": 2822
   },
   "/book-restaurant-reservation": {
     "html": "/__pages/3dba287a8c818da2.html",
     "markdown": "/__pages/3dba287a8c818da2.md",
-    "tokens": 2487
+    "tokens": 2617
   },
   "/call-customer-service": {
     "html": "/__pages/83c8be2160d0ee48.html",
     "markdown": "/__pages/83c8be2160d0ee48.md",
-    "tokens": 2693
+    "tokens": 2823
   },
   "/negotiate-bills": {
     "html": "/__pages/71a04d205e1d6891.html",
     "markdown": "/__pages/71a04d205e1d6891.md",
-    "tokens": 2841
+    "tokens": 2970
   },
   "/dispute-a-charge": {
     "html": "/__pages/92ecfc917ddafeee.html",
     "markdown": "/__pages/92ecfc917ddafeee.md",
-    "tokens": 2453
+    "tokens": 2582
   },
   "/phone-anxiety": {
     "html": "/__pages/4278e6ad77a870a4.html",
     "markdown": "/__pages/4278e6ad77a870a4.md",
-    "tokens": 7843
+    "tokens": 7972
+  },
+  "/get-quotes": {
+    "html": "/__pages/2aaae4fe5fefecbb.html",
+    "markdown": "/__pages/2aaae4fe5fefecbb.md",
+    "tokens": 3222
+  },
+  "/international-ai-calls": {
+    "html": "/__pages/374fdd3da061eeb2.html",
+    "markdown": "/__pages/374fdd3da061eeb2.md",
+    "tokens": 3022
+  },
+  "/call-airline-or-hotel": {
+    "html": "/__pages/8eebd929ab83bcd1.html",
+    "markdown": "/__pages/8eebd929ab83bcd1.md",
+    "tokens": 3410
+  },
+  "/check-store-stock": {
+    "html": "/__pages/aff025b1668ad5b9.html",
+    "markdown": "/__pages/aff025b1668ad5b9.md",
+    "tokens": 2733
+  },
+  "/call-pharmacy": {
+    "html": "/__pages/6319c39cdc89ddd3.html",
+    "markdown": "/__pages/6319c39cdc89ddd3.md",
+    "tokens": 3193
   },
   "/hold-times": {
     "html": "/__pages/0adb6fe5d87ff479.html",
@@ -93,7 +118,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/rules": {
     "html": "/__pages/933053fc294245bb.html",
     "markdown": "/__pages/933053fc294245bb.md",
-    "tokens": 1449
+    "tokens": 1456
   },
   "/privacy": {
     "html": "/__pages/0ece7f7c306b4cf6.html",
@@ -113,7 +138,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/pricing": {
     "html": "/__pages/7394a2bb766646ca.html",
     "markdown": "/__pages/7394a2bb766646ca.md",
-    "tokens": 1247
+    "tokens": 1252
   },
   "/support": {
     "html": "/__pages/0b9f34c92865bdd1.html",
@@ -998,7 +1023,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/ai-apps-that-make-calls-for-you": {
     "html": "/__pages/427c0a40de2bba10.html",
     "markdown": "/__pages/427c0a40de2bba10.md",
-    "tokens": 7898
+    "tokens": 8079
   },
   "/blog/hijinx-hotel-irvine": {
     "html": "/__pages/acb492544467c9de.html",

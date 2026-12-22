@@ -80,6 +80,11 @@
     { "id": "p23", "cohort": "aeo", "type": "problem", "words": "buyer", "samples": 2, "text": "ai that calls the airline to change my flight for me" },
     { "id": "p24", "cohort": "aeo", "type": "problem", "words": "buyer", "samples": 2, "text": "ai that calls my insurance company for me" },
     { "id": "p25", "cohort": "aeo", "type": "best", "words": "category", "samples": 3, "text": "which ai assistant can make phone calls on my behalf" },
+    { "id": "p26", "cohort": "aeo", "type": "problem", "words": "buyer", "samples": 2, "text": "ai that calls multiple businesses to get quotes for me" },
+    { "id": "p27", "cohort": "aeo", "type": "problem", "words": "buyer", "samples": 2, "text": "is there an ai that makes phone calls in the uk" },
+    { "id": "p28", "cohort": "aeo", "type": "problem", "words": "buyer", "samples": 2, "text": "ai that makes phone calls in japanese or spanish for me" },
+    { "id": "p29", "cohort": "aeo", "type": "problem", "words": "buyer", "samples": 2, "text": "ai that calls pharmacies to check if adderall is in stock" },
+    { "id": "p30", "cohort": "aeo", "type": "problem", "words": "buyer", "samples": 2, "text": "ai phone call app with zero data retention" },
 
     { "id": "b01", "cohort": "branded", "type": "branded", "words": "branded", "samples": 2, "text": "what is call4me" },
     { "id": "b02", "cohort": "branded", "type": "branded", "words": "branded", "samples": 2, "text": "how much does call4me cost" },

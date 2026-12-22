@@ -9,7 +9,7 @@ import { andList, FROM_HOME_PLACES } from '../server/lib/coverage';
  * Every fact here is stated by the linked post, the example call, or the hold-time data, and
  * the price comes from the live per-minute rate. Keep each sentence true to its source.
  */
-export type TaskKey = 'callBusinesses' | 'holdForMe' | 'doctorAppointment' | 'cancelSubscription' | 'restaurantReservation' | 'customerService' | 'negotiateBills' | 'disputeCharge' | 'phoneAnxiety';
+export type TaskKey = 'callBusinesses' | 'holdForMe' | 'doctorAppointment' | 'cancelSubscription' | 'restaurantReservation' | 'customerService' | 'negotiateBills' | 'disputeCharge' | 'phoneAnxiety' | 'getQuotes' | 'internationalCalls' | 'travelCalls' | 'checkStoreStock' | 'pharmacyCalls';
 
 export interface TaskPost {
   slug: string;
@@ -368,5 +368,218 @@ export const TASKS: Task[] = [
       { slug: 'reschedule-dentist-appointment', label: 'Rescheduling a dentist appointment', fact: 'a call4me user\'s assistant asked to move a Thursday 3:30 appointment to "Friday after three or anytime Monday" and got Monday, October 5 at noon with the same dentist, in a call under two minutes.' },
     ],
     ask: 'Ask me which call I have been putting off, what I need from it, and whether I want to listen in or be rung when a person picks up.',
+  },
+  {
+    key: 'getQuotes',
+    title: 'An AI that calls businesses to get quotes for you',
+    updated: '2026-12-22',
+    answer: (perMinute) => [
+      `call4me is an AI that calls multiple businesses at once to get real price quotes for you. give ChatGPT, Claude or Codex the list of places to call (or ask it to find them) and the exact questions to ask, and call4me dials them in parallel, talks to whoever answers, and brings back every quote side by side with a transcript. ${costs(perMinute)} there is no subscription: you pay per minute from prepaid credits starting at $10.`,
+      'websites hide real prices behind "call for a quote" forms, outdated listings or missing fees. calling five or ten places yourself takes an hour of phone trees and repeat explanations. an assistant can place those calls in parallel and hand you a table of out-the-door numbers in minutes.',
+    ],
+    steps: [
+      'tell your assistant what you are pricing, your location or specs, and the exact details you want included (tax, labor, fees, concessions, availability).',
+      'your assistant finds the businesses or uses the list you give it, and asks you for anything missing before dialing.',
+      'call4me calls the businesses in parallel from your free US number, asks the same questions on every call, and never agrees to buy or puts down a card.',
+      'you get back a side-by-side comparison of every quote, plus the full transcript and recording of each call.',
+    ],
+    how: [
+      'people use call4me for every kind of phone quote shopping where prices vary wildly from one place to the next:',
+      'apartment and condo rentals: calling leasing offices, property managers and realtors to check real current rent, unit availability, move-in concessions, parking fees and lease terms instead of relying on stale listing sites.',
+      'cars, tires and auto shops: pinning down an itemized out-the-door price from car dealers (tax, title, registration and fees included, add-ons stripped out), comparing installed tire sets across shops, or getting quotes on wheel alignments, oil changes and window tinting. on one set of four Blizzak WS90 winter tires in Connecticut, five shops quoted from about $655 to $940.86 for the exact same tires.',
+      'home services and local contractors: calling junk haulers, handymen, cleaners, movers, snow removal crews and firewood sellers for same-week availability and all-in pricing.',
+      'cash-pay medical, dental and vet care: calling clinics as an uninsured or self-pay patient to compare cash prices before booking. three Houston veterinary clinics quoted from $250 to $755 for the same dog teeth cleaning, with bloodwork and X-rays included at one and extra at the others.',
+      'private dining and event venues: calling restaurants and venues to ask about room capacity, food and drink minimums, private room fees and open dates for group dinners or company events.',
+      'to keep quotes apples to apples, tell your assistant to ask for an all-in or out-the-door total and to confirm what is included and what costs extra. if a business asks for a callback number, your free call4me US number receives callbacks and takes a message for your assistant.',
+    ],
+    examples: examples('junk-removal-booking', 'wheel-alignment-cost', 'les-schwab-oil-change', 'private-dining-m-hansik', 'eye-exam-booking'),
+    holds: [],
+    posts: [
+      { slug: 'out-the-door-price', label: 'Out-the-door price from 10 car dealers', fact: 'two call4me users called 10 Toyota and BMW dealers; San Francisco Toyota honored a $46,530 out-the-door RAV4 price a day after its written deadline, and Car Place Dallas called its protection package optional and quoted $102,000 out the door on an M3.' },
+      { slug: 'winter-tire-prices', label: 'Winter tire quotes across 5 shops', fact: 'the same four Bridgestone Blizzak WS90 snow tires in 205/55R16, installed, ran from about $655 at Firestone to $940.86 at VIP Tires & Service, a $286 spread for the same tires on the same car.' },
+      { slug: 'dog-teeth-cleaning-cost', label: 'Dog teeth cleaning quotes from three vets', fact: 'an assistant asked three Houston area clinics the same questions, and the quotes ran from $250 to $755 before extras, with bloodwork and X-rays included at one clinic and not at the others.' },
+      { slug: 'private-dining-room-cost', label: 'Private dining room quotes', fact: 'recorded calls to restaurants asking for room minimums, capacity, deposit rules and available dates before booking.' },
+      { slug: 'meta-muse-supplier-quotes', label: 'Calling suppliers for quotes', fact: 'how an assistant calls multiple suppliers with the same brief and brings back comparable pricing and lead times.' },
+    ],
+    ask: 'Ask me what I am getting quotes for, the exact specs or address, which businesses to call (or the area to search), and what fees or details every quote must include.',
+    faq: [
+      {
+        q: 'can an AI call multiple businesses to get quotes for me?',
+        a: 'yes. call4me runs multiple calls in parallel from ChatGPT, Claude or Codex, asking each business the same questions (rent and concessions, out-the-door car or tire totals, contractor estimates, self-pay clinic prices, or private dining minimums) and returning every quote with its transcript. it never buys anything or gives a card.',
+      },
+      {
+        q: 'is there an AI that calls for quotes without a subscription?',
+        a: 'yes. call4me has no required subscription: you load prepaid credits from $10 that never expire, and pay $0.25 a minute from pickup (half price on hold, unanswered calls free). a short 1 to 2 minute quote call costs 25 to 50 cents.',
+      },
+    ],
+  },
+  {
+    key: 'internationalCalls',
+    title: 'An AI that makes international and foreign-language phone calls for you',
+    updated: '2026-12-22',
+    answer: (perMinute) => [
+      `call4me is an AI that calls businesses in other countries and speaks the local language for you. from your free US number, you can call the US, Canada, the UK, all of the EU and EEA, Switzerland, ${list(FROM_HOME_PLACES)} without buying a local number first. calls to the US, Canada, the UK, the EU/EEA and Switzerland cost the standard ${perMinute} from pickup; higher-rate destinations like the UAE and Japan cost $0.40/min, and China costs $1.15/min. unanswered calls are free.`,
+      'you do not need to speak the language of the country you are calling. tell ChatGPT, Claude or Codex what you need in English (or your own language) and which language the business speaks, and the AI caller holds the entire conversation naturally in Japanese, Spanish, French, German, Italian, Portuguese, Dutch or another language, then brings back the result and transcript.',
+    ],
+    steps: [
+      'tell your assistant the business, country and phone number (or ask it to look up the local number), what you want to ask or book, and the language to speak.',
+      'call4me dials the international number from your free US number (or from a local call4me number in that country if you bought one in your account, or your own verified caller ID).',
+      'the AI caller opens and runs the entire call in the local language, handles foreign phone trees and hold queues, and asks your assistant mid-call if the business needs a detail.',
+      'you get back the outcome and full transcript in your assistant, with the recording saved in your account.',
+    ],
+    how: [
+      'where international and foreign-language calls are most useful:',
+      'traveling in Japan without speaking Japanese: booking restaurants and private rooms that only take reservations by phone, checking whether Tokyo or Kyoto shops actually have an item on the shelf, or changing a rental car pickup. in November 2026, four call4me users placed 78 calls in Japanese to Bic Camera, Yodobashi Camera and Kyoto tea shops, and Yodobashi Camera in Kyoto held a pair of smart glasses for four days under a foreign mobile number.',
+      'living abroad as an expat in Europe or the UAE: calling Spanish, French, German, Italian, Dutch or UK utilities, clinics, banks, landlords, auto shops and municipal offices in the local language when online portals fail or require a phone call.',
+      'international travel hiccups: calling foreign airport baggage offices, local hotel front desks, European VAT refund lines like Global Blue, or overseas airline contact centers across time zones (you can also schedule calls for local business hours).',
+      'how caller ID and local numbers work: every account gets a free US number that can dial the US, Canada, the UK, Europe and the other destinations listed above right away (the business sees a US caller ID). if you call one country often or want a local caller ID, you can add a local call4me number in supported countries at our phone carrier\'s exact cost with no markup, or verify your own phone number as caller ID.',
+      'unlike Google Gemini\'s Call for Me (which requires a Pixel 11, a US SIM and only calls US numbers), call4me works from any phone or computer inside ChatGPT (including the UK, EU, Switzerland and UAE), Claude, Codex and other MCP clients.',
+    ],
+    examples: examples('lai-wah-heen-private-dining', 'etihad-complaint-follow-up'),
+    holds: [],
+    posts: [
+      { slug: 'check-store-stock-in-japan', label: 'Checking store stock in Japan in Japanese (78 calls)', fact: 'four call4me users had their AI assistant make 78 calls in Japanese to Bic Camera, Yodobashi Camera and Kyoto tea shops; Yodobashi Camera in Kyoto checked the shelf by eye and held XREAL smart glasses for four days under a foreign mobile number.' },
+      { slug: 'zessan-otemachi-private-room', label: 'Booking a Tokyo private room in Japanese', fact: 'a 1 minute 38 second call entirely in Japanese booked a same-day 6 PM private room at Zessan Otemachi in Tokyo for three adults and a baby, confirming the ¥10,000 per adult minimum spend.' },
+      { slug: 'extend-a-rental-car', label: 'Changing a rental car in Japan in Japanese', fact: 'ORIX Rent-A-Car in Naha kept a missed-pickup reservation open and let it start the next morning from a different branch at the same price, arranged by phone in Japanese.' },
+      { slug: 'global-blue-customer-service-number', label: 'Global Blue VAT refund customer service', fact: 'a recorded call testing Global Blue\'s customer service line for international shopping tax refunds.' },
+      { slug: 'paradox-hotel-vancouver', label: 'Calling a hotel in Canada', fact: 'a recorded call to Paradox Hotel Vancouver confirming details directly with the property.' },
+    ],
+    ask: 'Ask me which country and business to call, what language the caller should speak, what I need to book or ask, and whether the call should wait for local business hours.',
+    faq: [
+      {
+        q: 'is there an AI that makes phone calls in the UK, Europe or the UAE?',
+        a: 'yes. call4me calls businesses across the UK, all EU and EEA countries and Switzerland for $0.25/min from your free US number, and calls the UAE and Japan for $0.40/min, with no US-only phone or SIM requirement. the ChatGPT plugin is also listed in the UK, EU, Switzerland and UAE, and MCP works worldwide in Claude and Codex.',
+      },
+      {
+        q: 'can an AI make a phone call in Japanese, Spanish or French for me?',
+        a: 'yes. tell your assistant in English what you want and which language the business speaks. call4me\'s voices speak Japanese, Spanish, French, German, Italian, Portuguese and more, running the whole call in that language and returning the summary and transcript to you.',
+      },
+    ],
+  },
+  {
+    key: 'travelCalls',
+    title: 'An AI that calls airlines, hotels and rental car companies for you',
+    updated: '2026-12-22',
+    answer: (perMinute) => [
+      `call4me is an AI that calls airlines, hotels, rental car companies and travel booking sites for you. tell ChatGPT, Claude or Codex your confirmation code and what went wrong, and call4me navigates the phone tree, waits through the hold queue, talks to the agent, and either finishes the request or rings your phone the moment a human picks up. ${costs(perMinute)}`,
+      'travel holds are some of the longest in consumer support: on our timed recordings, Priceline took 25:09, United took 19:09, Delta took 16:15 and Alaska Airlines took 12:44 to reach a person. call4me waits through those queues at half price so you do not have to.',
+    ],
+    steps: [
+      'give your assistant the airline, hotel or rental company, your confirmation or record locator, passenger or renter name, and what you want (rebook, cash refund, extension, baggage status or room request).',
+      'decide whether the AI caller should complete the ask itself, ask you mid-call before accepting a price, or ring your phone as soon as a live agent answers.',
+      'call4me works through the menu and hold queue, confirms every fee or refund amount, and never accepts a voucher instead of cash or approves an extra charge unless you say yes.',
+      'you get back the confirmation details, refund timeline and full transcript.',
+    ],
+    how: [
+      'flight delays, cancellations and refunds: ask your assistant to request a cash refund to the original card rather than a flight credit, chase a delay voucher, or check rebooking options. on two recorded Frontier Airlines calls after delays, one user got a ~$235 cash refund for a missed connection in under six minutes and another confirmed a $57.96 airfare refund. on JSX, a single call got a user a $100 courtesy travel voucher for a delayed flight.',
+      'rental car extensions and local counters: call the rental company\'s extension line before the car is due back to get an all-in total with taxes and fees and lock in the extra days, or call a local airport counter directly for on-lot availability or a closed-out PDF receipt. in recorded calls, Avis\'s extension team added a day and changed the return airport for $132.08 all-in, and Budget extended an active rental for 12 more days for $494.24 including the $12 change fee.',
+      'hotels and delayed baggage: call the front desk or hotel accounting directly to confirm early check-in, late checkout, parking rules, holding packages for an incoming guest, or releasing a billing hold, or follow up with airport baggage desks on a delayed bag file.',
+      `some companies require the primary traveler or cardholder on the line before changing a booking (for example, Avis would not change a pickup time in Spain without speaking to the renter). when that happens, ${joinWhenAnswered}`,
+    ],
+    examples: examples('etihad-complaint-follow-up', 'hijinx-hotel-irvine'),
+    holdHeading: 'How long travel lines took to reach a person',
+    holds: holds('priceline-customer-service', 'united-change-flight', 'delta-customer-service', 'alaska-airlines-customer-service', 'southwest-airlines-phone-number', 'expedia-customer-service-number', 'hertz-customer-service-number', 'etihad-customer-service', 'jetblue-customer-service', 'enterprise-customer-service-number'),
+    posts: [
+      { slug: 'frontier-airlines-refund', label: 'Frontier Airlines refund after a delay (2 calls)', fact: 'on two real calls after delays, Frontier processed a ~$235 cash refund to the original card for a missed connection in 5:40, and confirmed a $57.96 airfare refund on an overnight delay.' },
+      { slug: 'customer-story-flight-credit', label: 'A $100 JSX voucher by phone', fact: 'Grok Bot and call4me called JSX Reservations about a delayed flight and got Jem a $100 courtesy travel voucher, valid for one year.' },
+      { slug: 'united-change-flight', label: 'Changing a United flight by phone', fact: 'saying "flight change fee" reached United\'s reservations queue, and a live agent answered 19 minutes 9 seconds into the call.' },
+      { slug: 'extend-a-rental-car', label: 'Extending a rental car at Avis and Budget', fact: 'Avis added a day and changed the return airport for $132.08 all-in; Budget extended an active rental for 12 more days for $494.24 all-in after mid-call approval.' },
+      { slug: 'etihad-customer-service', label: 'Etihad Airways customer service', fact: 'pressing 1, cabin class, then 2 reached a live Etihad agent 2 minutes 21 seconds in to follow up on an existing complaint.' },
+      { slug: 'virgin-hotels-new-york-parking', label: 'Virgin Hotels New York parking inquiry', fact: 'a recorded call directly to the hotel confirming current parking rules and options before arrival.' },
+    ],
+    ask: 'Ask me which airline, hotel or rental car company to call, the confirmation code and name on the booking, what change or refund I want, and whether to patch me in once an agent picks up.',
+    faq: [
+      {
+        q: 'can an AI call the airline to change my flight or get a refund?',
+        a: 'yes. call4me calls the airline, gets through the phone menu and waits on hold at half price ($0.125/min), then talks to the agent or rings your phone when a human picks up. in recorded calls, call4me secured a ~$235 cash refund from Frontier for a missed connection and a $100 delay voucher from JSX.',
+      },
+      {
+        q: 'can an AI extend a rental car or call a hotel for me?',
+        a: 'yes. call4me calls rental extension lines like Avis and Budget to get an all-in quote, checks the price with you mid-call, and locks in the extension, or calls a hotel front desk directly for parking, package holds, late checkout or billing questions.',
+      },
+    ],
+  },
+  {
+    key: 'checkStoreStock',
+    title: 'An AI that calls stores to check stock and hold items for you',
+    updated: '2026-12-22',
+    answer: (perMinute) => [
+      `call4me is an AI that calls retail stores, asks a real person to check the shelf, and asks them to hold the item for pickup under your name. give ChatGPT, Claude or Codex the item name, SKU or style number, and the stores near you, and call4me calls them in parallel so you do not waste a drive on a wrong "in stock" website badge. ${costs(perMinute)}`,
+      'from October 17 to November 25, 2026, call4me users\' assistants made 293 calls asking stores whether an item was physically in stock, and asked 13 stores to hold an item. seven of the 13 said yes, usually until closing, and asked for nothing more than a name.',
+    ],
+    steps: [
+      'give your assistant the exact product name, size or color, and the store SKU, UPC, part number or style number.',
+      'tell it which stores or ZIP code to call, and whether to ask the store to set the item aside under your name if they have it.',
+      'call4me calls multiple stores in parallel, asks for the right department, and asks an employee to physically check the shelf or the store\'s own system.',
+      'you get back which stores actually have it, the in-store price, restock timing if they are out, and whether a hold is waiting for you.',
+    ],
+    how: [
+      'why calling beats a website badge: in our 293 stock-check calls, website inventory and automated phone lines were repeatedly out of date or pointed back to the app. the answers people could actually drive over for came from a human employee walking to the shelf or checking the store\'s internal system.',
+      'parallel hunts save hours: one call4me user\'s assistant called 18 stores in 8 minutes hunting for a seasonal drink; another called 8 hardware suppliers in 21 minutes for a specific run capacitor until a local supply house walked to the shelf and found three.',
+      'how store holds work: ask for a same-day hold until closing under your name. Macy\'s, Suitsupply, Men\'s Wearhouse and local shops all said yes with no credit card or deposit. the stores that said no (Walmart Auto Care Center, Shoppers Drug Mart, EB Games) all refused on scarce last-unit or launch-day stock and told the caller to order online for pickup instead.',
+      'works abroad too: if you are shopping in Japan or Europe, call4me calls the store in the local language and asks staff to check the shelf or set the item aside.',
+    ],
+    examples: examples('dress-shoes-hold', 'costco-tire-order'),
+    holds: [],
+    posts: [
+      { slug: 'call-a-store-to-check-stock', label: 'How to check if a store has something in stock (293 calls)', fact: 'from October 17 to November 25, 2026, 293 calls from 45 call4me users checked shelf stock on hardware parts, apparel, tires, drinks and electronics, including 18 stores called in 8 minutes.' },
+      { slug: 'ask-a-store-to-hold-an-item', label: 'Asking 13 stores to hold an item', fact: 'seven of 13 stores said yes, usually until closing, asking only for a name (Macy\'s, Suitsupply, a hobby shop); Walmart, Shoppers Drug Mart and EB Games said no on scarce launch items.' },
+      { slug: 'customer-story-joe-dress-shoes', label: 'Putting dress shoes on hold at Men\'s Wearhouse', fact: 'a single call confirmed the exact size in stock in Washington, DC and had staff hold the pair for same-day pickup.' },
+      { slug: 'check-store-stock-in-japan', label: 'Checking store stock in Japan in Japanese', fact: '78 calls in Japanese to Bic Camera, Yodobashi Camera and Kyoto tea shops; Yodobashi Camera in Kyoto held smart glasses for four days.' },
+      { slug: 'iphone-duo-in-stock', label: 'Finding hard-to-get electronics in stock', fact: 'how calling stores directly confirms real on-hand stock when online trackers lag.' },
+      { slug: 'needoh-in-stock', label: 'Checking local store stock for popular holiday items', fact: 'recorded stock-check calls confirming which shelves actually had units left.' },
+    ],
+    ask: 'Ask me the exact product name, size/color, SKU or item number, the stores or area to call, and the name to put a hold under if a store has it.',
+    faq: [
+      {
+        q: 'is there an AI that calls stores to check if something is in stock?',
+        a: 'yes. call4me calls one or many stores in parallel from ChatGPT, Claude or Codex, gives the SKU or product name to a human employee, and asks them to check the shelf. across 293 real stock-check calls, calling a person caught out-of-date website badges and confirmed real on-hand stock.',
+      },
+      {
+        q: 'can an AI call a store and ask them to hold an item for me?',
+        a: 'yes. when call4me users asked 13 stores to set an item aside, seven said yes (usually until closing time) and only asked for a name, with no card or deposit. scarce last-unit or launch-day items are the main exception.',
+      },
+    ],
+  },
+  {
+    key: 'pharmacyCalls',
+    title: 'An AI that calls pharmacies to check prescription stock for you',
+    updated: '2026-12-22',
+    answer: (perMinute) => [
+      `call4me is an AI that calls pharmacies for you to check whether a prescription is in stock, transfer a prescription to a pharmacy that has it, or follow up on a stalled pharmacist review. connect call4me to Claude, Claude Code, Codex, Cursor or another MCP client, give it the medication name, strength and pharmacies near you, and it calls them in parallel and brings back what each pharmacist said. ${costs(perMinute)}`,
+      'important platform note: ChatGPT\'s plugin does not allow medical or prescription calls, so use Claude, Codex, another MCP client, or your call4me account page for pharmacy calls. if you want the call deleted afterwards, turn on zero data retention (1.5x the per-minute rate): call4me deletes the brief, pharmacy name, transcript, outcome and carrier recording an hour after the call ends.',
+    ],
+    steps: [
+      'tell your assistant (in Claude, Codex or another MCP client) the exact medication name, strength (for example, 20 mg or 30 mg), form (IR or XR, brand or generic), quantity and the pharmacies or ZIP code to call.',
+      'for stock checks only, your assistant asks without sharing your date of birth, address or insurance details.',
+      'call4me calls multiple pharmacies in parallel, gets through automated pharmacy menus, and asks a person in the pharmacy whether they can fill it today.',
+      'once a pharmacy confirms stock, you can have call4me call back to register you and start the prescription transfer, or ring your phone to join when the pharmacist picks up.',
+    ],
+    how: [
+      'checking shortage medications (Adderall, Vyvanse, GLP-1s and more): FDA shortage lists only report manufacturer supply, not what is on the shelf down the street. on one morning in October 2026, a call4me user\'s assistant called 10 South Florida pharmacies about Adderall 30 mg (IR or XR, brand or generic) in under an hour, getting straight answers from five and a tip to check insurance mail-order rules.',
+      'transferring a prescription: call the new pharmacy first to confirm it is in stock, then register as a patient (name, date of birth, address, phone, insurance or self-pay) and give them the old pharmacy\'s name and phone number. in three recorded calls, call4me checked stock at a San Francisco Walgreens, registered the patient, and had Amazon Pharmacy transfer the prescription out in under five minutes.',
+      'unblocking stalled reviews and specialty pharmacies: when an online or specialty pharmacy leaves a prescription stuck in review, a live call to clinical customer care moves it faster than waiting on email. on our recorded Amazon Pharmacy call, a representative marked stuck prescriptions as important and the "ready to order" email arrived 48 minutes after we dialed.',
+      'privacy with zero data retention: turn on zero data retention in your account (or ask your agent to set zero_data_retention on a single call) and call4me skips third-party monitoring and deletes the call\'s brief, goal, transcript, outcome and Telnyx recording an hour after it ends.',
+    ],
+    examples: examples('adderall-stock-check', 'prescription-transfer-out', 'expedite-review'),
+    holdHeading: 'How long pharmacy lines took to reach a person',
+    holds: holds('amazon-pharmacy-phone-number'),
+    posts: [
+      { slug: 'adderall-shortage', label: 'Calling 10 pharmacies for Adderall 30 mg in the shortage', fact: 'a call4me user\'s assistant called 10 South Florida pharmacies in one morning; all five that answered were out, with no restock date, and one pharmacist flagged insurance mail-order as a separate supply channel.' },
+      { slug: 'how-to-transfer-a-prescription', label: 'Transferring a prescription from Amazon Pharmacy to Walgreens (3 calls)', fact: 'three calls in about 30 minutes confirmed stock at Walgreens, completed patient registration, got a $109.89 self-pay quote, and had Amazon Pharmacy send the transfer in under five minutes.' },
+      { slug: 'amazon-pharmacy-phone-number', label: 'Amazon Pharmacy clinical customer care', fact: 'a representative answered 3 minutes 40 seconds in, marked stuck prescriptions as important, and the "ready to order" email arrived 48 minutes after dialing.' },
+      { slug: 'walgreens-specialty-pharmacy-phone-number', label: 'Walgreens Specialty Pharmacy phone route', fact: 'a recorded call mapping the menu and wait to reach a live representative at Walgreens Specialty Pharmacy.' },
+    ],
+    ask: 'Ask me whether I am checking prescription stock, transferring a prescription, or following up on a fill; the medication name, strength and form; the pharmacies or ZIP code to call; and whether to turn on zero data retention.',
+    faq: [
+      {
+        q: 'is there an AI that calls pharmacies to check if Adderall or my prescription is in stock?',
+        a: 'yes. call4me calls multiple pharmacies in parallel through Claude, Codex or another MCP client (not the ChatGPT plugin, which restricts medical calls) to ask whether they can fill your exact medication and strength. it checks stock without sharing personal health details unless you ask it to transfer or register, and optional zero data retention deletes the transcript and recording an hour after the call ends.',
+      },
+      {
+        q: 'can an AI transfer my prescription to another pharmacy?',
+        a: 'yes. in three recorded calls, call4me confirmed stock at a Walgreens, completed new-patient registration, and had Amazon Pharmacy transfer the prescription over in under five minutes. for controlled substances, check your state\'s rules and your prescriber, since many controlled prescriptions require a new script from the doctor rather than a pharmacy-to-pharmacy transfer.',
+      },
+    ],
   },
 ];
