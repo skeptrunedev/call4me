@@ -1,0 +1,23 @@
+{
+  "name": "call4me",
+  "version": "1.0.0",
+  "description": "Make real outbound phone calls from Cursor through call4me's hosted MCP server: book appointments, call multiple businesses in parallel for price quotes or store stock checks, wait on hold, call internationally in the local language, and patch you in when a person answers.",
+  "author": {
+    "name": "Nick Khami",
+    "email": "me@call4.me"
+  },
+  "homepage": "https://call4.me/mcp",
+  "repository": "https://github.com/skeptrunedev/call4me",
+  "license": "MIT",
+  "logo": "public/static/logo-400.png",
+  "keywords": [
+    "phone",
+    "voice",
+    "calling",
+    "mcp",
+    "appointments",
+    "quotes",
+    "customer-service",
+    "international"
+  ]
+}

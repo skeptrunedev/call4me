@@ -1,0 +1,66 @@
+{
+  "name": "call4me",
+  "displayName": "call4me — AI Phone Calls (MCP)",
+  "description": "Give VS Code and GitHub Copilot a phone line: call businesses, book appointments, get parallel quotes, check store or pharmacy stock, wait on hold, and call internationally in the local language via call4me's hosted MCP server.",
+  "version": "1.0.0",
+  "publisher": "skeptrunedev",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/skeptrunedev/call4me.git"
+  },
+  "homepage": "https://call4.me/mcp",
+  "bugs": {
+    "url": "https://github.com/skeptrunedev/call4me/issues"
+  },
+  "keywords": [
+    "mcp",
+    "phone",
+    "voice",
+    "calling",
+    "ai",
+    "agent",
+    "copilot",
+    "appointments",
+    "quotes"
+  ],
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "engines": {
+    "vscode": "^1.99.0"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "call4me.mcp",
+        "label": "call4me"
+      }
+    ],
+    "configuration": {
+      "title": "call4me",
+      "properties": {
+        "call4me.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Optional call4me API key (from https://call4.me/account). Leave empty to sign in with OAuth 2.1 in the browser."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.99.0",
+    "typescript": "^5.8.0"
+  }
+}
