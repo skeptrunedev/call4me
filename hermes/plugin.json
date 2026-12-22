@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "call4me",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Real outbound phone calls from Hermes Agent through call4me's hosted MCP server: book appointments, get quotes in parallel, wait on hold, call internationally in the local language, and patch you in when a person answers.",
   "author": {
     "name": "Nick Khami",

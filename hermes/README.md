@@ -22,7 +22,9 @@ Sign in with Google or X when prompted, load prepaid credits from $10 at [call4.
 
 ## Disclosure
 
-- **Hosted-only configuration package:** This plugin ships `plugin.json`, `mcp.json`, and `skills/call4me/SKILL.md` only. No local Python code, shell commands, background processes, file writes, telemetry, or self-updater run on your machine.
-- **Network & billing:** Every tool call goes over HTTPS to `https://call4.me/mcp` using Hermes's OAuth 2.1 login (`hermes mcp login call4me`). Outbound calls are placed through call4me and billed to your prepaid call4me credit balance.
-- **Approval gate:** The server is declared `trust: untrusted` in `plugin.json`, so write-capable tools (such as placing, scheduling, steering, or ending calls, or buying numbers) request approval in Hermes and fail closed in unattended runs.
+- **Paid hosted service, configuration-only package:** This plugin ships `plugin.json`, `mcp.json`, and `skills/call4me/SKILL.md` only. No local Python code, shell commands, background processes, file writes, telemetry, or self-updater run on your machine.
+- **Network, billing, and data:** Every tool call goes over HTTPS to `https://call4.me/mcp` using Hermes's OAuth 2.1 login (`hermes mcp login call4me`). Each call rings a real person or business and is billed to your prepaid call4me credit balance. The phone number, call brief, any personal details you provide, and your saved call4me profile are handled by call4me at call4.me.
+- **Recording and monitoring:** Calls are recorded and transcribed, and third-party monitoring is used, unless you choose Zero Data Retention (1.5x the per-minute rate), which deletes the call's records an hour after it ends.
+- **Approval gate:** The server is declared `trust: untrusted` in `plugin.json`, so Hermes asks before placing, scheduling, steering, or ending a call and refuses in unattended runs, unless you have turned approvals off or allowed the tool. Tools can also read calls, balance, usage, requirements, profile, and recordings; `call4me_save_profile` writes saved profile fields only after you agree.
+- **Remote tools:** The server's tool list can change without a plugin update.
 - **Acceptable use:** Bookings, appointments, quotes, stock checks, and business inquiries only. No telemarketing, impersonation, or emergency numbers. See [call4.me/rules](https://call4.me/rules) and [call4.me/privacy](https://call4.me/privacy).
