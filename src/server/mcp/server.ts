@@ -87,8 +87,8 @@ export interface McpDeps {
 /** What a tool says of an account with incoming calls turned off (accounts.answer_calls). */
 const INCOMING_OFF = "Incoming calls are turned off (the user's choice, on their account page): calls to these numbers get a busy signal and cost nothing, so businesses can't call back on them.";
 
-/** Review accounts whose calls open with the AI + recording announcement (Anthropic's directory test accounts). */
-const ANNOUNCE_AI_ACCOUNTS = new Set(['directory-review@call4.me', 'claude-review@call4.me']);
+/** Review accounts whose Claude directory calls open with the AI + recording announcement (Anthropic test accounts plus Nick's connector test account). */
+const ANNOUNCE_AI_ACCOUNTS = new Set(['directory-review@call4.me', 'claude-review@call4.me', 'me@skeptrune.com']);
 
 function instructions(surface: Surface, salesCalls: boolean, answersCalls: boolean, announceAi = false): string {
   const agents = surface === 'agents';
@@ -184,7 +184,7 @@ export function createCall4meServer(deps: McpDeps): McpServer {
   const surface = deps.surface ?? 'agents';
   const agents = surface === 'agents';
   const health = surface !== 'chatgpt';
-  const announceAi = ANNOUNCE_AI_ACCOUNTS.has(account.email.trim().toLowerCase());
+  const announceAi = surface === 'claude' && ANNOUNCE_AI_ACCOUNTS.has(account.email.trim().toLowerCase());
   const intake = catalog(surface);
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION, title: 'call4me', websiteUrl: deps.origin }, { instructions: instructions(surface, account.sales_calls === 1, account.answer_calls !== 0, announceAi), jsonSchemaValidator: new CfWorkerJsonSchemaValidator() });
   const sched = scheduledCalls(env.DB);
