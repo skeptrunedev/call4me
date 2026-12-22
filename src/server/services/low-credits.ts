@@ -37,6 +37,7 @@ async function fundsNextExtension(env: Env, row: CallRow, outlook: CreditOutlook
 const CLAIM_MS = 2 * 60_000;
 
 const SUBJECT = 'Your call on hold is about to run out of credits';
+const SUBJECT_MANY = 'Your calls on hold are about to run out of credits';
 
 /**
  * How long the current hold must have lasted before its warning goes out. The voice session queues
@@ -61,16 +62,26 @@ const SOON_MS = 10 * 60_000;
 const URGENT_MS = 5 * 60_000;
 
 /**
+ * Credits are the account's, not the call's, so one warning covers every call drawing on them. A
+ * call on an account emailed this recently waits until this has passed, and is warned then if it is
+ * still due. acaciocosta's five calls to Sam's Clubs on hold at once ran low one after another and
+ * sent five emails in four minutes, each with its own minutes left (Dec 22). Calls due at the same
+ * run share one email (warnLowCreditHolds).
+ */
+const REPEAT_MS = 10 * 60_000;
+
+/**
  * Still worth sending at `?1`: on hold, long enough to be a real hold (over the whole call with the
- * deadline soon) or with the deadline close, before that deadline, and not already sent, refused or
- * claimed.
+ * deadline soon) or with the deadline close, before that deadline, not already sent, refused or
+ * claimed, and no call on the account warned within REPEAT_MS.
  */
 const DUE = `status = 'in_progress' AND hold_since IS NOT NULL AND low_credit_deadline_at > ?1
   AND (hold_since <= ?1 - ${SETTLED_HOLD_MS}
     OR (hold_seconds * 1000 + ?1 - hold_since >= ${SETTLED_HOLD_MS} AND low_credit_deadline_at <= ?1 + ${SOON_MS})
     OR low_credit_deadline_at <= ?1 + ${URGENT_MS})
   AND low_credit_email_sent_at IS NULL AND low_credit_email_rejected_at IS NULL
-  AND (low_credit_email_claim_until IS NULL OR low_credit_email_claim_until <= ?1)`;
+  AND (low_credit_email_claim_until IS NULL OR low_credit_email_claim_until <= ?1)
+  AND NOT EXISTS (SELECT 1 FROM calls warned WHERE warned.account_id = calls.account_id AND warned.low_credit_email_sent_at > ?1 - ${REPEAT_MS})`;
 
 /** A call DUE selects: on hold, with a deadline. */
 type Due = CallRow & { hold_since: number; low_credit_deadline_at: number };
@@ -80,67 +91,106 @@ const minutes = (n: number) => (n === 1 ? 'minute' : 'minutes');
 const esc = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /**
- * The email's text at `at`, in minutes from then: the user's timezone isn't known, so no clock times.
- * The time on hold is the call's in all, the hold under way and those before it, as DUE counts it.
- * The business is left out for zero data retention, which deletes it with the call's content
- * (services/zdr.ts), and for incoming calls, whose row names the task or "incoming call".
+ * One call's line in the email at `at`, in minutes from then: the user's timezone isn't known, so no
+ * clock times. The time on hold is the call's in all, the hold under way and those before it, as DUE
+ * counts it. The business is left out for zero data retention, which deletes it with the call's
+ * content (services/zdr.ts), and for incoming calls, whose row names the task or "incoming call".
  *
  * The voice session's deadline holds to the end. `talkRunsOutAt` is when the credits run out if the
  * call talks from now on instead, at full price: sooner, it is given too. vera's call to T-Mobile had
  * its user on it, mostly talking between short holds, and it hung up at its limit 14 minutes after
  * an email that said 21 (Dec 18).
  */
-function lowCreditEmail(row: Due, link: string, at: number, talkRunsOutAt: number | null): { text: string; html: string } {
-  const call = row.direction === 'outbound' && !row.zdr ? `Your call to ${row.business}` : 'Your call';
+function callMinutes(row: Due, at: number, talkRunsOutAt: number | null) {
+  const named = row.direction === 'outbound' && !row.zdr;
   const held = Math.max(1, Math.floor((row.hold_seconds * 1000 + at - row.hold_since) / 60_000));
   const left = Math.max(1, Math.floor((row.low_credit_deadline_at - at) / 60_000));
   const talk = talkRunsOutAt === null ? left : Math.max(1, Math.floor((talkRunsOutAt - at) / 60_000));
-  const text =
-    talk < left
-      ? `${call} has been on hold for ${held} ${minutes(held)}. Your credits cover about ${left} more ${minutes(left)} on hold, or about ${talk} once someone is talking, since talking costs twice as much. Then call4me will hang up.\n\nAdd credits and the call keeps going: ${link}`
-      : `${call} has been on hold for ${held} ${minutes(held)}. Your credits cover about ${left} more ${minutes(left)}, then call4me will hang up and the call will lose its place in the queue.\n\nAdd credits and the call keeps holding: ${link}`;
-  const html = text.split('\n\n').map((p) => `<p>${esc(p).replace(esc(link), `<a href="${esc(link)}">add credits</a>`)}</p>`).join('\n');
-  return { text, html };
+  return { business: named ? row.business : null, held, left, talk: talk < left ? talk : null };
+}
+
+type Warned = ReturnType<typeof callMinutes>;
+
+/** The email for one call, or for several on the same account, which share its credits. */
+function lowCreditEmail(calls: Warned[], link: string): { subject: string; text: string; html: string } {
+  let text: string;
+  if (calls.length === 1) {
+    const [{ business, held, left, talk }] = calls;
+    const call = business ? `Your call to ${business}` : 'Your call';
+    text =
+      talk !== null
+        ? `${call} has been on hold for ${held} ${minutes(held)}. Your credits cover about ${left} more ${minutes(left)} on hold, or about ${talk} once someone is talking, since talking costs twice as much. Then call4me will hang up.\n\nAdd credits and the call keeps going: ${link}`
+        : `${call} has been on hold for ${held} ${minutes(held)}. Your credits cover about ${left} more ${minutes(left)}, then call4me will hang up and the call will lose its place in the queue.\n\nAdd credits and the call keeps holding: ${link}`;
+  } else {
+    const lines = calls.map(
+      ({ business, held, left, talk }) =>
+        `- ${business ? `Your call to ${business}` : 'A call'} has been on hold for ${held} ${minutes(held)}. Your credits cover about ${left} more ${minutes(left)}${talk !== null ? ` on hold, or about ${talk} once someone is talking` : ''}.`,
+    );
+    const talking = calls.some((c) => c.talk !== null) ? ' Talking costs twice as much as holding.' : '';
+    text = `${calls.length} of your calls are on hold, and they share your credits:\n${lines.join('\n')}\n\nThen call4me will hang up each one, and a call on hold will lose its place in the queue.${talking}\n\nAdd credits and the calls keep going: ${link}`;
+  }
+  const html = text
+    .split('\n\n')
+    .map((p) => `<p>${esc(p).replace(esc(link), `<a href="${esc(link)}">add credits</a>`).replace(/\n/g, '<br>\n')}</p>`)
+    .join('\n');
+  return { subject: calls.length === 1 ? SUBJECT : SUBJECT_MANY, text, html };
 }
 
 /**
- * Email every call the voice session found running out of credits on hold, once each. A claim keeps
- * overlapping cron runs from sending the same one; an interrupted send is retried after it lapses.
- * SMTP has no idempotency key, so a crash after delivery but before recording it can still send a
- * duplicate, rather than losing the warning. A call off hold right now is left for a later run, in
- * case the hold comes back before the deadline. Returns the emails sent.
+ * Email every account with calls the voice session found running out of credits on hold: one email
+ * for all of an account's calls due at once, and none for a call while another of its calls was
+ * warned within REPEAT_MS. A claim keeps overlapping cron runs from sending the same one; an
+ * interrupted send is retried after it lapses. SMTP has no idempotency key, so a crash after
+ * delivery but before recording it can still send a duplicate, rather than losing the warning. A
+ * call off hold right now is left for a later run, in case the hold comes back before the deadline.
+ * Returns the emails sent.
  */
 export async function warnLowCreditHolds(env: Env, messenger: Messenger = makeMessenger(env), at = now()): Promise<number> {
   const db = env.DB;
-  const { results } = await db.prepare(`SELECT * FROM calls WHERE ${DUE}`).bind(at).all<Due>();
+  const { results } = await db.prepare(`SELECT * FROM calls WHERE ${DUE} ORDER BY account_id, low_credit_deadline_at`).bind(at).all<Due>();
+  const byAccount = new Map<string, Due[]>();
+  for (const row of results) byAccount.set(row.account_id, [...(byAccount.get(row.account_id) ?? []), row]);
+  const until = at + CLAIM_MS;
+  // Released, refused or marked sent only while this run's claim still holds.
+  const settle = (ids: string[], set: string, value: number | null) =>
+    db
+      .prepare(`UPDATE calls SET ${set} = ?1, low_credit_email_claim_until = NULL WHERE id IN (${ids.map((_, i) => `?${i + 3}`).join(', ')}) AND low_credit_email_claim_until = ?2`)
+      .bind(value, until, ...ids)
+      .run();
   let sent = 0;
-  for (const row of results) {
-    const { id } = row;
-    const until = at + CLAIM_MS;
-    // Claimed only while still due, so the row read above still describes the call.
-    const claim = await db.prepare(`UPDATE calls SET low_credit_email_claim_until = ?2 WHERE id = ?3 AND ${DUE}`).bind(at, until, id).run();
-    if (!claim.meta.changes) continue;
+  for (const [accountId, due] of byAccount) {
+    // Every call is claimed before any is sent: a sent one takes the rest out of DUE (REPEAT_MS).
+    const claimed: Due[] = [];
+    for (const row of due) {
+      // Claimed only while still due, so the row read above still describes the call.
+      const claim = await db.prepare(`UPDATE calls SET low_credit_email_claim_until = ?2 WHERE id = ?3 AND ${DUE}`).bind(at, until, row.id).run();
+      if (claim.meta.changes) claimed.push(row);
+    }
+    const warn: { row: Due; call: Warned }[] = [];
     try {
-      const outlook = await callStore(db).creditOutlook(row, at);
-      if (await fundsNextExtension(env, row, outlook)) {
-        // Called off for good: no deadline is no longer due, and the session warns once per call.
-        await db.prepare(`UPDATE calls SET low_credit_deadline_at = NULL, low_credit_email_claim_until = NULL WHERE id = ? AND low_credit_email_claim_until = ?`).bind(id, until).run();
-        console.log('low credit warning called off, credits were added', id);
-        continue;
+      for (const row of claimed) {
+        const outlook = await callStore(db).creditOutlook(row, at);
+        if (await fundsNextExtension(env, row, outlook)) {
+          // Called off for good: no deadline is no longer due, and the session warns once per call.
+          await settle([row.id], 'low_credit_deadline_at', null);
+          console.log('low credit warning called off, credits came back', row.id);
+          continue;
+        }
+        warn.push({ row, call: callMinutes(row, at, outlook?.talking.runsOutAt ?? null) });
       }
-      const account = await accounts(db).byId(row.account_id);
+      if (!warn.length) continue;
+      const account = await accounts(db).byId(accountId);
       if (!account) throw new Error('low credit call account missing');
-      const link = `https://${env.CANONICAL_HOST}${await addCreditsPath(env.BETTER_AUTH_SECRET, row.account_id)}`;
-      const { text, html } = lowCreditEmail(row, link, at, outlook?.talking.runsOutAt ?? null);
-      await messenger.sendEmail(account.email, SUBJECT, text, html);
-      await db.prepare(`UPDATE calls SET low_credit_email_sent_at = ?, low_credit_email_claim_until = NULL WHERE id = ? AND low_credit_email_claim_until = ?`).bind(at, id, until).run();
+      const link = `https://${env.CANONICAL_HOST}${await addCreditsPath(env.BETTER_AUTH_SECRET, accountId)}`;
+      const { subject, text, html } = lowCreditEmail(warn.map((w) => w.call), link);
+      await messenger.sendEmail(account.email, subject, text, html);
+      await settle(warn.map((w) => w.row.id), 'low_credit_email_sent_at', at);
       sent++;
     } catch (err) {
-      console.error('low credit hold email failed', id, errorText(err));
-      await db
-        .prepare(`UPDATE calls SET low_credit_email_rejected_at = ?, low_credit_email_claim_until = NULL WHERE id = ? AND low_credit_email_claim_until = ?`)
-        .bind(isRecipientRejected(err) ? at : null, id, until)
-        .run();
+      // A call already called off no longer holds the claim, so this leaves it alone.
+      const ids = claimed.map((r) => r.id);
+      console.error('low credit hold email failed', ids.join(','), errorText(err));
+      await settle(ids, 'low_credit_email_rejected_at', isRecipientRejected(err) ? at : null);
     }
   }
   return sent;
