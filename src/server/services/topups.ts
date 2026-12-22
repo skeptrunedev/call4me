@@ -59,6 +59,25 @@ export interface Reload {
 /** Reloads still billing: not cancelled and not expired before their first payment. */
 const LIVE_RELOAD = `status NOT IN ('canceled', 'incomplete_expired')`;
 
+/**
+ * What claim() does with the rows of every table that points at an account, so the checkout's
+ * account it deletes has nothing left pointing at it. Tables added after claim() was written
+ * were missed: every new account gets a signup_notices row from the cron, and a purchase records
+ * meta_conversions, so the delete failed its foreign key, the whole claim rolled back, and a buyer
+ * who paid signed out and then signed in with Google got an error page while the $10 stayed
+ * behind (Dec 22). test/claim.test.ts fails on any table missing here.
+ */
+export const CLAIM_TABLES = {
+  /** They follow the purchase to the account that claims it. */
+  move: ['ledger', 'topups', 'reloads', 'reddit_visits', 'reddit_conversions', 'meta_conversions', 'topup_bonus_grants'],
+  /** One row per account (and step): the claiming account keeps its own where it has one. */
+  merge: ['drip_sends', 'topup_bonuses'],
+  /** About the checkout's account alone. */
+  drop: ['key_resets', 'profiles', 'signup_notices', 'email_unsubscribe_tokens'],
+  /** Only an account in use has these (a call, a number, a schedule, a subscription), and such an account is not claimed. */
+  refuse: ['calls', 'numbers', 'verified_numbers', 'scheduled_calls', 'sms_consent_events', 'supporters'],
+} as const;
+
 const PRODUCT = { name: 'call4me credits', description: 'Prepaid credits for phone calls your AI agent places.' };
 /**
  * What a credits charge says on the buyer's card statement. The Stripe account is shared with
@@ -293,12 +312,13 @@ export function topups(db: D1Database, stripe: Stripe) {
     /**
      * Someone paid signed out and then signed in as a different identity (another email, or
      * X): move the account that checkout created into theirs. Only an account nobody owns yet,
-     * with no key and no calls, can be claimed, and only by someone holding its checkout id.
-     * Returns false when there is nothing that may be moved.
+     * with no key and none of CLAIM_TABLES.refuse, can be claimed, and only by someone holding
+     * its checkout id. Returns false when there is nothing that may be moved.
      */
     async claim(fromId: string, to: Account): Promise<boolean> {
+      const unused = CLAIM_TABLES.refuse.map((t) => `NOT EXISTS (SELECT 1 FROM ${t} WHERE account_id = accounts.id)`).join(' AND ');
       const from = await db
-        .prepare(`SELECT stripe_customer_id FROM accounts WHERE id = ? AND user_id IS NULL AND key_hash IS NULL AND NOT EXISTS (SELECT 1 FROM calls WHERE account_id = accounts.id)`)
+        .prepare(`SELECT stripe_customer_id FROM accounts WHERE id = ? AND user_id IS NULL AND key_hash IS NULL AND ${unused}`)
         .bind(fromId)
         .first<{ stripe_customer_id: string | null }>();
       if (!from || fromId === to.id) return false;
@@ -306,15 +326,9 @@ export function topups(db: D1Database, stripe: Stripe) {
       const claimed = await db.prepare(`SELECT 1 FROM reloads WHERE account_id = ? AND ${LIVE_RELOAD}`).bind(fromId).first();
       if (claimed) await cancelReloads(to.id);
       await db.batch([
-        db.prepare(`UPDATE ledger SET account_id = ?1 WHERE account_id = ?2`).bind(to.id, fromId),
-        db.prepare(`UPDATE topups SET account_id = ?1 WHERE account_id = ?2`).bind(to.id, fromId),
-        db.prepare(`UPDATE reloads SET account_id = ?1 WHERE account_id = ?2`).bind(to.id, fromId),
-        db.prepare(`UPDATE reddit_visits SET account_id = ?1 WHERE account_id = ?2`).bind(to.id, fromId),
-        db.prepare(`UPDATE reddit_conversions SET account_id = ?1 WHERE account_id = ?2`).bind(to.id, fromId),
-        db.prepare(`UPDATE OR IGNORE drip_sends SET account_id = ?1 WHERE account_id = ?2`).bind(to.id, fromId),
-        db.prepare(`DELETE FROM drip_sends WHERE account_id = ?`).bind(fromId),
-        db.prepare(`DELETE FROM key_resets WHERE account_id = ?`).bind(fromId),
-        db.prepare(`DELETE FROM profiles WHERE account_id = ?`).bind(fromId),
+        ...CLAIM_TABLES.move.map((t) => db.prepare(`UPDATE ${t} SET account_id = ?1 WHERE account_id = ?2`).bind(to.id, fromId)),
+        ...CLAIM_TABLES.merge.map((t) => db.prepare(`UPDATE OR IGNORE ${t} SET account_id = ?1 WHERE account_id = ?2`).bind(to.id, fromId)),
+        ...[...CLAIM_TABLES.merge, ...CLAIM_TABLES.drop].map((t) => db.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(fromId)),
         db.prepare(`UPDATE accounts SET stripe_customer_id = COALESCE(stripe_customer_id, ?), reddit_first_visit_id = COALESCE(reddit_first_visit_id, (SELECT reddit_first_visit_id FROM accounts WHERE id = ?)), reddit_last_visit_id = COALESCE((SELECT reddit_last_visit_id FROM accounts WHERE id = ?), reddit_last_visit_id) WHERE id = ?`).bind(from.stripe_customer_id, fromId, fromId, to.id),
         db.prepare(`DELETE FROM accounts WHERE id = ?`).bind(fromId),
       ]);
