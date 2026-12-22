@@ -2,7 +2,7 @@
   "name": "call4me",
   "displayName": "call4me",
   "version": "1.0.0",
-  "description": "AI phone calls to businesses for you: bookings, appointments, quotes, questions, and scheduling one approved call at a time. Announces AI and recording, spends prepaid credits, saves profile when asked, and returns a transcript.",
+  "description": "AI phone calls for you: bookings, appointments, quotes, questions. Announces AI + recording, spends prepaid credits, saves profile when asked, returns a transcript.",
   "author": {
     "name": "call4me",
     "email": "me@call4.me",
