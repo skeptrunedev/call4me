@@ -9,6 +9,14 @@
  *   npm run number -- release <number>... [--dry-run] [--local|--staging]
  *   npm run number -- share|unshare <number> [--local|--staging]
  *   npm run number -- move <number> <email> [--local|--staging]
+ *   npm run number -- cancel <number> [--local|--staging]
+ *
+ * cancel gives up on a number still pending the carrier's review and gives back what buying it
+ * took, as services/numbers.ts does when the carrier turns an order down (same refund entry, so it
+ * is never given twice). For an order the carrier leaves pending instead: a declined document puts
+ * the number in requirement-info-exception, the order itself still reads pending, and settle()
+ * would wait on it forever (a Lithuania order, Nov 28 to Dec 22). The carrier's order is left
+ * alone; if it completes after all, release gives that number back.
  *
  * adopt makes a US number already on our carrier account and connection the account's free first
  * number: one whose order the carrier finished after the first call that placed it stopped
@@ -43,6 +51,7 @@
  * share lets every account call that number's country from it (services/numbers.ts sharedNumber);
  * it stays on its account, which keeps paying for it. unshare makes it that account's own again.
  */
+import { now } from '../src/server/lib/ids';
 import { checkDialable, formatPhone } from '../src/server/lib/phone';
 import { accounts } from '../src/server/services/accounts';
 import { numbers } from '../src/server/services/numbers';
@@ -90,7 +99,30 @@ if (command === 'move') {
   process.exit(0);
 }
 
-const usage = 'usage: npm run number -- buy <email> <country> [--gift] [--local|--staging]\n       npm run number -- adopt <email> <number> [--local|--staging]\n       npm run number -- swap <email> [--local|--staging]\n       npm run number -- assign <email> <area code> [--local|--staging]\n       npm run number -- release <number>... [--dry-run] [--local|--staging]\n       npm run number -- share|unshare <number> [--local|--staging]\n       npm run number -- move <number> <email> [--local|--staging]';
+if (command === 'cancel') {
+  const parsed = checkDialable(target ?? '');
+  if (!parsed.ok) {
+    console.error('usage: npm run number -- cancel <number> [--local|--staging]');
+    process.exit(1);
+  }
+  const row = await db.prepare(`SELECT n.id, n.account_id, a.email FROM numbers n JOIN accounts a ON a.id = n.account_id WHERE n.phone_number = ? AND n.status = 'pending'`).bind(parsed.e164).first<{ id: string; account_id: string; email: string }>();
+  if (!row) {
+    console.error(`kept ${formatPhone(parsed.e164)}: it is not a pending number`);
+    process.exit(1);
+  }
+  const paid = await db.prepare(`SELECT -amount_cents AS cents FROM ledger WHERE ref = ?`).bind(`number:${row.id}:buy`).first<{ cents: number }>();
+  const r = await db.prepare(`UPDATE numbers SET status = 'failed', released_at = ? WHERE id = ? AND status = 'pending'`).bind(now(), row.id).run();
+  if ((r.meta.changes ?? 0) === 0) {
+    console.error(`kept ${formatPhone(parsed.e164)}: it stopped being pending just now`);
+    process.exit(1);
+  }
+  const cents = paid?.cents ?? 0;
+  const refunded = cents > 0 && (await accounts(db).post(row.account_id, cents, 'refund', `number:${row.id}:refund`, `order failed for ${formatPhone(parsed.e164)}`));
+  console.log(`cancelled ${formatPhone(parsed.e164)} for ${row.email}; ${refunded ? `$${(cents / 100).toFixed(2)} back on their balance` : 'nothing to give back'}`);
+  process.exit(0);
+}
+
+const usage = 'usage: npm run number -- buy <email> <country> [--gift] [--local|--staging]\n       npm run number -- adopt <email> <number> [--local|--staging]\n       npm run number -- swap <email> [--local|--staging]\n       npm run number -- assign <email> <area code> [--local|--staging]\n       npm run number -- release <number>... [--dry-run] [--local|--staging]\n       npm run number -- share|unshare <number> [--local|--staging]\n       npm run number -- move <number> <email> [--local|--staging]\n       npm run number -- cancel <number> [--local|--staging]';
 
 if (command === 'release') {
   const listed = args.filter((a) => !a.startsWith('--')).slice(1);
