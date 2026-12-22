@@ -3,7 +3,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/": {
     "html": "/__pages/8a5edab282632443.html",
     "markdown": "/__pages/8a5edab282632443.md",
-    "tokens": 3674
+    "tokens": 3705
   },
   "/examples": {
     "html": "/__pages/1a130cabaa8a47b0.html",
@@ -28,7 +28,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/ai-call-assistant": {
     "html": "/__pages/9c2cf5350f943d84.html",
     "markdown": "/__pages/9c2cf5350f943d84.md",
-    "tokens": 3794
+    "tokens": 3795
   },
   "/app-that-calls-businesses-for-you": {
     "html": "/__pages/1d754aa507f67b2f.html",
@@ -73,7 +73,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/phone-anxiety": {
     "html": "/__pages/4278e6ad77a870a4.html",
     "markdown": "/__pages/4278e6ad77a870a4.md",
-    "tokens": 7972
+    "tokens": 7997
   },
   "/get-quotes": {
     "html": "/__pages/2aaae4fe5fefecbb.html",
@@ -108,7 +108,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/students": {
     "html": "/__pages/9a3f77bd97426a79.html",
     "markdown": "/__pages/9a3f77bd97426a79.md",
-    "tokens": 909
+    "tokens": 928
   },
   "/mcp": {
     "html": "/__pages/88fe637beab867e2.html",
@@ -118,7 +118,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/rules": {
     "html": "/__pages/933053fc294245bb.html",
     "markdown": "/__pages/933053fc294245bb.md",
-    "tokens": 1456
+    "tokens": 1502
   },
   "/privacy": {
     "html": "/__pages/0ece7f7c306b4cf6.html",

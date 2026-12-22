@@ -149,7 +149,7 @@ Handing off errands isn't only an AI thing. The mental health charity Mind's [gu
 
 Yes, an AI can call businesses for you now. Several products do it, and our [comparison of AI calling apps](/blog/ai-apps-that-make-calls-for-you) covers 11 of them side by side. Here is how call4me works, since it's ours.
 
-call4me connects to an AI assistant you already use, like ChatGPT, Claude or Codex. You tell the assistant what you need in plain words. It asks you for anything the call needs, and call4me phones the business with a voice that sounds like a normal person. There are three ways to use it, from most hands-off to least:
+call4me connects to an AI assistant you already use, like ChatGPT, Claude or Codex. You tell the assistant what you need in plain words. It asks you for anything the call needs, and call4me phones the business with a natural-sounding AI voice that opens by saying an AI assistant is calling for you and that the call is recorded, and asks if that's okay. There are three ways to use it, from most hands-off to least:
 
 1. **The AI makes the whole call.** It gets through the phone menu, waits on hold, talks to whoever answers, and sends back the outcome and a transcript. If the business asks something only you know, the question comes back to your assistant mid-call, and the caller relays your answer on the line. The caller calls *for* you and never claims to be you.
 2. **You listen in silently.** Ask your assistant to let you listen in, and call4me rings your phone as soon as the business answers. Nobody on the call can hear you, and the AI keeps talking. If you want to step in, press 1 and you're on the call. If you'd rather not, just hang up.

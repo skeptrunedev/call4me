@@ -101,15 +101,15 @@ export const AiCallAssistantPage: FC<{ signedIn: boolean; pricePerMinuteCents: n
           month for a year instead of $85.
         </p>
 
-        <h2>AI voice calls that sound like a person</h2>
+        <h2>AI voice calls that sound natural</h2>
         <p>
           there are {VOICES.length} caller voices: {list(VOICES)}. you can hear each one at phone quality on the <a href="/voices">voices page</a> and
           tell your assistant which to use. every voice speaks {list(SAMPLE_LANGUAGES.map((l) => l.name.toLowerCase()))}, and you can ask it to start
           in another language: on real calls to montreal businesses, the caller held the whole call in french.
         </p>
         <p>
-          the caller calls <i>for</i> you and never claims to be you. it doesn't open by announcing it's an AI, the same way you don't open a call by
-          explaining who you are. if someone sincerely asks, it tells the truth. it never reads out card numbers, bank details or passwords.
+          the caller calls <i>for</i> you and never claims to be you. it opens every call by saying an AI assistant is calling for you and that the call is recorded,
+          and asks if that's okay. if someone sincerely asks, it tells the truth. it never reads out card numbers, bank details or passwords.
         </p>
 
         <h2>your AI phone number is free</h2>
@@ -168,11 +168,11 @@ export const AiCallAssistantPage: FC<{ signedIn: boolean; pricePerMinuteCents: n
 
         <h2>schedule calls for when the business is open</h2>
         <p>
-          calls go out any time of day. if you want one made at a set time instead, your assistant can schedule it up to 60 days ahead, and call4me dials
-          within a minute of that time. the brief is checked when you schedule it, so anything missing gets asked while you're still there, and
-          credits are held only when it dials. nobody may be following a scheduled call, so give it every fact and everything it may accept up front:
-          if a question comes up that nobody answers, the caller says you'll call back. you can check on a scheduled call or cancel it before it
-          dials. the <a href="/blog/schedule-phone-calls-claude-code-codex">scheduling walkthrough</a> shows it from Claude Code and Codex.
+          calls go out any time of day. if you want one approved call made at a set time instead, your assistant can schedule that one call up to 60 days
+          ahead, and call4me dials only that approved call within a minute of that time. the brief is checked when you schedule it, so anything missing gets
+          asked while you're still there, and credits are held only when it dials. give it every fact and everything it may accept up front: if an
+          unexpected question comes up, the caller says you'll call back. you can check on a scheduled call or cancel it before it dials. the
+          <a href="/blog/schedule-phone-calls-claude-code-codex">scheduling walkthrough</a> shows it from Claude Code and Codex.
         </p>
 
         <h2>real calls you can listen to</h2>

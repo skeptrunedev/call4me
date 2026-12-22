@@ -332,7 +332,7 @@ export const Faq: FC<{ signedIn: boolean; pricePerMinuteCents: number; countries
       <details>
         <summary>will they know it's an AI?</summary>
         <p>
-          it doesn't announce itself. if asked whether it's an AI, it says yes. it calls for you and never claims to be you. see <a href="/rules">rules</a>.
+          yes. the caller opens every call by saying an AI assistant is calling for you and that the call is recorded, and asks if that's okay. if someone sincerely asks whether it's an AI, it says yes. it calls for you and never claims to be you. see <a href="/rules">rules</a>.
         </p>
       </details>
       <details>
@@ -450,7 +450,7 @@ export const RulesPage: FC<{ signedIn: boolean; pricePerMinuteCents: number; cou
       <li>no telemarketing, sales, surveys, debt collection, political calls, or calls to people who didn't expect to hear from you.</li>
       <li>no harassment, threats, pranks, or pretending to be someone else. the caller always calls <i>for</i> you; it never claims to be you.</li>
       <li>the same number can be called a few times a day, not more. anyone who asks not to be called again is never called by call4me again.</li>
-      <li>the caller does not open by announcing it's an AI, the same way you don't open a call by explaining who you are. if someone sincerely asks, it tells the truth.</li>
+      <li>the caller opens every call by saying an AI assistant is calling for you and that the call is recorded, and asks if that's okay. if someone sincerely asks, it tells the truth. it calls for you and never claims to be you.</li>
       <li>calls are recorded by our phone carrier (Telnyx). after a call ends, open it in <a href={accountPath(signedIn)}>my account</a> to play or save the recording. a text transcript is kept there too. with <a href={`${accountPath(signedIn)}#zdr`}>zero data retention</a> on, both are deleted an hour after the call ends.</li>
       <li>the caller never reads out card numbers, bank details, or passwords.</li>
     </ul>

@@ -61,7 +61,7 @@ export const StudentsPage: FC<{ signedIn: boolean; agentPrompt: string }> = ({ s
 
       <h2>good to know</h2>
       <ul>
-        <li>the caller calls <i>for</i> you and never claims to be you. it doesn't open by announcing it's an AI; if someone sincerely asks, it says yes, and if they'd rather not talk to an AI it ends the call politely.</li>
+        <li>the caller calls <i>for</i> you and never claims to be you. it opens every call by saying an AI assistant is calling for you and that the call is recorded, and asks if that's okay; if someone sincerely asks, it says yes, and if they'd rather not talk to an AI it ends the call politely.</li>
         <li>calls are recorded by our phone carrier, and you can play or save them from your account. see <a href="/privacy">privacy</a>.</li>
         <li>it never reads out card numbers, bank details or passwords. what it will and won't call for is on the <a href="/rules">rules</a> page.</li>
         <li>the code is open source: <a href="https://github.com/skeptrunedev/call4me">github.com/skeptrunedev/call4me</a>.</li>

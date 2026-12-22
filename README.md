@@ -76,8 +76,8 @@ agent ──MCP──▶ worker ──POST /v2/calls──▶ Telnyx ──PSTN�
                                                                               end_call · ask_user · press_digits
 ```
 
-- `src/server/voice/prompt.ts`: what the caller is told. The product lives here: no opening disclosure,
-  no recording notice, no end-of-call read-back; honest if sincerely asked whether it's an AI.
+- `src/server/voice/prompt.ts`: what the caller is told. Every call opens by saying an AI assistant is
+  calling for the user and that the call is recorded and asking if that is okay; keeps turns short and never reads the booking back at the end.
 - `src/server/voice/session.ts`: the audio relay and back-office functions.
 - `src/server/services/dialer.ts`: placing calls, per-account numbers, answering callbacks.
 - `src/server/services/numbers.ts`: the account's call4me numbers, and the user's own numbers
@@ -87,7 +87,7 @@ agent ──MCP──▶ worker ──POST /v2/calls──▶ Telnyx ──PSTN�
   number (`from`) can call any country (the carrier may refuse it on some international routes), and still rings the user from a call4me number.
 - `src/server/mcp/server.ts`: the MCP tools.
 
-The app does not request recording when dialing or answering. Existing recordings stored by Telnyx
+Calls are recorded and transcribed by Telnyx unless zero data retention is enabled; recordings stored by Telnyx
 can be played or opened from the signed in call page after a call ends, or retrieved using `call4me_get_recordings({ call_id })` over MCP, or
 `GET /api/calls/{call_id}/recordings` with a call4me API key or OAuth token in the Bearer header.
 Both check account ownership before contacting Telnyx and return fresh download links without
@@ -137,7 +137,7 @@ the proposed tool calls, and never executes a tool or places a phone call.
 Everything is prepaid. Loads start at $10 and, by default, the same amount reloads monthly (a Stripe
 subscription; `invoice.paid` adds the credits). Auto top-up is on by default too: every checkout offers it on
 Stripe's page, and it charges the card when the balance runs low (`src/server/services/auto-topups.ts`). A call holds its maximum cost before it dials, in one
-conditional insert so parallel calls can't overspend, and settles to the real talk time when it ends.
+conditional insert so calls placed close together can't overspend, and settles to the real talk time when it ends.
 4. Secrets (`wrangler secret put`): see `src/server/env.d.ts`.
 
 ## Two Workers
