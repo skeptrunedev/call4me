@@ -14,12 +14,31 @@ const providers = (c: AppContext) => ({ google: Boolean(c.env.GOOGLE_CLIENT_ID),
 /** What the email-link verify endpoint reports (as `?error=CODE`) when a link is spent or stale. */
 const LINK_ERROR = /^[A-Z_]+$/;
 
+/**
+ * The OAuth provider sends prompt=login to /login with a signed authorize query. This login page
+ * satisfies that prompt, so continue to authorize without it; otherwise authorize sees prompt=login
+ * again and sends the signed-in browser back here forever. Authorize accepts the plain query, so
+ * drop the signed-query fields too.
+ */
+function afterLogin(next: string): string {
+  if (!next.startsWith('/api/auth/oauth2/authorize?')) return next;
+  const url = new URL(next, 'https://call4me.invalid');
+  const prompts = url.searchParams
+    .getAll('prompt')
+    .flatMap((v) => v.split(' '))
+    .filter((p) => p && p !== 'login');
+  if (prompts.length) url.searchParams.set('prompt', prompts.join(' '));
+  else url.searchParams.delete('prompt');
+  for (const key of ['sig', 'exp', 'ba_iat', 'ba_param']) url.searchParams.delete(key);
+  return `${url.pathname}${url.search}`;
+}
+
 authRoutes.get('/login', (c) => {
   const url = new URL(c.req.url);
   // The OAuth provider (MCP sign-in) sends people here with its signed authorize query; after
   // sign-in they continue at the authorize endpoint, which then asks for consent.
   const fromOAuth = url.searchParams.has('client_id') && url.searchParams.has('sig');
-  const next = fromOAuth ? `/api/auth/oauth2/authorize?${url.search.slice(1)}` : safeNext(c.req.query('next'));
+  const next = fromOAuth ? afterLogin(`/api/auth/oauth2/authorize?${url.search.slice(1)}`) : afterLogin(safeNext(c.req.query('next')));
   if (c.get('account')) return c.redirect(next, 303);
   const error = c.req.query('error');
   // People signing in for an agent's OAuth flow are already mid-connect; everyone else can have their agent do it.
@@ -39,7 +58,7 @@ for (const [path, provider, label] of [
   ['x', 'twitter', 'x'],
 ] as const) {
   authRoutes.post(`/login/${path}`, async (c) => {
-    const next = safeNext(field(await c.req.formData(), 'next'));
+    const next = afterLogin(safeNext(field(await c.req.formData(), 'next')));
     const { headers, response } = await createAuth(c).api.signInSocial({
       body: { provider, callbackURL: next, errorCallbackURL: `/login?error=${label}+sign-in+failed` },
       headers: c.req.raw.headers,
@@ -56,7 +75,7 @@ for (const [path, provider, label] of [
  */
 authRoutes.post('/login/email', async (c) => {
   const form = await c.req.formData();
-  const next = safeNext(field(form, 'next'));
+  const next = afterLogin(safeNext(field(form, 'next')));
   const email = field(form, 'email', 200);
   const res = await createAuth(c).handler(
     new Request(`${origin(c)}/api/auth/sign-in/magic-link`, {
@@ -100,7 +119,7 @@ authRoutes.post('/login/code', async (c) => {
   // Another site's form could sign this browser into an account of its choosing.
   if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
   const form = await c.req.formData();
-  const next = safeNext(field(form, 'next'));
+  const next = afterLogin(safeNext(field(form, 'next')));
   const email = field(form, 'email', 200);
   const otp = field(form, 'code', 20).replace(/\D/g, '');
   const address = c.req.header('cf-connecting-ip') ?? '';
@@ -133,7 +152,7 @@ authRoutes.get('/login/email', (c) => {
 /** Accounts made with scripts/create-password-user.mjs; there is no password sign-up. */
 authRoutes.post('/login/password', async (c) => {
   const form = await c.req.formData();
-  const next = safeNext(field(form, 'next'));
+  const next = afterLogin(safeNext(field(form, 'next')));
   try {
     const { headers } = await createAuth(c).api.signInEmail({
       body: { email: field(form, 'email', 200), password: field(form, 'password', 200) },
