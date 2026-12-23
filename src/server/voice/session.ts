@@ -1424,6 +1424,11 @@ export class VoiceSession extends DurableObject<Env> {
           console.log('back office call', this.setup?.callId ?? '', e.event.item.name, this.setup?.zdr ? '' : e.event.item.arguments);
           this.toolsRunning++;
           const item = e.event.item;
+          // Any tool but a key press means the menu's choice went elsewhere: no key is coming, so the
+          // caller is heard again now, not once that tool returns. ask_user waits up to two minutes:
+          // a menu handed to it kept the caller off USAA's line that long, through the representative's
+          // "could I get your first and last name", until they hung up (call_bmnxqnmwh773hu8l).
+          if (item.name !== 'press_digits') this.choosingKey = false;
           this.observe(() => {
             const monitoring = this.backOfficeInteractions.get(monitoringId);
             if (monitoring) {
@@ -1441,8 +1446,8 @@ export class VoiceSession extends DurableObject<Env> {
             throw err;
           } finally {
             this.toolsRunning--;
-            // The key is in (or the choice went to ask_user/end_call). GPT-Live may never report the
-            // response that follows a tool result, so the choice ends here, not at that response.
+            // The key is in. GPT-Live may never report the response that follows a tool result, so the
+            // choice ends here, not at that response.
             if (!this.toolsRunning) this.choosingKey = false;
             this.scheduleHandoffCheck();
             const durationMs = Date.now() - startedAt;
