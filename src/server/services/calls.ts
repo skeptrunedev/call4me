@@ -53,6 +53,14 @@ export interface PlaceCallInput {
 /** What a per-call secret looks like wherever the call is stored. */
 export const SECRET_MASK = '(given for this call only; not stored)';
 
+/**
+ * How long a number the phone network blocked stays off limits to the account that called it. A
+ * carrier's robocall screening scores each redial against the calling number, so retrying soon
+ * only deepens the block (Telnyx, Dec 23): agents redialed blocked personal phones three times in
+ * eight minutes, and twice within two.
+ */
+export const BLOCKED_REDIAL_MS = 60 * 60 * 1000;
+
 /** A call recorded and ready to dial, with its per-call secrets (account PINs), which are never stored. */
 interface CreatedCall {
   call: CallRow;
@@ -125,6 +133,14 @@ export function calls(db: D1Database) {
 
       const blocked = await db.prepare(`SELECT reason FROM blocked_numbers WHERE number = ?`).bind(to.e164).first<{ reason: string }>();
       if (blocked) throw new CallError('this number asked not to be called by call4me, so every call to it is refused: drop it from your list', 403);
+      const networkBlocked = await db
+        .prepare(`SELECT created_at FROM calls WHERE to_number = ? AND created_at > ? AND account_id = ? AND hangup_cause = 'network_blocked' ORDER BY created_at DESC LIMIT 1`)
+        .bind(to.e164, now() - BLOCKED_REDIAL_MS, account.id)
+        .first<{ created_at: number }>();
+      if (networkBlocked) {
+        const minutes = Math.max(1, Math.ceil((networkBlocked.created_at + BLOCKED_REDIAL_MS - now()) / 60_000));
+        throw new CallError(`the phone network blocked the last call to this number before it rang, and each redial soon after makes that block worse: try again in ${minutes} min, or reach them another way`, 429);
+      }
 
       // Whoever joins the call (connect_when, listen_in, the business asking for a person) is the
       // person the call names on connect_number, else the account owner: on the phone they gave for

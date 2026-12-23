@@ -2,7 +2,7 @@ import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { checkDialable, formatPhone } from '../lib/phone';
 import { sessionFor } from '../voice/stub';
 import { accounts, dollars, type Account } from './accounts';
-import { ACTIVE, CallError, calls, type CallRow, type Outcome, type Question, type TranscriptLine } from './calls';
+import { ACTIVE, BLOCKED_REDIAL_MS, CallError, calls, type CallRow, type Outcome, type Question, type TranscriptLine } from './calls';
 import { callStore, creditMinutesLeft } from './call-store';
 import { callPrice, pricePerMinute } from './dialer';
 import { PROFILE_FIELDS, type Catalog } from './intake';
@@ -35,13 +35,20 @@ const UNANSWERED: Record<string, string> = {
 };
 
 /**
+ * A 603 the carrier's robocall screening sent before the phone rang (hangup_cause network_blocked)
+ * is no decline: read as one ("a person or their call blocking turned it down"), it had agents
+ * redialing personal phones within minutes, and each redial scores against the calling number.
+ */
+const NETWORK_BLOCKED = `the phone network blocked the call before it rang (its robocall screening, SIP 603): the person never saw it and didn't decline it. Redialing soon makes the block worse, so call4me refuses calls to this number for ${BLOCKED_REDIAL_MS / 60_000} min; reach them another way meanwhile`;
+
+/**
  * Who ended a finished call and why, in words: a drop on the phone network reads differently from
  * the business hanging up or call4me hanging up its side. Telnyx's hangup_source says which leg
  * ended it ('caller' is us on an outbound call); end_reason says why when it was us.
  */
 export function howItEnded(row: CallRow, transcript: TranscriptLine[]): string | null {
   if (ACTIVE.includes(row.status)) return row.hangup_cause;
-  if (!row.answered_at) return UNANSWERED[row.sip_hangup_cause ?? ''] ?? row.hangup_cause;
+  if (!row.answered_at) return row.hangup_cause === 'network_blocked' ? NETWORK_BLOCKED : (UNANSWERED[row.sip_hangup_cause ?? ''] ?? row.hangup_cause);
   const them = row.direction === 'outbound' ? 'the business' : 'the caller';
   const ourLeg = row.direction === 'outbound' ? 'caller' : 'callee';
   let ended: string;
