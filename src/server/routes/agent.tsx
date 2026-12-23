@@ -35,6 +35,13 @@ agent.get('/.well-known/openai-apps-challenge', (c) => {
   return token ? c.text(token, 200, { 'content-type': 'text/plain; charset=utf-8' }) : c.notFound();
 });
 
+/** Meta Muse connector verification checks that we control the MCP server's host: the token, alone, as plain text. */
+agent.get('/.well-known/muse-challenge/:token', (c) => {
+  const token = c.env.MUSE_CHALLENGE;
+  if (!token || c.req.param('token') !== token) return c.notFound();
+  return c.text(`muse-challenge=${token}`, 200, { 'content-type': 'text/plain; charset=utf-8' });
+});
+
 agent.get('/llms.txt', (c) => c.body(llmsTxt(site(c), pricePerMinute(c.env), posts()), 200, { 'content-type': 'text/markdown; charset=utf-8', ...CACHE }));
 
 for (const path of ['/.well-known/mcp/server-card.json', '/.well-known/mcp.json']) {
