@@ -1,4 +1,6 @@
 # call4me: MCP server for making phone calls
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-skeptrunedev-call4me-6d7f5e45/badge.svg)](https://www.tensorblock.co/mcp/servers/github-skeptrunedev-call4me-6d7f5e45)
+
 
 [![call4me MCP connector](https://glama.ai/mcp/connectors/io.github.skeptrunedev/call4me/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.skeptrunedev/call4me)
 
