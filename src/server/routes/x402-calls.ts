@@ -7,6 +7,7 @@ import { accounts, dollars, type Account } from '../services/accounts';
 import { callView } from '../services/call-ops';
 import { CallError, calls } from '../services/calls';
 import { placeCall, pricePerMinuteTo } from '../services/dialer';
+import { outlive } from '../lib/outlive';
 import { carriesPayment, x402, type Payable } from '../services/x402';
 import { errorText } from '../lib/errors';
 
@@ -125,7 +126,7 @@ x402Calls.post(x402CallsPath, async (c) => {
   };
 
   try {
-    const row = await placeCall(c.env, origin(c), payer, call!);
+    const row = await outlive(c.executionCtx, placeCall(c.env, origin(c), payer, call!));
     const follow = `GET ${site}/api/calls/${row.id}?wait_seconds=30 with Authorization: Bearer <api_key>`;
     return c.body(json({ call: callView(row, []), ...paid, follow, ...(await balance()) }), 201, headers);
   } catch (err) {

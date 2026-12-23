@@ -68,7 +68,7 @@ export async function withCurrentToolNames(req: Request): Promise<Request> {
 
 export interface McpDeps {
   env: Env;
-  /** The request's: a number change is carried on through waitUntil when the agent's client gives up waiting (lib/outlive.ts). */
+  /** The request's: placing a call or changing a number is carried on through waitUntil when the agent's client gives up waiting (lib/outlive.ts). */
   ctx: Pick<ExecutionContext, 'waitUntil'>;
   origin: string;
   account: Account;
@@ -236,7 +236,7 @@ export function createCall4meServer(deps: McpDeps): McpServer {
     (async (args: Parameters<typeof placeCall>[3]) => {
       const input = announceAi ? { ...args, announce_ai: true } : args;
       return guard(async () => {
-        const row = await placeCall(env, deps.origin, account, input, surface);
+        const row = await outlive(deps.ctx, placeCall(env, deps.origin, account, input, surface));
         const v = callView(row, []);
         return ok(`calling ${v.business} at ${v.number} (${v.id}), ${dollars(callPrice(env, row))}/min from pickup${row.zdr ? ' with zero data retention' : ''}, including phone menus; hold time is half price.${announceAi ? ` The caller opens by saying an AI assistant is calling for the user and that the call is recorded, and asks if that is okay.` : ''}${v.own_number ? ` It shows the user's own number ${v.own_number}, so callbacks go straight to their phone.` : ''} Your call4me number is ${v.calling_number}; show it to the user and ask them to save it as a contact if they haven't, so call screening doesn't answer in their place if they need to join. Poll call4me_get_call with wait_seconds: 30 until finished, and answer any open question immediately.${announceAi ? ` Place only one call at a time for the user's next approved request; after this call finishes, wait for the user's next instruction.` : ` Calling several businesses? Place the rest now and follow them together.`}`, v);
       })();

@@ -304,7 +304,7 @@ pub.post('/account/calls', async (c) => {
   const input = manualPlaceCall.safeParse(parsed.raw);
   if (!input.success) return accountPage(c, account, { callForm: { error: z.prettifyError(input.error), draft } });
   try {
-    const row = await placeCall(c.env, origin(c), account, input.data, 'agents');
+    const row = await outlive(c.executionCtx, placeCall(c.env, origin(c), account, input.data, 'agents'));
     return c.redirect(`/account/calls/${row.id}`, 303);
   } catch (err) {
     if (err instanceof CallError || err instanceof NumberError || err instanceof ProfileError) return accountPage(c, account, { callForm: { error: err.message, draft } });
@@ -360,7 +360,7 @@ pub.get('/account/call-link', async (c) => {
   }
   try {
     const idempotency = { key: `call-link:${token.split('.')[1]}`, fingerprint: await fingerprintOf(input.data) };
-    const row = await placeCall(c.env, origin(c), account, input.data, 'agents', { idempotency });
+    const row = await outlive(c.executionCtx, placeCall(c.env, origin(c), account, input.data, 'agents', { idempotency }));
     return c.redirect(`/account/calls/${row.id}`, 303);
   } catch (err) {
     if (err instanceof IdempotentReplay && err.sameRequest) return c.redirect(`/account/calls/${err.row.id}`, 303);

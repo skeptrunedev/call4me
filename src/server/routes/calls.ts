@@ -33,6 +33,7 @@ import { fingerprintOf, idempotencyKeyOf, IdempotentReplay, type Idempotency } f
 import { answerQuestion, balanceView, categoriesView, callView, connectPerson, followCall, followedView, hangUp, listCalls, profileView, requirementsView, saveProfile, steerCall } from '../services/call-ops';
 import { CallError, type CallRow } from '../services/calls';
 import { placeCall } from '../services/dialer';
+import { outlive } from '../lib/outlive';
 import { catalog } from '../services/intake';
 import { ProfileError } from '../services/profiles';
 import { NumberError } from '../services/numbers';
@@ -162,7 +163,7 @@ callRoutes.post(callsPath, async (c) => {
   if (!input.success) return invalid(c, input.error, raw, placeInput);
   try {
     const idempotency = await idempotencyOf(key.key, input.data);
-    return c.json(callView(await placeCall(c.env, origin(c), account, input.data, 'agents', { idempotency }), []), 201);
+    return c.json(callView(await outlive(c.executionCtx, placeCall(c.env, origin(c), account, input.data, 'agents', { idempotency })), []), 201);
   } catch (err) {
     if (err instanceof IdempotentReplay) return replayed(c, err as IdempotentReplay<CallRow>, (row) => callView(row, []));
     return failure(c, err);

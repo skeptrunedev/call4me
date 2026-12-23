@@ -9,6 +9,7 @@ import { hmacHex, safeEqual } from '../lib/keys';
 import { answerQuestion, followCall, hangUp, listCalls } from '../services/call-ops';
 import { CallError } from '../services/calls';
 import { placeCall, pricePerMinute } from '../services/dialer';
+import { outlive } from '../lib/outlive';
 import { catalog } from '../services/intake';
 import { NumberError, numbers } from '../services/numbers';
 import { ProfileError } from '../services/profiles';
@@ -153,7 +154,7 @@ instinct.post('/calls', async (c) => {
   const parsed = placeInput.safeParse(input.raw);
   if (!parsed.success) return homePage(c, account, { error: z.prettifyError(parsed.error), draft }, 400);
   try {
-    const row = await placeCall(c.env, origin(c), account, parsed.data, 'agents');
+    const row = await outlive(c.executionCtx, placeCall(c.env, origin(c), account, parsed.data, 'agents'));
     return c.redirect(`/instinct/calls/${row.id}`, 303);
   } catch (err) {
     if (err instanceof CallError || err instanceof NumberError || err instanceof ProfileError) return homePage(c, account, { error: err.message, draft }, 400);
