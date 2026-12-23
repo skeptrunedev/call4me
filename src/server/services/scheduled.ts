@@ -131,7 +131,7 @@ export function scheduledCalls(db: D1Database) {
       const when = parseCallAt(callAt, input.timezone);
       if (when <= at) throw new CallError(`call_at ${new Date(when).toISOString()} has already passed (it is ${new Date(at).toISOString()}); to call now, use call4me_place_call`);
       if (when - at > SCHEDULE_LIMITS.maxAheadMs) throw new CallError(`call_at: calls can be scheduled up to ${SCHEDULE_LIMITS.maxAheadMs / 86_400_000} days ahead`);
-      const { to, intake } = await calls(db).validate(account, input, surface, 'call4me_schedule_call');
+      const { to, intake } = await calls(db).validate(account, input, surface, 'call4me_schedule_call', when);
       const secret = intake.known.find((k) => k.sensitive);
       if (secret) {
         throw new CallError(`this call needs the ${secret.label}, which call4me never stores, so it can't be scheduled. Place it with call4me_place_call when it's time.`, 422);

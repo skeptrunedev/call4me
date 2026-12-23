@@ -54,10 +54,10 @@ export interface PlaceCallInput {
 export const SECRET_MASK = '(given for this call only; not stored)';
 
 /**
- * How long a number the phone network blocked stays off limits to the account that called it. A
- * carrier's robocall screening scores each redial against the calling number, so retrying soon
- * only deepens the block (Telnyx, Dec 23): agents redialed blocked personal phones three times in
- * eight minutes, and twice within two.
+ * How long a number the phone network blocked stays off limits to the account that called it, from
+ * the number that call went out from. A carrier's robocall screening scores each redial against the
+ * calling number, so retrying soon only deepens the block (Telnyx, Dec 23): agents redialed blocked
+ * personal phones three times in eight minutes, and twice within two.
  */
 export const BLOCKED_REDIAL_MS = 60 * 60 * 1000;
 
@@ -76,10 +76,10 @@ export function calls(db: D1Database) {
     ...callStore(db),
     /**
      * Everything placing this call would refuse, short of money: the category's intake, who it is
-     * for, the numbers, and the caller's name. Scheduling a call checks it now, and placing it
-     * checks it again when it dials.
+     * for, the numbers, and the caller's name. Scheduling a call checks it now, as of `dialAt` (when
+     * it will dial), and placing it checks it again when it dials.
      */
-    async validate(account: Account, input: PlaceCallInput, surface: Surface = 'agents', tool = 'call4me_place_call') {
+    async validate(account: Account, input: PlaceCallInput, surface: Surface = 'agents', tool = 'call4me_place_call', dialAt = now()) {
       const { bySlug, slugs, profileKeys } = catalog(surface);
       const category = bySlug(input.category);
       if (!category) throw new CallError(`category must be one of: ${slugs.join(', ')}`);
@@ -109,8 +109,8 @@ export function calls(db: D1Database) {
         const own = held.own ? `. The user's own verified number ${formatPhone(held.own)} doesn't count: it only sets the caller ID on calls call4me can already place` : '';
         throw new CallError(`calling ${to.country} numbers needs a number in ${to.country}: ${next}${own}`, 422);
       }
-      if (input.from) {
-        const from = checkDialable(input.from);
+      const from = input.from ? checkDialable(input.from) : null;
+      if (from) {
         const ours = from.ok && (await db.prepare(`SELECT 1 FROM numbers WHERE account_id = ? AND phone_number = ? AND status = 'active'`).bind(account.id, from.e164).first());
         // Or the user's own number, verified on this account.
         const own = from.ok && !ours ? await db.prepare(`SELECT 1 FROM verified_numbers WHERE account_id = ? AND phone_number = ? AND status = 'verified'`).bind(account.id, from.e164).first() : null;
@@ -133,13 +133,23 @@ export function calls(db: D1Database) {
 
       const blocked = await db.prepare(`SELECT reason FROM blocked_numbers WHERE number = ?`).bind(to.e164).first<{ reason: string }>();
       if (blocked) throw new CallError('this number asked not to be called by call4me, so every call to it is refused: drop it from your list', 403);
+      // Only a redial from the number that was blocked: `from` when given, else the account's own
+      // call4me number (or a shared one) that call went out from, which this one goes out from too
+      // while the account still holds it. A call on the user's own caller ID, or after swapping the
+      // number away, goes out from another number the carrier scores apart.
       const networkBlocked = await db
-        .prepare(`SELECT created_at FROM calls WHERE to_number = ? AND created_at > ? AND account_id = ? AND hangup_cause = 'network_blocked' ORDER BY created_at DESC LIMIT 1`)
-        .bind(to.e164, now() - BLOCKED_REDIAL_MS, account.id)
+        .prepare(
+          `SELECT c.created_at FROM calls c WHERE c.to_number = ?1 AND c.created_at > ?2 AND c.account_id = ?3 AND c.hangup_cause = 'network_blocked'
+             AND (CASE WHEN ?4 IS NOT NULL THEN c.from_number = ?4
+                  ELSE EXISTS (SELECT 1 FROM numbers n WHERE n.phone_number = c.from_number AND n.status = 'active' AND (n.account_id = ?3 OR n.shared = 1)) END)
+           ORDER BY c.created_at DESC LIMIT 1`,
+        )
+        .bind(to.e164, dialAt - BLOCKED_REDIAL_MS, account.id, from?.ok ? from.e164 : null)
         .first<{ created_at: number }>();
       if (networkBlocked) {
         const minutes = Math.max(1, Math.ceil((networkBlocked.created_at + BLOCKED_REDIAL_MS - now()) / 60_000));
-        throw new CallError(`the phone network blocked the last call to this number before it rang, and each redial soon after makes that block worse: try again in ${minutes} min, or reach them another way`, 429);
+        const retry = tool === 'call4me_schedule_call' ? `schedule it for ${minutes} min from now or later` : `try again in ${minutes} min`;
+        throw new CallError(`the phone network blocked the last call to this number before it rang, and each redial soon after makes that block worse: ${retry}, or reach them another way`, 429);
       }
 
       // Whoever joins the call (connect_when, listen_in, the business asking for a person) is the

@@ -39,7 +39,7 @@ const UNANSWERED: Record<string, string> = {
  * is no decline: read as one ("a person or their call blocking turned it down"), it had agents
  * redialing personal phones within minutes, and each redial scores against the calling number.
  */
-const NETWORK_BLOCKED = `the phone network blocked the call before it rang (its robocall screening, SIP 603): the person never saw it and didn't decline it. Redialing soon makes the block worse, so call4me refuses calls to this number for ${BLOCKED_REDIAL_MS / 60_000} min; reach them another way meanwhile`;
+const NETWORK_BLOCKED = `the phone network blocked the call before it rang (its robocall screening, SIP 603): the person never saw it and didn't decline it. Redialing soon makes the block worse, so call4me won't redial this number from the same caller ID for ${BLOCKED_REDIAL_MS / 60_000} min; reach them another way meanwhile`;
 
 /**
  * Who ended a finished call and why, in words: a drop on the phone network reads differently from
