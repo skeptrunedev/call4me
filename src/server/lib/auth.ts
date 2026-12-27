@@ -172,11 +172,13 @@ export const verifyMcpToken = (c: AppContext, token: string, path: McpPath = '/m
 /** Audiences the site's own endpoints honour: the site resource and the MCP servers' (one token serves both). */
 export const siteAudiences = (c: AppContext) => [siteResource(origin(c)), mcpResource(origin(c)), ...DIRECTORY_SERVERS.map((s) => resourceAt(s.path, origin(c)))];
 
-/** The account behind a verified token's user (`sub`). */
-export async function accountForToken(c: AppContext, claims: JWTPayload): Promise<Account | null> {
+/** Keep the verified client identity for MCP permissions. Only account keys have null claims. */
+export type BearerIdentity = { account: Account; claims: JWTPayload | null };
+
+export async function tokenIdentity(c: AppContext, claims: JWTPayload): Promise<BearerIdentity | null> {
   if (typeof claims.sub !== 'string') return null;
   const u = await c.env.DB.prepare(`SELECT id, email, name FROM "user" WHERE id = ?`).bind(claims.sub).first<{ id: string; email: string | null; name: string | null }>();
-  return u ? accountForUser(c.env.DB, u) : null;
+  return u ? { account: await accountForUser(c.env.DB, u), claims } : null;
 }
 
 /**
@@ -185,18 +187,21 @@ export async function accountForToken(c: AppContext, claims: JWTPayload): Promis
  * is none or it does not verify; AuthUnavailable when it couldn't be checked (app.onError).
  */
 export async function bearerAccount(c: AppContext): Promise<Account | null> {
-  const account = await bearerCredentialAccount(c);
+  const account = (await bearerIdentity(c))?.account ?? null;
   // Named on the request's log line (lib/api-log.ts).
   if (account) c.set('apiAccount', account.id);
   return account;
 }
 
-async function bearerCredentialAccount(c: AppContext): Promise<Account | null> {
+export async function bearerIdentity(c: AppContext): Promise<BearerIdentity | null> {
   const token = bearerToken(c);
   if (!token) return null;
-  if (!looksLikeJwt(token)) return checking(() => accounts(c.env.DB).byKey(token, c.env.BETTER_AUTH_SECRET));
+  if (!looksLikeJwt(token)) {
+    const account = await checking(() => accounts(c.env.DB).byKey(token, c.env.BETTER_AUTH_SECRET));
+    return account ? { account, claims: null } : null;
+  }
   try {
-    return await checking(async () => accountForToken(c, await verifyAccessToken(c, token, siteAudiences(c))));
+    return await checking(async () => tokenIdentity(c, await verifyAccessToken(c, token, siteAudiences(c))));
   } catch (err) {
     if (err instanceof AuthUnavailable) throw err;
     console.warn('site token rejected', String(err));

@@ -13,6 +13,9 @@ import { autoTopupOf, autoTopups, checkoutOffer, DEFAULT_TERMS, parseBelowCents,
 import { catalog, type Surface } from '../services/intake';
 import { ProfileError } from '../services/profiles';
 import { answerInput, callAtInput, callIdArg, connectInput, followedIdArg, listBeforeInput, listLimitInput, placeCallInput, profileInput, scheduledIdArg, steerInput, waitSecondsInput } from '../lib/call-schema';
+import { MAX_WEBHOOKS, webhookEventsInput, webhookInput, webhookOutput, type Webhook } from '../lib/webhook-schema';
+import { callWebhooks, WebhookError } from '../services/call-webhooks';
+import { webhookAccess } from '../services/webhook-access';
 import { recordingDescription, recordingInput, recordingOutput } from '../lib/recording-schema';
 import { buyNumberDescription, buyNumberInput, listNumbersDescription, numbersOutput, ownNumberInput, releaseNumberDescription, releaseNumberInput, removeOwnNumberDescription, verifyNumberDescription, verifyNumberInput } from '../lib/number-schema';
 import { NumberError, numbers, ownNumberNote, type NumberView, type OwnNumberView, type PendingNumberView } from '../services/numbers';
@@ -82,6 +85,8 @@ export interface McpDeps {
    * (services/intake.ts catalog). Everyone else gets 'agents', the whole server.
    */
   surface?: Surface;
+  /** A verified account key or the client from a verified OAuth access token. */
+  webhookAuth?: 'key' | { clientId: string };
 }
 
 /** What a tool says of an account with incoming calls turned off (accounts.answer_calls). */
@@ -206,7 +211,7 @@ export function createCall4meServer(deps: McpDeps): McpServer {
     try {
       return await fn();
     } catch (err) {
-      if (err instanceof CallError || err instanceof TopupError || err instanceof ProfileError || err instanceof NumberError) return fail(err.message);
+      if (err instanceof CallError || err instanceof TopupError || err instanceof ProfileError || err instanceof NumberError || err instanceof WebhookError) return fail(err.message);
       console.error('mcp tool failed', errorText(err));
       return fail('something broke on the server; try again in a moment.');
     }
@@ -477,8 +482,107 @@ export function createCall4meServer(deps: McpDeps): McpServer {
   );
 
   if (agents) registerPurchaseTools(server, deps, guard);
+  if (agents && deps.webhookAuth) {
+    const auth = deps.webhookAuth;
+    registerWebhookTools(server, deps, (fn) => guard(async () => {
+      if (auth !== 'key') await webhookAccess(env.DB, account.id, deps.origin).require(auth.clientId);
+      return fn();
+    })());
+  }
 
   return server;
+}
+
+const webhookIdInput = z.strictObject({ webhook_id: z.string().min(1).max(40).describe('The id from call4me_list_webhooks.') });
+const webhookView = webhookOutput.omit({ url: true }).extend({ host: z.string().nullable(), settings_url: z.string() });
+
+function registerWebhookTools(server: McpServer, deps: McpDeps, run: (fn: () => Promise<CallToolResult>) => Promise<CallToolResult>) {
+  const service = callWebhooks(deps.env, deps.account.id);
+  const settings = deps.origin + '/account/webhooks';
+  // Never echo signing keys or URL paths and queries, even for a hook just created in this chat.
+  const view = ({ id, url, events, last_attempt }: Webhook) => ({
+    id, host: url ? new URL(url).hostname : null, events, last_attempt, settings_url: settings + '#' + id,
+  });
+  const summary = ({ id, host, events, last_attempt: last }: ReturnType<typeof view>) =>
+    `${id} · ${host ?? 'unreadable URL, remove and add again'} · ${events.join(', ')} · ${last
+      ? `${last.event} at ${last.at}, ${last.status ? 'HTTP ' + last.status : 'no response'}${last.retry_at ? ', retry at ' + last.retry_at : ''}`
+      : 'no deliveries yet'}`;
+
+  server.registerTool(
+    'call4me_list_webhooks',
+    titled({
+      title: 'List call webhooks',
+      description: 'List webhook IDs, destination hosts, selected events and latest delivery results for this account. Use the ID to change, test or remove a subscription. The user can check full URLs and signing secrets privately in settings.',
+      inputSchema: z.strictObject({}),
+      outputSchema: z.looseObject({ webhooks: z.array(webhookView) }),
+      annotations: RO,
+    }),
+    () => run(async () => {
+      const webhooks = (await service.list()).map(view);
+      return ok((webhooks.map(summary).join('\n') || 'No call webhooks yet.') + '\n' + settings, { webhooks });
+    }),
+  );
+
+  server.registerTool(
+    'call4me_create_webhook',
+    titled({
+      title: 'Add a call webhook',
+      description: `Subscribe a public HTTPS URL to signed notifications for selected events on all future calls on this account. Confirm the destination and events with the user first. Deliveries continue after disconnecting this app. Up to ${MAX_WEBHOOKS} URLs. Use call.outcome_ready for a written recap becoming available. Never ask for a secret in chat.`,
+      inputSchema: webhookInput,
+      outputSchema: webhookView,
+      annotations: OPEN,
+    }),
+    (args) => run(async () => {
+      const hook = view(await service.create(args));
+      return ok(`Added ${summary(hook)}. Have the user copy the signing secret directly to their server from ${hook.settings_url}.`, hook);
+    }),
+  );
+
+  server.registerTool(
+    'call4me_update_webhook',
+    titled({
+      title: 'Change webhook events',
+      description: 'Replace the full list of events for this webhook with the user’s selection. Keep any events they still want. Removing an event cancels pending retries. To change the URL, remove the webhook and add another.',
+      inputSchema: webhookEventsInput.extend(webhookIdInput.shape),
+      outputSchema: webhookView,
+      annotations: { ...OPEN, destructiveHint: true, idempotentHint: true },
+    }),
+    ({ webhook_id, events }) => run(async () => {
+      const hook = view(await service.update(webhook_id, { events }));
+      return ok(`Updated ${summary(hook)}`, hook);
+    }),
+  );
+
+  server.registerTool(
+    'call4me_test_webhook',
+    titled({
+      title: 'Test a call webhook',
+      description: 'When the user asks, send one signed webhook.test POST without any call data. Reports the HTTP status or no response. Wait 30 seconds between tests.',
+      inputSchema: webhookIdInput,
+      outputSchema: z.looseObject({ id: z.string(), delivered: z.boolean(), status: z.number().nullable() }),
+      annotations: OPEN,
+    }),
+    ({ webhook_id }) => run(async () => {
+      const status = await service.test(webhook_id);
+      const delivered = status !== null && status >= 200 && status < 300;
+      return ok(`Test for ${webhook_id} ${delivered ? 'succeeded' : 'failed'} (${status ? 'HTTP ' + status : 'no response'}).`, { id: webhook_id, delivered, status });
+    }),
+  );
+
+  server.registerTool(
+    'call4me_delete_webhook',
+    titled({
+      title: 'Remove a call webhook',
+      description: 'Remove this subscription and cancel pending retries. Only do this when the user asks to stop deliveries to this destination.',
+      inputSchema: webhookIdInput,
+      outputSchema: z.looseObject({ id: z.string(), removed: z.boolean() }),
+      annotations: { ...RO, readOnlyHint: false, destructiveHint: true },
+    }),
+    ({ webhook_id }) => run(async () => {
+      await service.remove(webhook_id);
+      return ok(`Removed ${webhook_id} and canceled pending retries.`, { id: webhook_id, removed: true });
+    }),
+  );
 }
 
 /** Buying credits and numbers, and managing numbers: not in the app directories' server (see McpDeps.surface). */

@@ -76,6 +76,12 @@ ${CATEGORIES.map((c) => `- \`${c.slug}\`: ${c.name} (${c.examples})`).join('\n')
 - \`call4me_add_funds\`: a Stripe checkout link ($10 to $500; reloads that amount monthly, with auto top-up on unless the user turns it off on the payment page; tell them both). Give the link to the user; nothing is charged until they pay.
 - \`call4me_auto_top_up\`: with the user's agreement, charge their saved card amount_dollars whenever the balance falls below below_dollars (off: true stops it). Without a saved card it returns a link to save one.
 
+## Call webhooks
+
+Only when the user asks, use \`call4me_list_webhooks\` on ${site}/mcp to see subscriptions, event selections and delivery results. If the app needs access, show its client ID and direct the user to ${site}/account/webhooks#mcp to approve that connection. An API key works directly.
+
+Confirm the destination and events before using \`call4me_create_webhook\` with \`url\` and \`events\`. Deliveries continue until removed. Use \`webhook_id\` from the list for \`call4me_update_webhook\` (supply the full event list), \`call4me_test_webhook\` (one signed test) or \`call4me_delete_webhook\`. Direct the user to ${site}/account/webhooks for URLs containing tokens and to copy the signing secret privately. Never ask for secrets in chat.
+
 ## Rules
 
 Call businesses and services the user wants to reach, or people who expect the call (the user's friends and family), one call at a time with the user's approval for each call. Never call someone who isn't expecting it. No telemarketing, surveys, collections, bulk calling, parallel calling, recurring calls, campaigns, or pretending to be the user: an AI assistant calls for them and opens every call by saying an AI assistant is calling for them and that the call is recorded. US, Canadian and European numbers, ${ABROAD_CALLING}, plus numbers in other countries the account holds a call4me number in (call4me_list_numbers, call4me_buy_number); no emergency or premium-rate numbers. Full rules: ${site}/rules

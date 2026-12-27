@@ -240,6 +240,8 @@ export function authMd(site: string): string {
     '',
     'MCP clients do all of this automatically when the server answers with the challenge.',
     '',
+    `To manage call webhooks through MCP, the user grants the connected app access separately at ${site}/account/webhooks#mcp. Revoking access leaves existing deliveries in place. The REST endpoint /api/webhooks requires an account API key.`,
+    '',
     '## API keys',
     '',
     `A signed-in user can also create an API key on ${site}/account and give it to the agent. It works as \`Authorization: Bearer <key>\` on ${site}/mcp and ${site}/api, or in the URL as ${site}/mcp/<key> for clients that cannot sign in or set headers. Creating a new key revokes the old one.`,

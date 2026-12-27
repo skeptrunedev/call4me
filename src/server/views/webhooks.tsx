@@ -1,5 +1,6 @@
 import type { FC } from 'hono/jsx';
 import { callEvents, eventNames, MAX_WEBHOOKS, type Webhook } from '../lib/webhook-schema';
+import type { WebhookApp } from '../services/webhook-access';
 import { Layout } from './layout';
 
 export type WebhookDraft = { id: string; url: string; events: string[] };
@@ -26,11 +27,12 @@ const AddWebhook: FC<{ draft?: WebhookDraft }> = ({ draft }) => (
 
 export const WebhooksPage: FC<{
   endpoints: (Webhook & { secret: string })[];
+  apps: WebhookApp[];
   action?: string;
   changed?: string;
   error?: string;
   draft?: WebhookDraft;
-}> = ({ endpoints, action, changed, error, draft }) => (
+}> = ({ endpoints, apps, action, changed, error, draft }) => (
   <Layout title="call webhooks" page="account" path="/account/webhooks" signedIn analytics={false}>
     <h1>call webhooks</h1>
     <p>choose which events your app receives for incoming and outgoing calls. call4me sends a signed JSON POST to your HTTPS URL for each event you select.</p>
@@ -77,6 +79,23 @@ export const WebhooksPage: FC<{
         <AddWebhook draft={draft?.id === '' ? draft : undefined} />
       </details>
     )}
+    <h2 id="mcp">MCP access</h2>
+    <p>let a connected app list, add, edit, test and remove webhooks for all your calls. the app sees the destination host and delivery status. signing secrets stay private.</p>
+    <p class="small">revoking access stops the app from managing webhooks. to stop deliveries, remove the webhook above.</p>
+    {apps.length > 0 && <>
+      <p class="small">apps choose their own names. check the client ID in your chat before allowing access.</p>
+      {apps.map((app) => (
+        <form method="post" action="/account/webhooks" class="box webhook">
+          <input type="hidden" name="id" value={app.id} />
+          <strong>{app.name || 'MCP app'}</strong> · <span class={app.allowed ? 'ok' : 'muted'}>{app.allowed ? 'access allowed' : 'access off'}</span>
+          <p class="small">client ID <code>{app.clientId}</code></p>
+          <button type="submit" class={app.allowed ? 'linkbutton' : undefined} name="action" value={app.allowed ? 'revoke' : 'allow'}>
+            {app.allowed ? 'revoke access' : 'allow webhook access'}
+          </button>
+        </form>
+      ))}
+    </>}
+    <p class="small">{!apps.length && <>sign in through the <a href="/mcp">MCP server</a> to see your connected apps here. </>}apps using your API key already have access.</p>
     <h2 id="delivery">receiving events</h2>
     <p>return a 2xx response within 5 seconds. deliveries can arrive out of order. we check for pending events every minute and retry failures after 1, 5, 15 and 30 minutes. use <code>id</code> to ignore duplicates.</p>
     <pre class="wrap">{`{

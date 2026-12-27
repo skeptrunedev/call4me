@@ -69,9 +69,25 @@ In [my account](https://call4.me/account/webhooks), add a public HTTPS URL, choo
 and copy the signing secret to your server. Use **send a test** to check the signature
 without placing a call. The test sends only `id`, `type` (`webhook.test`) and `occurred_at`.
 
-You can also manage up to five endpoints with your account API key. OAuth tokens cannot
-create or manage subscriptions. Save the `signing_secret` from the creation response.
-Each endpoint has its own secret.
+You can manage the same five endpoints through the [MCP server](https://call4.me/mcp).
+For example, ask your agent to “send failed call events and recap notifications to
+https://example.com/calls”. If your app uses OAuth, allow it under
+[MCP access](https://call4.me/account/webhooks#mcp) first. An account API key works directly.
+Revoking app access leaves subscriptions running. Remove a webhook to stop deliveries.
+
+| Tool | What to pass |
+| --- | --- |
+| `call4me_list_webhooks` | No arguments. Returns IDs, hosts, events and the latest delivery results. |
+| `call4me_create_webhook` | `url` and `events` |
+| `call4me_update_webhook` | `webhook_id` and the full replacement `events` list |
+| `call4me_test_webhook` | `webhook_id` for one signed test |
+| `call4me_delete_webhook` | `webhook_id` to remove |
+
+MCP results keep URL paths, query strings and signing secrets private. If your URL
+contains a token, add it in settings to keep it out of chat.
+
+The REST API requires your account API key. Save the `signing_secret` from the
+creation response. Each endpoint has its own secret.
 
 ```sh
 curl https://call4.me/api/webhooks \

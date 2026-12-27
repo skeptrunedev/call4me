@@ -1,15 +1,16 @@
 import { Hono } from 'hono';
 import { bearerAccount, bearerToken, looksLikeJwt } from '../lib/auth';
-import { sameOrigin, type AppContext, type AppEnv } from '../lib/context';
+import { origin, sameOrigin, type AppContext, type AppEnv } from '../lib/context';
 import { webhooksPath } from '../lib/webhook-schema';
 import { callWebhooks, signingSecret, WebhookError } from '../services/call-webhooks';
+import { webhookAccess } from '../services/webhook-access';
 import { WebhooksPage, type WebhookDraft } from '../views/webhooks';
 
 export const webhookApi = new Hono<AppEnv>();
 const route = `${webhooksPath}/:id` as const;
 
-// A subscription keeps sending after the creating credential expires. Don't
-// grant that ongoing access to a connected app's temporary OAuth token.
+// REST exposes full URLs and the new signing secret. OAuth apps use the MCP
+// tools with a separate grant and redacted results instead.
 webhookApi.use(webhooksPath + '/*', async (c, next) => {
   c.header('cache-control', 'private, no-store');
   const account = looksLikeJwt(bearerToken(c)) ? null : await bearerAccount(c);
@@ -44,9 +45,13 @@ webhookSettings.use(path + '/*', async (c, next) => {
 });
 
 async function page(c: AppContext, error?: WebhookError, draft?: WebhookDraft) {
-  const rows = await callWebhooks(c.env, c.get('account')!.id).list();
+  const accountId = c.get('account')!.id;
+  const [rows, apps] = await Promise.all([
+    callWebhooks(c.env, accountId).list(),
+    webhookAccess(c.env.DB, accountId, origin(c)).apps(),
+  ]);
   const endpoints = await Promise.all(rows.map(async (w) => ({ ...w, secret: await signingSecret(c.env, w.id) })));
-  return c.html(<WebhooksPage endpoints={endpoints} action={c.req.query('action')} changed={c.req.query('id')} error={error?.message} draft={draft} />, error?.status ?? 200);
+  return c.html(<WebhooksPage endpoints={endpoints} apps={apps} action={c.req.query('action')} changed={c.req.query('id')} error={error?.message} draft={draft} />, error?.status ?? 200);
 }
 
 webhookSettings.get(path, (c) => page(c));
@@ -59,6 +64,10 @@ webhookSettings.post(path, async (c) => {
   const events = form.getAll('events').map(String);
   try {
     switch (action) {
+      case 'allow':
+      case 'revoke':
+        await webhookAccess(c.env.DB, c.get('account')!.id, origin(c)).set(id, action === 'allow');
+        return c.redirect(path + '#mcp', 303);
       case 'create':
         await service.create({ url, events });
         break;

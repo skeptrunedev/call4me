@@ -75,7 +75,7 @@ export const CLAIM_TABLES = {
   /** About the checkout's account alone. */
   drop: ['key_resets', 'profiles', 'signup_notices', 'email_unsubscribe_tokens'],
   /** Only an account in use has these (a call, a number, a schedule, a subscription), and such an account is not claimed. */
-  refuse: ['calls', 'numbers', 'verified_numbers', 'scheduled_calls', 'sms_consent_events', 'supporters', 'call_webhooks'],
+  refuse: ['calls', 'numbers', 'verified_numbers', 'scheduled_calls', 'sms_consent_events', 'supporters', 'call_webhooks', 'webhook_mcp_grants'],
 } as const;
 
 const PRODUCT = { name: 'call4me credits', description: 'Prepaid credits for phone calls your AI agent places.' };

@@ -1,11 +1,12 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { createMcpHandler, hostHeaderValidationResponse } from '@modelcontextprotocol/server';
-import { accountForToken, AuthUnavailable, bearerAccount, bearerToken, challenge, checking, looksLikeJwt, sessionAccount, unavailable, verifyMcpToken, type McpPath } from '../lib/auth';
+import { AuthUnavailable, bearerIdentity, bearerToken, challenge, checking, looksLikeJwt, sessionAccount, tokenIdentity, unavailable, verifyMcpToken, type BearerIdentity, type McpPath } from '../lib/auth';
+import { mcpResource, siteResource } from '../lib/auth-options';
 import { callsPath } from '../lib/call-schema';
 import { legacyHosts, origin, stripeFor, viewerKey, type AppContext, type AppEnv } from '../lib/context';
 import { describeKey, normalizeKey } from '../lib/keys';
 import { installPrompt } from '../lib/prompts';
-import { accounts, type Account } from '../services/accounts';
+import { accounts } from '../services/accounts';
 import type { Surface } from '../services/intake';
 import { createCall4meServer, withCurrentToolNames } from '../mcp/server';
 import { numbers } from '../services/numbers';
@@ -28,10 +29,20 @@ function unavailableHere(err: AuthUnavailable): Response {
   return unavailable(true);
 }
 
-async function serve(c: AppContext, account: Account, surface: Surface = 'agents'): Promise<Response> {
+// /api/calls also accepts tokens issued for the app directories. Keep those
+// tokens on the directories' webhook policy even on this compatibility path.
+function webhookAuth(c: AppContext, { claims }: BearerIdentity) {
+  if (claims === null) return 'key' as const;
+  const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (typeof claims.client_id === 'string' && (audiences.includes(mcpResource(origin(c))) || audiences.includes(siteResource(origin(c))))) {
+    return { clientId: claims.client_id };
+  }
+}
+
+async function serve(c: AppContext, identity: BearerIdentity, surface: Surface = 'agents'): Promise<Response> {
   const rejected = hostHeaderValidationResponse(c.req.raw, allowedHosts(c));
   if (rejected) return rejected;
-  const handler = createMcpHandler(() => createCall4meServer({ env: c.env, ctx: c.executionCtx, origin: origin(c), account, stripe: () => stripeFor(c), surface }), {
+  const handler = createMcpHandler(() => createCall4meServer({ env: c.env, ctx: c.executionCtx, origin: origin(c), account: identity.account, stripe: () => stripeFor(c), surface, webhookAuth: webhookAuth(c, identity) }), {
     legacy: 'stateless',
     onerror: (err) => console.warn('mcp', String(err)),
   });
@@ -65,8 +76,8 @@ async function authorized(c: AppContext, path: McpPath, surface: Surface): Promi
   if (looksLikeJwt(token)) {
     let why = 'it belongs to no account';
     try {
-      const account = await checking(async () => accountForToken(c, await verifyMcpToken(c, token, path)));
-      if (account) return serve(c, account, surface);
+      const identity = await checking(async () => tokenIdentity(c, await verifyMcpToken(c, token, path)));
+      if (identity) return serve(c, identity, surface);
     } catch (err) {
       if (err instanceof AuthUnavailable) return unavailableHere(err);
       why = String(err);
@@ -76,7 +87,7 @@ async function authorized(c: AppContext, path: McpPath, surface: Surface): Promi
   }
   try {
     const account = await checking(() => accounts(c.env.DB).byKey(raw, c.env.BETTER_AUTH_SECRET));
-    return account ? serve(c, account, surface) : challenge(c, `call4me key not accepted: ${describeKey(raw)}`, 'invalid_token', path);
+    return account ? serve(c, { account, claims: null }, surface) : challenge(c, `call4me key not accepted: ${describeKey(raw)}`, 'invalid_token', path);
   } catch (err) {
     if (err instanceof AuthUnavailable) return unavailableHere(err);
     throw err;
@@ -99,7 +110,7 @@ mcp.all('/:key', async (c) => {
   const account = await checking(() => accounts(c.env.DB).byKey(raw, c.env.BETTER_AUTH_SECRET)).catch((err) => (err instanceof AuthUnavailable ? unavailableHere(err) : Promise.reject(err)));
   if (account instanceof Response) return account;
   if (!account) return c.json({ jsonrpc: '2.0', error: { code: -32001, message: `call4me key not accepted: ${describeKey(raw)}. Your key is at ${origin(c)}/account, or use ${origin(c)}/mcp and sign in.` }, id: null }, 401);
-  return serve(c, account);
+  return serve(c, { account, claims: null });
 });
 
 /**
@@ -132,10 +143,10 @@ async function isMcpRequest(c: AppContext): Promise<boolean> {
  * a client signs in through the site's resource, as connectors set up with this URL already did.
  */
 async function mcpAtCalls(c: AppContext): Promise<Response> {
-  const account = await bearerAccount(c).catch((err) => (err instanceof AuthUnavailable ? unavailableHere(err) : Promise.reject(err)));
-  if (account instanceof Response) return account;
-  console.log(`mcp at ${c.req.path} ${account ? `account=${account.id}` : 'without a credential'}`);
-  if (account) return serve(c, account);
+  const identity = await bearerIdentity(c).catch((err) => (err instanceof AuthUnavailable ? unavailableHere(err) : Promise.reject(err)));
+  if (identity instanceof Response) return identity;
+  console.log(`mcp at ${c.req.path} ${identity ? `account=${identity.account.id}` : 'without a credential'}`);
+  if (identity) return serve(c, identity);
   return bearerToken(c)
     ? challenge(c, 'credential not accepted: sign in again, or use a call4me API key', 'invalid_token', '/')
     : challenge(c, 'sign in to call4me to use this server', undefined, '/');

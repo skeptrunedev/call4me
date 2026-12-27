@@ -841,6 +841,10 @@ can't sign in?   create a key at ${origin}/account and use ${origin}/mcp/<key>, 
     <p>
       plus <code>call4me_get_profile</code> and <code>call4me_save_profile</code> for details you reuse, <code>call4me_get_usage</code>, and number tools (<code>call4me_list_numbers</code>, <code>call4me_buy_number</code>, <code>call4me_release_number</code>, <code>call4me_verify_number</code>).
     </p>
+    <h2>call webhooks</h2>
+    <p>ask your agent to send notifications to your app when a call changes or the recap is ready. if you signed in through the browser, <a href="/account/webhooks#mcp">allow webhook access for your app</a> first. an API key works directly.</p>
+    <p><code>call4me_list_webhooks</code> shows your subscriptions and delivery results. use <code>call4me_create_webhook</code> to add a URL, <code>call4me_update_webhook</code> to choose events, <code>call4me_test_webhook</code> to send a test and <code>call4me_delete_webhook</code> to stop deliveries.</p>
+    <p>copy the signing secret from <a href="/account/webhooks">webhook settings</a> straight to your server. if the URL contains a token, add it there to keep it out of chat.</p>
     <h2>questions this page answers</h2>
     {MCP_FAQ(pricePerMinuteCents, origin).map((f) => (
       <>
@@ -849,7 +853,6 @@ can't sign in?   create a key at ${origin}/account and use ${origin}/mcp/<key>, 
       </>
     ))}
     <h2>from your own code</h2>
-    <p><a href="/account/webhooks">set up call webhooks</a> to get a signed notification when a call changes or the recap is ready.</p>
     <p>
       the same calls are a REST API, for an agent you wrote yourself. send your key from <a href="/account">my account</a> as a Bearer token, then follow the call until <code>finished</code> is true. a <code>422</code> "Not calling yet" lists what the call still needs. the full spec is <a href="/openapi.json">/openapi.json</a>.
     </p>
