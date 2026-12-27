@@ -23,12 +23,20 @@ import { FROM_HOME } from '../src/server/lib/coverage';
 import { HOME_COUNTRIES } from '../src/server/lib/phone';
 import { COUNTRIES } from '../src/server/services/numbers';
 import { MEASURED_PRICE_CENTS } from '../src/server/lib/rates';
-import { LISTED_AS, MAX_DESTINATION_RATE } from '../src/server/lib/telnyx';
+import { MAX_DESTINATION_RATE } from '../src/server/lib/telnyx';
 
 const FEED = 'https://api.telnyx.com/v2/pricing/products/elastic-sip-outbound';
 const STANDARD_CENTS = 25;
 const PER_MINUTE_FEES = 0.002 + 0.05;
 const SPECIAL = /special|freephone|toll-free|shared|premium|personal|universal access|satellite|ngn|audiotext|paging|voicemail/i;
+/**
+ * Places the price list rates under another country's code, because they share its numbering plan:
+ * the Caribbean Netherlands and Curaçao (+599, the list's old AN, which the outbound profile
+ * refuses: it takes BQ and CW), Saint Barthélemy and Saint Martin (+590), Guernsey, Jersey and the
+ * Isle of Man (+44), Åland (+358), Christmas and Cocos Islands (+61), Svalbard (+47), Vatican City
+ * (+39) and Western Sahara (+212).
+ */
+const PRICED_AS: Readonly<Record<string, string>> = { BQ: 'AN', CW: 'AN', BL: 'GP', MF: 'GP', GG: 'GB', JE: 'GB', IM: 'GB', AX: 'FI', CC: 'AU', CX: 'AU', SJ: 'NO', VA: 'IT', EH: 'MA' };
 const OUT = new URL('../src/server/lib/carrier-prices.ts', import.meta.url);
 
 type Row = { iso: string; origination_prefixes: string | null; description: string; rate: string };
@@ -58,7 +66,7 @@ const highest = (origin: 'us' | 'local') => {
     const top = costs.get(r.iso);
     if (!top || rate > top.rate) costs.set(r.iso, { rate, row: r.description });
   }
-  for (const [place, listedAs] of Object.entries(LISTED_AS)) {
+  for (const [place, listedAs] of Object.entries(PRICED_AS)) {
     const cost = costs.get(listedAs);
     if (cost) costs.set(place, cost);
   }
