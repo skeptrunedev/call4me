@@ -144,6 +144,12 @@ webhooks.post('/stripe', async (c) => {
       if (ch.refunded && typeof ch.payment_intent === 'string') await t.refunded(ch.payment_intent);
       break;
     }
+    case 'charge.dispute.funds_withdrawn':
+      await t.disputeWithdrew(event.data.object);
+      break;
+    case 'charge.dispute.funds_reinstated':
+      await t.disputeReinstated(event.data.object.id);
+      break;
   }
   return c.text('ok', 200);
 });

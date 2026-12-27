@@ -4,6 +4,7 @@ import Stripe from 'stripe';
 import { d1 } from './sqlite-d1';
 import { autoTopups, discounted, MAX_PER_DAY } from '../src/server/services/auto-topups';
 import { accounts } from '../src/server/services/accounts';
+import { topups } from '../src/server/services/topups';
 
 type Create = (params: Record<string, unknown>, opts: { idempotencyKey: string }) => Promise<unknown>;
 
@@ -95,7 +96,7 @@ test('stops at the daily cap however fast calls spend it', async () => {
 });
 
 test('the webhook credits a charge that settled after its run, once', async () => {
-  const { db, t, messenger } = setup(async (p) => ({ id: 'pi_slow', status: 'processing', amount: p.amount }));
+  const { db, stripe, t, messenger } = setup(async (p) => ({ id: 'pi_slow', status: 'processing', amount: p.amount }));
   await enable(db, 0);
   assert.equal((await t.chargeDue({ messenger, origin })).pending, 1);
   const { id } = (await db.prepare(`SELECT id FROM auto_topups`).first<{ id: string }>())!;
@@ -103,7 +104,9 @@ test('the webhook credits a charge that settled after its run, once', async () =
   assert.equal(await t.settle(pi), true);
   await t.settle(pi);
   assert.equal(await accounts(db).balanceCents('acct_alice'), 2000);
-  await t.refunded(pi);
+  Object.assign(stripe, { checkout: { sessions: { list: async () => ({ data: [] }) } }, invoicePayments: { list: async () => ({ data: [] }) } });
+  Object.assign(stripe.paymentIntents, { retrieve: async () => pi });
+  await topups(db, stripe).refunded('pi_slow');
   assert.equal(await accounts(db).balanceCents('acct_alice'), 0);
 });
 

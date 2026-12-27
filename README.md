@@ -271,7 +271,7 @@ the proposed tool calls, and never executes a tool or places a phone call.
 2. OpenAI: an API key with GPT-Live access.
 3. Stripe: webhook endpoint `https://<host>/webhooks/stripe` for `checkout.session.completed`,
    `checkout.session.async_payment_succeeded`, `invoice.paid`, `customer.subscription.updated`,
-   `customer.subscription.deleted`, `charge.refunded`. The blog's supporter subscriptions arrive on
+   `customer.subscription.deleted`, `charge.refunded`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`. The blog's supporter subscriptions arrive on
    the same endpoint, tagged `app=callbay, kind=supporter` (see `src/server/services/supporters.ts`).
 
 ## Credits

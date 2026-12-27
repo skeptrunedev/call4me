@@ -58,3 +58,20 @@ test('a refunded monthly reload takes back the credits it added, once', async ()
   await service.refunded('pi_initial');
   assert.equal(await ledger.balanceCents('acct_alice'), 0, 'the first invoice, credited at checkout, comes back out too');
 });
+
+// Dec 27, 2026: a customer disputed a $30 monthly reload as fraud and still had the $30 it added to spend.
+test('a dispute takes the credits back while it holds the money, and a win gives them back', async () => {
+  const { service, ledger, invoice } = await setup(true);
+  await service.fulfill('cs_discount');
+  await service.invoicePaid({ ...invoice, id: 'in_renewal', billing_reason: 'subscription_cycle' } as Stripe.Invoice);
+  const dispute = { id: 'du_1', payment_intent: 'pi_renewal' } as Stripe.Dispute;
+  await service.disputeWithdrew(dispute);
+  await service.disputeWithdrew(dispute);
+  assert.equal(await ledger.balanceCents('acct_alice'), 3000);
+  await service.disputeReinstated('du_1');
+  await service.disputeReinstated('du_1');
+  assert.equal(await ledger.balanceCents('acct_alice'), 6000);
+  await service.refunded('pi_initial');
+  await service.disputeWithdrew({ id: 'du_2', payment_intent: 'pi_initial' } as Stripe.Dispute);
+  assert.equal(await ledger.balanceCents('acct_alice'), 3000, 'a refunded payment is not taken back again by its dispute');
+});

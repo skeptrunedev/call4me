@@ -395,17 +395,22 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
       return true;
     },
 
-    /** A refunded auto top-up takes its credits back. False when the PaymentIntent isn't one. */
-    async refunded(pi: Stripe.PaymentIntent): Promise<boolean> {
+    /**
+     * What an auto top-up's PaymentIntent credited (more than it charged when a discount applied),
+     * for services/topups.ts to take back on a refund or dispute; 0 when it credited nothing yet.
+     * Null when the PaymentIntent isn't one.
+     */
+    async credited(pi: Stripe.PaymentIntent): Promise<{ accountId: string; cents: number; key: string; markRefunded: () => Promise<void> } | null> {
       const m = pi.metadata ?? {};
-      if (m.app !== 'callbay' || m.kind !== METADATA_KIND || !m.auto_topup_id || !m.account_id) return false;
-      await db.prepare(`UPDATE auto_topups SET status = 'refunded' WHERE id = ?`).bind(m.auto_topup_id).run();
-      // The credits it added, which are more than it charged when a discount applied.
-      const credit = await db.prepare(`SELECT amount_cents FROM ledger WHERE ref = ?`).bind(`autotopup:${m.auto_topup_id}`).first<{ amount_cents: number }>();
-      if (!credit) return true;
-      await off(m.account_id);
-      await ledger.post(m.account_id, -credit.amount_cents, 'refund', `refund:autotopup:${m.auto_topup_id}`, 'card refund, auto top-up');
-      return true;
+      if (m.app !== 'callbay' || m.kind !== METADATA_KIND || !m.auto_topup_id || !m.account_id) return null;
+      const id = m.auto_topup_id;
+      const credit = await db.prepare(`SELECT amount_cents FROM ledger WHERE ref = ?`).bind(`autotopup:${id}`).first<{ amount_cents: number }>();
+      return {
+        accountId: m.account_id,
+        cents: credit?.amount_cents ?? 0,
+        key: `autotopup:${id}`,
+        markRefunded: async () => void (await db.prepare(`UPDATE auto_topups SET status = 'refunded' WHERE id = ?`).bind(id).run()),
+      };
     },
   };
 }

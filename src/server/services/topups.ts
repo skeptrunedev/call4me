@@ -124,14 +124,52 @@ export async function lifetimePromotion(stripe: Stripe, customer: string): Promi
   return undefined;
 }
 
+/** What a payment added to an account (topups.ts creditOf). */
+type Credit = { accountId: string; cents: number; key: string; what: 'card' | 'USDC'; of?: string; markRefunded?: () => Promise<void> };
+
 export function topups(db: D1Database, stripe: Stripe) {
   const ledger = accounts(db);
 
-  /** Take a refunded payment's credits back, with auto top-up off first: the emptied balance would charge the card again. */
+  /**
+   * Take a refunded or disputed payment's credits back, with auto top-up off first: the emptied
+   * balance would charge the card again. The balance can go below zero when they were spent.
+   */
   async function takeBack(accountId: string, cents: number, ref: string, note: string): Promise<void> {
     await autoTopups(db, stripe).off(accountId);
     await ledger.post(accountId, -cents, 'refund', ref, note);
   }
+
+  /**
+   * The credits a payment added and the account they went to, with the key its refund and dispute
+   * entries are posted under: a one-time top-up (card, or USDC over x402), an auto top-up, or a
+   * monthly reload's invoice, the first one included, which is paid without a Checkout session.
+   * Null for a payment that added none.
+   */
+  async function creditOf(paymentIntentId: string): Promise<Credit | null> {
+    const s = (await stripe.checkout.sessions.list({ payment_intent: paymentIntentId, limit: 1 })).data[0];
+    if (s) {
+      const topup = await db.prepare(`SELECT * FROM topups WHERE stripe_session_id = ?`).bind(s.id).first<TopupRow>();
+      if (!topup?.account_id) return null;
+      const markRefunded = async () => void (await db.prepare(`UPDATE topups SET status = 'refunded' WHERE id = ?`).bind(topup.id).run());
+      return { accountId: topup.account_id, cents: topup.amount_cents, key: s.id, what: 'card', markRefunded };
+    }
+    const paid = (await stripe.invoicePayments.list({ payment: { type: 'payment_intent', payment_intent: paymentIntentId }, limit: 1 })).data[0];
+    if (paid) {
+      // The ledger knows where the invoice's credits went and how many (fulfill and invoicePaid post them under its id).
+      const invoiceId = typeof paid.invoice === 'string' ? paid.invoice : paid.invoice.id;
+      const credit = await db.prepare(`SELECT account_id, amount_cents FROM ledger WHERE ref = ?`).bind(`invoice:${invoiceId}`).first<{ account_id: string; amount_cents: number }>();
+      return credit && { accountId: credit.account_id, cents: credit.amount_cents, key: `invoice:${invoiceId}`, what: 'card', of: 'monthly reload' };
+    }
+    const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
+    const auto = await autoTopups(db, stripe).credited(pi);
+    if (auto) return { ...auto, what: 'card', of: 'auto top-up' };
+    // x402 purchases have no Checkout session; their PaymentIntent names the account and transaction (services/x402.ts).
+    const m = pi.metadata ?? {};
+    if (m.app === 'callbay' && m.x402 === '1' && m.account_id && m.transaction) return { accountId: m.account_id, cents: pi.amount, key: `x402:${m.transaction}`, what: 'USDC' };
+    return null;
+  }
+
+  const noteFor = (c: Credit, event: string) => `${c.what} ${event}${c.of ? `, ${c.of}` : ''}`;
 
   async function attach(account: Account, customerId: string | null): Promise<void> {
     if (customerId) await db.prepare(`UPDATE accounts SET stripe_customer_id = COALESCE(stripe_customer_id, ?) WHERE id = ?`).bind(customerId, account.id).run();
@@ -349,32 +387,30 @@ export function topups(db: D1Database, stripe: Stripe) {
     /** Stop every monthly reload now. Credits already loaded stay. */
     stopReload: (accountId: string) => cancelReloads(accountId, null, true),
 
-    /**
-     * A refunded payment takes its credits back out: a one-time top-up (card, or USDC over x402), or
-     * a monthly reload's invoice, the first one included, which is paid without a Checkout session.
-     */
+    /** A refunded payment takes its credits back out. Stripe refuses refunds while a dispute is open. */
     async refunded(paymentIntentId: string): Promise<void> {
-      const s = (await stripe.checkout.sessions.list({ payment_intent: paymentIntentId, limit: 1 })).data[0];
-      if (!s) {
-        const paid = (await stripe.invoicePayments.list({ payment: { type: 'payment_intent', payment_intent: paymentIntentId }, limit: 1 })).data[0];
-        if (paid) {
-          // The ledger knows where the invoice's credits went and how many (fulfill and invoicePaid post them under its id).
-          const invoiceId = typeof paid.invoice === 'string' ? paid.invoice : paid.invoice.id;
-          const credit = await db.prepare(`SELECT account_id, amount_cents FROM ledger WHERE ref = ?`).bind(`invoice:${invoiceId}`).first<{ account_id: string; amount_cents: number }>();
-          if (credit) await takeBack(credit.account_id, credit.amount_cents, `refund:invoice:${invoiceId}`, 'card refund, monthly reload');
-          return;
-        }
-        // x402 purchases have no Checkout session; their PaymentIntent names the account and transaction (services/x402.ts).
-        const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
-        if (await autoTopups(db, stripe).refunded(pi)) return;
-        const m = pi.metadata ?? {};
-        if (m.app === 'callbay' && m.x402 === '1' && m.account_id && m.transaction) await takeBack(m.account_id, pi.amount, `refund:x402:${m.transaction}`, 'USDC refund');
-        return;
-      }
-      const topup = await db.prepare(`SELECT * FROM topups WHERE stripe_session_id = ?`).bind(s.id).first<TopupRow>();
-      if (!topup?.account_id) return;
-      await db.prepare(`UPDATE topups SET status = 'refunded' WHERE id = ?`).bind(topup.id).run();
-      await takeBack(topup.account_id, topup.amount_cents, `refund:${s.id}`, 'card refund');
+      const c = await creditOf(paymentIntentId);
+      if (!c) return;
+      await c.markRefunded?.();
+      if (c.cents) await takeBack(c.accountId, c.cents, `refund:${c.key}`, noteFor(c, 'refund'));
+    },
+
+    /**
+     * When a dispute withdraws a payment's money, its credits come out too, so they can't be spent
+     * while the bank holds it: a customer who disputed a $30 monthly reload as fraud still had the
+     * $30 it added. Inquiries withdraw nothing, and credits a refund already took stay out once.
+     */
+    async disputeWithdrew(dispute: Stripe.Dispute): Promise<void> {
+      const pi = typeof dispute.payment_intent === 'string' ? dispute.payment_intent : dispute.payment_intent?.id;
+      const c = pi ? await creditOf(pi) : null;
+      if (!c?.cents || (await db.prepare(`SELECT 1 FROM ledger WHERE ref = ?`).bind(`refund:${c.key}`).first())) return;
+      await takeBack(c.accountId, c.cents, `dispute:${dispute.id}`, noteFor(c, 'dispute'));
+    },
+
+    /** A dispute we won gives back what its withdrawal took. */
+    async disputeReinstated(disputeId: string): Promise<void> {
+      const taken = await db.prepare(`SELECT account_id, amount_cents FROM ledger WHERE ref = ?`).bind(`dispute:${disputeId}`).first<{ account_id: string; amount_cents: number }>();
+      if (taken) await ledger.post(taken.account_id, -taken.amount_cents, 'adjustment', `dispute:${disputeId}:won`, 'dispute won, credits back');
     },
   };
 }
