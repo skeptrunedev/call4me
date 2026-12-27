@@ -1,34 +1,38 @@
 /**
- * Which countries the phone carrier rates calls to, and what calls to the countries opened on
- * Dec 27, 2026 cost, from its public price list. Writes src/server/lib/carrier-prices.ts.
+ * What calls to each country cost, from the phone carrier's public price list. Writes
+ * src/server/lib/carrier-prices.ts.
  *
  *   npm run destination-prices
  *
- * The price rule is lib/rates.ts's: 1.5x what reaching the country costs us, plus $0.002 Call
- * Control and $0.05 GPT-Live a minute, rounded up to 5c. What it costs us is the country's highest
- * landline or mobile rate that the outbound profile accepts (telnyx.ts MAX_DESTINATION_RATE; the
- * carrier refuses dearer ones) from any caller ID the call may go out from: a US one, or one in the
- * country (the list's 'local' rates, sometimes dearer). So no call there is billed at a loss.
- * Freephone, premium, shared-cost and other special-service rows are left out: lib/phone.ts refuses
- * most of those before dialing. Countries this leaves at or under the standard price get no price.
- * Destinations callable before Dec 27 (home +1 numbers, lib/coverage.ts FROM_HOME, and the ones
- * priced by hand in lib/rates.ts from the carrier's records of real calls) keep their prices, and
- * so do calls from a number in a country whose numbers were sold before then (services/numbers.ts
- * COUNTRIES; services/dialer.ts pricePerMinuteTo): those are priced for a US caller ID only.
+ * The carrier rates a call by the number called and the caller ID it goes out from: a US caller ID
+ * gets the list's plain rates, and some caller IDs get their own ('local' ones from the country
+ * called, EEA ones calling the EEA, and other prefix lists). Each of those groups is a deck here.
+ * Its price is lib/rates.ts's rule: 1.5x the dearest rate in the deck that the outbound profile
+ * accepts (telnyx.ts MAX_DESTINATION_RATE; the carrier refuses dearer ones), plus $0.002 Call
+ * Control and $0.05 GPT-Live a minute, rounded up to 5c, never under the standard price. It is
+ * worked out three times, for the kinds of number lib/phone.ts numberKind tells apart: landlines
+ * (the deck's rows that name no mobile, roaming or VoIP network), mobiles (those and the mobile and
+ * roaming rows, since a mobile prefix no row names is billed at the country's plain rate) and any
+ * other number (every row: VoIP, freephone, special-service and other non-geographic ones too). A
+ * Belgian landline costs us $0.08/min at most and a Belgian mobile up to $0.62, and a UK mobile
+ * $0.23 where a UK VoIP number costs $0.49. So no call is billed at a loss, and landlines aren't
+ * billed as mobiles. A deck missing landline or mobile rows takes those from the plain rates.
+ * Premium, shared-cost, personal, paging and voicemail rows are left out: lib/phone.ts refuses
+ * those numbers before dialing. The US and Canada stay at the standard price, which covers them.
  *
  * The list is the one telnyx.com/pricing/elastic-sip shows (telnyx.com/pricing.md); it needs no key.
  */
 import { writeFileSync } from 'node:fs';
-import { FROM_HOME } from '../src/server/lib/coverage';
-import { HOME_COUNTRIES } from '../src/server/lib/phone';
-import { COUNTRIES } from '../src/server/services/numbers';
-import { MEASURED_PRICE_CENTS } from '../src/server/lib/rates';
 import { MAX_DESTINATION_RATE } from '../src/server/lib/telnyx';
 
 const FEED = 'https://api.telnyx.com/v2/pricing/products/elastic-sip-outbound';
 const STANDARD_CENTS = 25;
 const PER_MINUTE_FEES = 0.002 + 0.05;
-const SPECIAL = /special|freephone|toll-free|shared|premium|personal|universal access|satellite|ngn|audiotext|paging|voicemail/i;
+/** Rows for numbers lib/phone.ts never dials. */
+const REFUSED = /premium|shared|personal|paging|voicemail/i;
+const MOBILE = /mobile|roaming/i;
+/** Rows for numbers neither a landline nor a mobile, billed only as numberKind's 'other'. */
+const OTHER = /nomadic|voip|special|freephone|toll-free|universal access|satellite|ngn|ngcs|short code|non geographic|audiotext/i;
 /**
  * Places the price list rates under another country's code, because they share its numbering plan:
  * the Caribbean Netherlands and Curaçao (+599, the list's old AN, which the outbound profile
@@ -53,44 +57,52 @@ async function feed(): Promise<{ rows: Row[]; updated: string }> {
 }
 
 const { rows, updated } = await feed();
-type Cost = { rate: number; row: string };
-/** Each country's dearest rate the profile accepts, from a US caller ID (`us`) or one there (`local`). */
-const highest = (origin: 'us' | 'local') => {
-  const costs = new Map<string, Cost>();
-  for (const r of rows) {
-    // A null origination list is the rate for any caller ID, ours (+1) included. Prefix lists
-    // (EEA and UK callers) are rates our numbers there get, priced in lib/rates.ts by hand.
-    if (r.origination_prefixes !== (origin === 'us' ? null : 'local') || SPECIAL.test(r.description)) continue;
-    const rate = Number(r.rate);
-    if (!(rate <= MAX_DESTINATION_RATE)) continue;
-    const top = costs.get(r.iso);
-    if (!top || rate > top.rate) costs.set(r.iso, { rate, row: r.description });
-  }
-  for (const [place, listedAs] of Object.entries(PRICED_AS)) {
-    const cost = costs.get(listedAs);
-    if (cost) costs.set(place, cost);
-  }
-  costs.delete('AN');
-  return costs;
-};
-const costs = highest('us');
-const local = highest('local');
-/** What a call to `iso` may cost us: from a number there too, unless those keep their old price. */
-const costOf = (iso: string): Cost => {
-  const us = costs.get(iso)!;
-  const there = iso in COUNTRIES ? undefined : local.get(iso);
-  return there && there.rate > us.rate ? { rate: there.rate, row: `${there.row}, from a number there` } : us;
-};
+const cents = (rate: number) => Math.max(STANDARD_CENTS, Math.ceil(Math.round((1.5 * rate + PER_MINUTE_FEES) * 1e4) / 500) * 5);
+const top = (rates: number[]) => (rates.length ? Math.max(...rates) : null);
 
-const rated = [...costs.keys()].filter((iso) => /^[A-Z]{2}$/.test(iso)).sort();
-const priced = rated
-  .filter((iso) => !HOME_COUNTRIES.has(iso) && !FROM_HOME.has(iso) && !(iso in MEASURED_PRICE_CENTS))
-  .map((iso) => ({ iso, ...costOf(iso), cents: Math.ceil(Math.round((1.5 * costOf(iso).rate + PER_MINUTE_FEES) * 1e4) / 500) * 5 }))
-  .filter((p) => p.cents > STANDARD_CENTS);
+/** Each country's rows the profile accepts, by deck: '' for the plain rates, 'local', or a prefix list. */
+const decks = new Map<string, Map<string, Row[]>>();
+for (const r of rows) {
+  if (REFUSED.test(r.description) || !(Number(r.rate) <= MAX_DESTINATION_RATE)) continue;
+  const from = r.origination_prefixes === null ? '' : r.origination_prefixes === 'local' ? 'local' : r.origination_prefixes.split(',').map((p) => p.trim()).filter(Boolean).sort().join(',');
+  const country = decks.get(r.iso) ?? new Map<string, Row[]>();
+  country.set(from, [...(country.get(from) ?? []), r]);
+  decks.set(r.iso, country);
+}
+for (const [place, listedAs] of Object.entries(PRICED_AS)) if (decks.has(listedAs)) decks.set(place, decks.get(listedAs)!);
+decks.delete('AN');
 
-const wrap = (items: string[], per: number) => {
+type Deck = { from: string; landline: number; mobile: number; other: number; why: string };
+const priced = new Map<string, Deck[]>();
+for (const [iso, byFrom] of decks) {
+  if (!/^[A-Z]{2}$/.test(iso) || iso === 'US' || iso === 'CA') continue;
+  const plain = byFrom.get('') ?? [];
+  const rates = (rs: Row[], kind: RegExp | null) =>
+    rs.filter((r) => (kind === OTHER ? OTHER.test(r.description) : !OTHER.test(r.description) && (kind ? kind.test(r.description) : !MOBILE.test(r.description)))).map((r) => Number(r.rate));
+  // A deck's rates of one kind, else the plain deck's: a caller ID the carrier lists no such rows for pays those.
+  const of = (rs: Row[], kind: RegExp | null) => top(rates(rs, kind)) ?? top(rates(plain, kind)) ?? 0;
+  const list: Deck[] = [];
+  for (const [from, rs] of byFrom) {
+    const landline = of(rs, null);
+    const mobile = Math.max(landline, of(rs, MOBILE));
+    const other = Math.max(mobile, of(rs, OTHER));
+    const dearest = rs.reduce((a, b) => (Number(b.rate) > Number(a.rate) ? b : a));
+    list.push({ from, landline: cents(landline), mobile: cents(mobile), other: cents(other), why: `$${dearest.rate}/min: ${dearest.description}` });
+  }
+  const base = list.find((d) => d.from === '') ?? { from: '', landline: STANDARD_CENTS, mobile: STANDARD_CENTS, other: STANDARD_CENTS, why: 'no plain rates' };
+  // Only what differs from the standard price: the plain deck when it does, and any other deck
+  // priced unlike it (a caller ID that the carrier charges less, or more).
+  const same = (a: Deck, b: Deck) => a.landline === b.landline && a.mobile === b.mobile && a.other === b.other;
+  const kept = list.filter((d) => (d.from === '' ? d.other > STANDARD_CENTS : !same(d, base)));
+  if (kept.length) priced.set(iso, kept.sort((a, b) => (a.from === '' ? -1 : b.from === '' ? 1 : a.from.localeCompare(b.from))));
+}
+
+const rated = [...decks.keys()].filter((iso) => /^[A-Z]{2}$/.test(iso) && decks.get(iso)!.has('')).sort();
+const lists = [...new Set([...priced.values()].flat().map((d) => d.from).filter((f) => f && f !== 'local'))].sort();
+const listName = (from: string) => (from === '' ? 'null' : from === 'local' ? "'local'" : `L${lists.indexOf(from)}`);
+const wrap = (items: string[], per: number, indent = '  ') => {
   const lines: string[] = [];
-  for (let i = 0; i < items.length; i += per) lines.push(`  ${items.slice(i, i + per).join(', ')},`);
+  for (let i = 0; i < items.length; i += per) lines.push(`${indent}${items.slice(i, i + per).join(', ')},`);
   return lines.join('\n');
 };
 writeFileSync(
@@ -104,13 +116,23 @@ ${wrap(rated.map((iso) => `'${iso}'`), 16)}
 ]);
 
 /**
- * Cents a minute for calls to the countries opened on Dec 27, 2026 that cost more to reach than
- * the standard price covers (lib/rates.ts).
+ * Cents a minute for a call from a caller ID in \`from\`: null for any caller ID the carrier has no
+ * deck of its own for (a US one among them), 'local' for one in the country called, else the
+ * calling codes of the caller IDs the carrier rates that way. One price per kind of number called
+ * (lib/phone.ts numberKind): a landline, a mobile, or any other.
  */
-export const CARRIER_PRICE_CENTS: Readonly<Record<string, number>> = {
-${wrap(priced.map((p) => `${p.iso}: ${p.cents}`), 12)}
+export type Deck = { from: null | 'local' | readonly string[]; landline: number; mobile: number; other: number };
+
+${lists.map((l, i) => `const L${i} = [${l.split(',').map((p) => `'${p}'`).join(', ')}];`).join('\n')}
+
+/**
+ * Every destination whose price isn't the standard one for some caller ID: its plain deck first,
+ * when that one isn't the standard price, then the decks priced unlike it.
+ */
+export const CARRIER_PRICES: Readonly<Record<string, readonly Deck[]>> = {
+${[...priced].map(([iso, ds]) => `  ${iso}: [${ds.map((d) => `{ from: ${listName(d.from)}, landline: ${d.landline}, mobile: ${d.mobile}, other: ${d.other} }`).join(', ')}],`).join('\n')}
 };
 `,
 );
-console.log(`${rated.length} countries rated, ${priced.length} of those opened Dec 27 priced above ${STANDARD_CENTS}c; list of ${updated}`);
-for (const p of priced) console.log(`${p.iso} ${p.cents}c  ($${p.rate}/min: ${p.row})`);
+console.log(`${rated.length} countries rated, ${priced.size} with a price of their own; list of ${updated}`);
+for (const [iso, ds] of priced) for (const d of ds) console.log(`${iso} ${d.from === '' ? 'us' : d.from === 'local' ? 'local' : `list ${listName(d.from)}`} landline ${d.landline}c mobile ${d.mobile}c other ${d.other}c  (${d.why})`);

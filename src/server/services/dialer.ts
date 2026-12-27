@@ -2,7 +2,7 @@ import { newId, now } from '../lib/ids';
 import type { Idempotency } from '../lib/idempotency';
 import { hmacHex } from '../lib/keys';
 import { callingCode, checkDialable, type PhoneCheck } from '../lib/phone';
-import { DESTINATION_PRICE_CENTS, MEASURED_PRICE_CENTS, zdrPrice } from '../lib/rates';
+import { destinationPrice, zdrPrice } from '../lib/rates';
 import { callEnded, telnyx, TelnyxError } from '../lib/telnyx';
 import { backOfficeInstructions, callInstructions, inboundBackOfficeInstructions, inboundInstructions } from '../voice/prompt';
 import { numbersToRead } from '../voice/number-guard';
@@ -11,8 +11,7 @@ import type { SessionSetup } from '../voice/session';
 import { sessionFor } from '../voice/stub';
 import type { Voice } from '../voice/voices';
 import { accounts, fundsOf, type Account } from './accounts';
-import { answeringAccountId, COUNTRIES, NumberError, numbers, ringablePhone } from './numbers';
-import { EEA } from '../lib/coverage';
+import { answeringAccountId, NumberError, numbers, ringablePhone } from './numbers';
 import { profileOf, profiles } from './profiles';
 import { accentOf, answeringInstructionsOf, assistantNameOf, namePronunciationOf, voiceOf, type Profile, type Surface } from './intake';
 import { calls, CallError, LIMITS, likelyTask, localTimeIn, openTaskOf, SECRET_MASK, todayUtc, zdrOf, type Brief, type CallRow, type OfferedTask, type Outcome, type PlaceCallInput, type TaskInFull } from './calls';
@@ -41,19 +40,14 @@ const droppedFromAbroad = (own: string, to: Extract<PhoneCheck, { ok: true }>) =
 export const pricePerMinute = (env: Env) => Number(env.PRICE_PER_MINUTE_CENTS || 25);
 
 /**
- * What a call to `to` costs per minute: its destination's own price (lib/rates.ts), else the
- * standard one. A dearer EEA destination is the standard price from an EEA caller ID (`from`),
- * which the carrier charges at the local rate.
+ * What a call to `to` costs per minute from caller ID `from` (none yet: the free US number): its
+ * destination's own price for that caller ID and kind of number (lib/rates.ts), else the standard one.
  */
 export function pricePerMinuteTo(env: Env, to: string, from?: string | null): number {
   const p = checkDialable(to);
   if (!p.ok) return pricePerMinute(env);
   const origin = from ? checkDialable(from) : null;
-  if (EEA.has(p.country) && origin?.ok && EEA.has(origin.country)) return pricePerMinute(env);
-  // Calls from a number in a country whose numbers were sold before every country was opened (Dec 27)
-  // cost what they did then; the price list's price there (lib/carrier-prices.ts) is for a US caller ID.
-  if (origin?.ok && origin.country === p.country && p.country in COUNTRIES) return MEASURED_PRICE_CENTS[p.country] || pricePerMinute(env);
-  return DESTINATION_PRICE_CENTS[p.country] || pricePerMinute(env);
+  return destinationPrice(p, origin?.ok ? origin : null) ?? pricePerMinute(env);
 }
 
 /**

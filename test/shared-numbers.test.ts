@@ -42,9 +42,13 @@ test('any account calls any country the carrier connects, China at its own price
   assert.equal(placesCallsTo('RU'), true);
   assert.equal(placesCallsTo('KP'), false);
   assert.equal(pricePerMinuteTo(env, shop.e164, '+15732851172'), 115);
-  // Opened Dec 27 at the carrier's price from a US caller ID, the standard price from a number there.
+  // Opened Dec 27 at the carrier's price for the caller ID and the kind of number called, so no call
+  // is billed at a loss: a Belgian mobile costs more than a landline from a US number, and the
+  // standard price from a Dutch one.
   assert.ok(pricePerMinuteTo(env, '+74959379797', '+15732851172') > 25);
-  assert.equal(pricePerMinuteTo(env, business.e164, SHARED), 25);
+  assert.equal(pricePerMinuteTo(env, '+3225551234', '+15732851172'), 25);
+  assert.ok(pricePerMinuteTo(env, '+32470123456', '+15732851172') > 25);
+  assert.equal(pricePerMinuteTo(env, '+32470123456', '+31201234567'), 25);
   assert.equal(await ringablePhone(db, 'acct_bob', '+86 189 1891 0000'), null);
   assert.equal(await ringablePhone(db, 'acct_bob', '+65 9123 4567'), '+6591234567');
   // Opened Dec 27, a Turkish phone joins only for an account with a number there (that leg isn't

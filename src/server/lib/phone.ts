@@ -63,6 +63,15 @@ function checkAbroad(plus: string): PhoneCheck {
   return { ok: true, e164: parsed.number, country: parsed.country, home: false };
 }
 
+/**
+ * Which of the carrier's prices a number is called at (lib/rates.ts destinationPrice): a landline, a
+ * mobile, or anything else (VoIP, a number that could be either, one of unknown kind).
+ */
+export function numberKind(e164: string): 'landline' | 'mobile' | 'other' {
+  const type = parsePhoneNumberFromString(e164)?.getType();
+  return type === 'FIXED_LINE' ? 'landline' : type === 'MOBILE' ? 'mobile' : 'other';
+}
+
 /** The digits of a number as someone could read it out: with its country code, and as dialed at home. +442071234567 -> 442071234567, 02071234567 */
 export function phoneDigitForms(e164: string): string[] {
   const national = parsePhoneNumberFromString(e164)?.formatNational().replace(/\D/g, '');

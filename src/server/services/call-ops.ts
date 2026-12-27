@@ -1,4 +1,4 @@
-import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
+import { LISTED_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { checkDialable, formatPhone } from '../lib/phone';
 import { sessionFor } from '../voice/stub';
 import { accounts, dollars, type Account } from './accounts';
@@ -184,8 +184,10 @@ export async function balanceView(env: Env, account: Account) {
     balance: dollars(balance),
     balance_cents: balance,
     price_per_minute: dollars(price),
-    // Destinations billed at their own price instead (the UAE, Japan).
-    price_per_minute_by_country: Object.fromEntries(Object.entries(DESTINATION_PRICE_CENTS).map(([c, cents]) => [c, dollars(zdrPrice(cents, account.zdr))])),
+    // Destinations billed at their own price instead from the free US number (the UAE, Japan): a
+    // mobile's, and a landline's where it's less.
+    price_per_minute_by_country: Object.fromEntries(Object.entries(LISTED_PRICE_CENTS).map(([c, p]) => [c, dollars(zdrPrice(p.mobile, account.zdr))])),
+    landline_price_per_minute_by_country: Object.fromEntries(Object.entries(LISTED_PRICE_CENTS).filter(([, p]) => p.landline < p.mobile).map(([c, p]) => [c, dollars(zdrPrice(p.landline, account.zdr))])),
     zero_data_retention: account.zdr === 1,
     answers_incoming_calls: account.answer_calls !== 0,
     // Unmetered: calls are never held back for credits, so there is no count of minutes left.

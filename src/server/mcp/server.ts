@@ -6,7 +6,7 @@ import { accounts, dollars, type Account } from '../services/accounts';
 import { CallError, LIMITS } from '../services/calls';
 import { answerQuestion, balanceView, usageView, categoriesView, connectPerson, followCall, followedView, hangUp, listCalls, profileView, requirementsView, saveProfile, steerCall, callView, type CallView } from '../services/call-ops';
 import { callPrice, placeCall, pricePerMinute } from '../services/dialer';
-import { DESTINATION_PRICE_CENTS, MEASURED_PRICE_CENTS, zdrPrice } from '../lib/rates';
+import { DESTINATION_PRICE_CENTS, heldPrices, LISTED_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { CALLING_COVERAGE } from '../lib/coverage';
 import { parseAmountCents, topups, TopupError } from '../services/topups';
 import { autoTopupOf, autoTopups, checkoutOffer, DEFAULT_TERMS, parseBelowCents, termsText } from '../services/auto-topups';
@@ -21,7 +21,7 @@ import { textAccess } from '../services/text-access';
 import { webhookAccess } from '../services/webhook-access';
 import { recordingDescription, recordingInput, recordingOutput } from '../lib/recording-schema';
 import { buyNumberDescription, buyNumberInput, listNumbersDescription, numbersOutput, ownNumberInput, releaseNumberDescription, releaseNumberInput, removeOwnNumberDescription, verifyNumberDescription, verifyNumberInput } from '../lib/number-schema';
-import { COUNTRIES, NumberError, numbers, type NumberView, type OwnNumberView, type PendingNumberView } from '../services/numbers';
+import { NumberError, numbers, type NumberView, type OwnNumberView, type PendingNumberView } from '../services/numbers';
 import { getCallRecordings } from '../services/recordings';
 import { scheduledCalls, scheduledText, scheduledView, type ScheduledInput } from '../services/scheduled';
 import { errorText } from '../lib/errors';
@@ -697,13 +697,15 @@ function registerPurchaseTools(server: McpServer, deps: McpDeps, guard: (fn: () 
       guard(async () => {
         const n = numbers(env);
         const [owned, pending, own, countries] = await Promise.all([n.views(account.id), n.pendingViews(account.id), n.ownViews(account.id), n.offers()]);
+        const rate = (cents: number) => `${dollars(zdrPrice(cents, account.zdr))}/min`;
+        const prices = (p: { landline: number; mobile: number }) => (p.landline < p.mobile ? `${rate(p.landline)} landlines, ${rate(p.mobile)} mobiles` : rate(p.mobile));
         const text = [
           owned.length ? `your numbers:\n${owned.map((v) => `- ${numberText(v)}`).join('\n')}` : 'no numbers yet: the free US number is bought on the first call.',
           ...(account.answer_calls === 0 ? [INCOMING_OFF] : []),
           ...(pending.length ? [`paid for, waiting on the carrier's approval (they activate by themselves and can't place calls until then):\n${pending.map((v) => `- ${pendingText(v)}`).join('\n')}`] : []),
           ...(own.length ? [`the user's own numbers (calls use one only when from names it):\n${own.map((v) => `- ${ownNumberText(v)}`).join('\n')}`] : []),
-          `calling rates: ${dollars(zdrPrice(pricePerMinute(env), account.zdr))}/min unless noted; ${Object.entries(DESTINATION_PRICE_CENTS).map(([country, cents]) => `${country} ${dollars(zdrPrice(cents, account.zdr))}/min`).join(', ')}. Calls to an EEA country (such as GR) from an EEA number on the account (such as NL; not GB) are ${dollars(zdrPrice(pricePerMinute(env), account.zdr))}/min. Calls to ${Object.keys(COUNTRIES).filter((c) => !(c in MEASURED_PRICE_CENTS) && c in DESTINATION_PRICE_CENTS).join(', ')} from a number the account holds there are ${dollars(zdrPrice(pricePerMinute(env), account.zdr))}/min too.${account.zdr === 1 ? ' Zero data retention is on, so these are already 1.5x, and each call\'s brief, transcript, outcome and recording are deleted an hour after it ends.' : ''}`,
-          `countries (number price today, then monthly; calls there cost ${dollars(zdrPrice(pricePerMinute(env), account.zdr))}/min unless noted):\n${countries.map((c) => `- ${c.country} ${c.name} (${c.type}): ${c.available ? `${c.price}, then ${c.monthly}/month${DESTINATION_PRICE_CENTS[c.country] ? `; calls ${dollars(zdrPrice(DESTINATION_PRICE_CENTS[c.country]!, account.zdr))}/min` : ''}` : c.reason}`).join('\n')}`,
+          `calling rates from the free US number: ${rate(pricePerMinute(env))} unless noted; ${Object.entries(LISTED_PRICE_CENTS).map(([country, p]) => `${country} ${prices(p)}`).join(', ')}. VoIP and other numbers that are neither a landline nor a mobile can cost more, up to ${rate(Math.max(...Object.values(DESTINATION_PRICE_CENTS)))}. Calls from a number the account holds in the country called, or from a European number to Europe, often cost less: each call's price is in its place_call result.${account.zdr === 1 ? ' Zero data retention is on, so these are already 1.5x, and each call\'s brief, transcript, outcome and recording are deleted an hour after it ends.' : ''}`,
+          `countries (number price today, then monthly; calls from the number to its country cost ${rate(pricePerMinute(env))} unless noted):\n${countries.map((c) => `- ${c.country} ${c.name} (${c.type}): ${c.available ? `${c.price}, then ${c.monthly}/month${heldPrices(c.country) ? `; calls ${prices(heldPrices(c.country)!)}` : ''}` : c.reason}`).join('\n')}`,
         ].join('\n\n');
         // Without own or pending numbers, exactly the shape clients cached before either existed.
         return ok(text, { numbers: owned, ...(pending.length ? { pending_numbers: pending } : {}), ...(own.length ? { own_numbers: own } : {}), countries });

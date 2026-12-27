@@ -9,7 +9,7 @@ import type { callView, UsageView } from '../services/call-ops';
 import { dollars, type Account } from '../services/accounts';
 import type { CountryOffer, NumberView, OwnNumberView, PendingNumberView } from '../services/numbers';
 import { FREE_NUMBER_SWAP_DAYS, IDLE_FREE_NUMBER_DAYS } from '../lib/number-schema';
-import { DESTINATION_PRICE_CENTS } from '../lib/rates';
+import { heldPrices } from '../lib/rates';
 import { PROFILE_FIELDS, type Profile, type ProfileKey } from '../services/intake';
 import { DEFAULT_VOICE, VOICE_ACCENTS, VOICES } from '../voice/voices';
 import { MIN_TOPUP_CENTS, type Reload } from '../services/topups';
@@ -18,6 +18,12 @@ import { CopyBlock, Layout } from './layout';
 import { CallOnboarding } from './onboarding';
 import type { CallFormDraft } from '../lib/call-form';
 import { CallForm, type CallFormCategory } from './call-form';
+
+/** "; calls $0.25/min landlines, $0.55/min mobiles": what calls from a number in `country` to it cost, where that isn't the standard price. */
+const callsThere = (country: string) => {
+  const p = heldPrices(country);
+  return !p ? '' : p.landline < p.mobile ? `; calls ${dollars(p.landline)}/min landlines, ${dollars(p.mobile)}/min mobiles` : `; calls ${dollars(p.mobile)}/min`;
+};
 
 type CallView = ReturnType<typeof callView>;
 type Recording = z.infer<typeof recordingOutput>['recordings'][number];
@@ -282,7 +288,7 @@ export const AccountPage: FC<{
       <select id="country" name="country">
         {p.offers.map((o) => (
           <option value={o.country} disabled={!o.available}>
-            {o.name} ({o.type.replace('_', ' ')}): {o.available ? `${o.price} now, then ${o.monthly}/month${DESTINATION_PRICE_CENTS[o.country] ? `; calls ${dollars(DESTINATION_PRICE_CENTS[o.country]!)}/min` : ''}` : o.reason}
+            {o.name} ({o.type.replace('_', ' ')}): {o.available ? `${o.price} now, then ${o.monthly}/month${callsThere(o.country)}` : o.reason}
           </option>
         ))}
       </select>{' '}

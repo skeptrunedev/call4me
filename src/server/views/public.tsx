@@ -6,7 +6,7 @@ import { MAX_TOPUP_CENTS, MIN_TOPUP_CENTS } from '../services/topups';
 import { DEFAULT_TERMS, MAX_PER_DAY, termsText, type AutoTopupTerms } from '../services/auto-topups';
 import { AutoTopupNote, FoundViaForm, MonthlyBox } from './account';
 import { accountPath, CHATGPT_PLUGIN_URL, PAGES, SITE, SITE_PITCH } from '../lib/pages';
-import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
+import { DESTINATION_PRICE_CENTS, LISTED_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { EMBARGOED } from '../lib/coverage';
 import { CopyBlock, Layout } from './layout';
 import { STUDENT_CREDIT_DOLLARS } from './students';
@@ -42,11 +42,22 @@ const embargoedPlaces = () => new Intl.ListFormat('en', { type: 'conjunction' })
 /** "calls to some countries cost more, up to $1.30/min": destinations billed above the standard rate (lib/rates.ts), in short. */
 export const pricierDestinations = () => `calls to some countries cost more, up to ${dollars(Math.max(...Object.values(DESTINATION_PRICE_CENTS)))}/min`;
 
-/** Every destination billed above the standard rate, grouped by price, cheapest first. */
+/**
+ * Every destination whose mobiles are billed above the standard rate from the free US number,
+ * grouped by that price, cheapest first, each with its landline price where that's lower.
+ */
 const destinationRates = () => {
-  const byPrice = new Map<number, string[]>();
-  for (const [country, cents] of Object.entries(DESTINATION_PRICE_CENTS)) byPrice.set(cents, [...(byPrice.get(cents) ?? []), placeName(country)]);
-  return [...byPrice].sort(([a], [b]) => a - b).map(([cents, places]) => ({ price: `${dollars(cents)}/min`, places: places.sort().join(', ') }));
+  const byPrice = new Map<number, { place: string; landline: number }[]>();
+  for (const [country, p] of Object.entries(LISTED_PRICE_CENTS)) byPrice.set(p.mobile, [...(byPrice.get(p.mobile) ?? []), { place: placeName(country), landline: p.landline }]);
+  return [...byPrice]
+    .sort(([a], [b]) => a - b)
+    .map(([cents, places]) => ({
+      price: `${dollars(cents)}/min`,
+      places: places
+        .sort((a, b) => a.place.localeCompare(b.place))
+        .map((p) => (p.landline < cents ? `${p.place} (landlines ${dollars(p.landline)})` : p.place))
+        .join(', '),
+    }));
 };
 
 /** Short, everyday calls that show the whole idea in a listen: what you asked, then the call. */
@@ -683,8 +694,8 @@ export const PricingPage: FC<{ signedIn: boolean; pricePerMinuteCents: number }>
 
       <h2 id="countries">countries</h2>
       <p>
-        call4me calls every country our phone carrier connects, except {embargoedPlaces()}. calls cost {dollars(pricePerMinuteCents)}/min, the us, canada and
-        europe included, except to these countries:
+        call4me calls every country our phone carrier connects, except {embargoedPlaces()}. calls cost {dollars(pricePerMinuteCents)}/min, the us and canada
+        included, except to these countries, where a call from your free us number to a mobile costs:
       </p>
       <ul>
         {destinationRates().map((r) => (
@@ -693,6 +704,11 @@ export const PricingPage: FC<{ signedIn: boolean; pricePerMinuteCents: number }>
           </li>
         ))}
       </ul>
+
+      <p>
+        voip and other numbers that are neither a landline nor a mobile can cost more, up to {dollars(Math.max(...Object.values(DESTINATION_PRICE_CENTS)))}/min. calls from a number you
+        hold in the country, or from a european number to europe, often cost less. your agent is told each call's price when it places it.
+      </p>
 
       <p><a href="/#buy">load credits</a> or <a href="/mcp">install call4me in your agent</a>.</p>
     </Layout>

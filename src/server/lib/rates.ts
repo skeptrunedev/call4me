@@ -1,38 +1,93 @@
-import { CARRIER_PRICE_CENTS } from './carrier-prices';
+import { CARRIER_PRICES, type Deck } from './carrier-prices';
+import { getCountryCallingCode, type CountryCode } from 'libphonenumber-js/max';
+import { numberKind } from './phone';
 
 /**
  * Per-minute prices for destinations the carrier charges far more to reach than the standard
- * rate (PRICE_PER_MINUTE_CENTS). A call there is held and billed at this price instead.
- * Each is about 1.5x our cost to reach a mobile there: the carrier's outbound rate
- * (telnyx.com/pricing/elastic-sip/<cc>, checked 2026-10-01: AE 0.22, PH 0.192, PA 0.295,
- * GH 0.335, BO 0.357, UA 0.393, JP 0.207 $/min) plus $0.002 Call Control and $0.05 GPT-Live.
+ * rate (PRICE_PER_MINUTE_CENTS), from a US caller ID, set by hand from the carrier's records of real
+ * calls before its price list could be read (Dec 27, 2026). Each is about 1.5x our cost to reach a
+ * mobile there plus $0.002 Call Control and $0.05 GPT-Live a minute. GR's: a Greek mobile cost
+ * $0.4611/min from a US number (2026-11-03). CN's: $0.7225/min from a US number, billed by the whole
+ * minute, to landlines and mobiles alike (calls to Shenzhen, China Telecom and China Unicom on
+ * 2026-12-22). They stay a floor under the carrier's prices from a US caller ID below.
  */
-// TH needs no price of its own: $0.084/min to fixed and mobile lines (checked 2026-11-03), inside the
-// standard rate. GR's published rate ($0.0325/min to mobiles) is for calls from a European caller ID;
-// from a US one a Greek mobile costs $0.4611/min (the carrier's record of a call on 2026-11-03).
-// BR needs no price of its own either: a mobile there costs $0.0201/min from a US number (the
-// carrier's record of a call on 2026-11-06), inside the standard rate.
-// NP has no published rate: until a call's record shows it, the standard price stands and
-// MAX_DESTINATION_RATE caps it.
-// UZ is published at $0.12/min to fixed lines and $0.136 to mobiles (checked 2026-11-07), maybe more
-// from a US caller ID: priced at the 40c tier until a call's record shows the rate.
-// ID is published at $0.0688/min to fixed lines and $0.0888 to mobiles (checked 2026-11-10): the
-// standard price covers it.
-// AU is published at $0.0119/min to fixed lines and $0.03 to mobiles (checked 2026-11-22), and a
-// call to a Sydney landline from a US caller ID was billed $0.0152/min: the standard price covers it.
-// SG has no published rate any more (the carrier's country pages now show only US rates); others put
-// Telnyx at $0.013/min there and Twilio at SGD 0.0538 (about $0.04) to mobiles (checked 2026-12-08): the
-// standard price covers it until a call's record shows the rate, and MAX_DESTINATION_RATE caps it.
-// CN costs $0.7225/min from a US number, billed by the whole minute, to landlines and mobiles alike
-// (the carrier's records of calls to Shenzhen, China Telecom and China Unicom on 2026-12-22).
 export const MEASURED_PRICE_CENTS: Readonly<Record<string, number>> = { AE: 40, JP: 40, PH: 40, PA: 50, GH: 60, BO: 60, UA: 65, GR: 75, UZ: 40, CN: 115 };
 
 /**
- * Every destination's own price: the ones above, and those of the countries opened on Dec 27, 2026
- * (every country the carrier connects, lib/coverage.ts), priced by the same rule from the
- * carrier's price list (scripts/destination-prices.ts).
+ * A destination's prices from a US caller ID (the free number) by kind of number called: the
+ * carrier's plain deck, never under the price measured above. Null where both are the standard one.
  */
-export const DESTINATION_PRICE_CENTS: Readonly<Record<string, number>> = { ...CARRIER_PRICE_CENTS, ...MEASURED_PRICE_CENTS };
+function fromUs(country: string): Omit<Deck, 'from'> | null {
+  const plain = CARRIER_PRICES[country]?.find((d) => d.from === null);
+  const floor = MEASURED_PRICE_CENTS[country] ?? 0;
+  if (!plain && !floor) return null;
+  const at = (kind: keyof Omit<Deck, 'from'>) => Math.max(plain?.[kind] ?? 0, floor);
+  return { landline: at('landline'), mobile: at('mobile'), other: at('other') };
+}
+
+const PRICED = [...new Set([...Object.keys(CARRIER_PRICES), ...Object.keys(MEASURED_PRICE_CENTS)])].flatMap((c) => {
+  const p = fromUs(c);
+  return p ? [[c, p] as const] : [];
+});
+
+/**
+ * Each destination's highest price per minute from a US caller ID, where it's above the standard
+ * one: the most a call there can cost, to a VoIP, freephone or other non-geographic number.
+ */
+export const DESTINATION_PRICE_CENTS: Readonly<Record<string, number>> = Object.fromEntries(PRICED.map(([c, p]) => [c, p.other]));
+
+/** The standard price a minute (PRICE_PER_MINUTE_CENTS), which scripts/destination-prices.ts never prices under. */
+const STANDARD_CENTS = 25;
+
+/**
+ * Each destination's prices from a US caller ID to a landline and to a mobile, where a mobile's is
+ * above the standard price: what pages and tools list as a country's prices.
+ */
+export const LISTED_PRICE_CENTS: Readonly<Record<string, { landline: number; mobile: number }>> = Object.fromEntries(
+  PRICED.filter(([, p]) => p.mobile > STANDARD_CENTS).map(([c, p]) => [c, { landline: p.landline, mobile: p.mobile }]),
+);
+
+type Kind = 'landline' | 'mobile' | 'other';
+
+/**
+ * What a call to `country` costs a minute from a caller ID whose digits begin `from.digits`, or null
+ * for the standard price: by the deck the carrier rates that caller ID with (lib/carrier-prices.ts:
+ * one in the country called, a calling code it lists, else its plain rates) and the kind of number
+ * called.
+ */
+function deckPrice(country: string, kind: Kind, from: { digits: string; country: string } | null): number | null {
+  const decks = CARRIER_PRICES[country] ?? [];
+  const listed = (d: Deck) => (Array.isArray(d.from) ? Math.max(0, ...d.from.filter((p) => from?.digits.startsWith(p)).map((p) => p.length)) : 0);
+  // The carrier's deck for this caller ID: its own country's, else the longest calling code listed,
+  // else the plain one. Both, where one in the country called is also listed, at the dearer.
+  const own = from?.country === country ? decks.filter((d) => d.from === 'local') : [];
+  const best = Math.max(0, ...decks.map(listed));
+  const matched = [...own, ...(best ? decks.filter((d) => listed(d) === best) : [])];
+  if (!matched.length) return fromUs(country)?.[kind] ?? null;
+  return Math.max(...matched.map((d) => d[kind]));
+}
+
+/**
+ * What a call to `to` costs a minute from caller ID `from` (null: the free US number), or null for
+ * the standard price, by the kind of number called (lib/phone.ts numberKind). A Belgian landline is
+ * the standard price from the free US number and a Belgian mobile $1.00/min, and both are the
+ * standard price from a Dutch number.
+ */
+export function destinationPrice(to: { e164: string; country: string }, from: { e164: string; country: string } | null): number | null {
+  return deckPrice(to.country, numberKind(to.e164), from && { digits: from.e164.replace(/\D/g, ''), country: from.country });
+}
+
+/**
+ * What calls to `country`'s landlines and mobiles cost a minute from a number the account holds
+ * there, or null where both are the standard price. It goes by the country's calling code, so a
+ * number whose longer prefix the carrier rates otherwise may cost more or less.
+ */
+export function heldPrices(country: string): { landline: number; mobile: number } | null {
+  const from = { digits: getCountryCallingCode(country as CountryCode), country };
+  const landline = deckPrice(country, 'landline', from) ?? STANDARD_CENTS;
+  const mobile = deckPrice(country, 'mobile', from) ?? STANDARD_CENTS;
+  return mobile > STANDARD_CENTS || landline > STANDARD_CENTS ? { landline, mobile } : null;
+}
 
 /** Zero data retention (services/zdr.ts) costs this many times a call's price per minute. */
 export const ZDR_PRICE_MULTIPLIER = 1.5;

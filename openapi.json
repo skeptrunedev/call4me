@@ -2222,6 +2222,17 @@
                       },
                       "additionalProperties": {
                         "type": "string"
+                      },
+                      "description": "countries whose calls cost more than price_per_minute from the free US number: the price to a mobile there, and to a landline unless landline_price_per_minute_by_country lists one. VoIP and other non-geographic numbers can cost more; calls from a number held in the country, or from a European number to Europe, often cost less. A call's own price is in its place_call result"
+                    },
+                    "landline_price_per_minute_by_country": {
+                      "description": "where a landline costs less than the price_per_minute_by_country price",
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
                       }
                     },
                     "minutes_left": {

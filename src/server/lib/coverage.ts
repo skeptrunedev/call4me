@@ -1,4 +1,4 @@
-import { DESTINATION_PRICE_CENTS } from './rates';
+import { LISTED_PRICE_CENTS } from './rates';
 
 /**
  * Where call4me calls (every country the carrier rates, but EMBARGOED) and from which number, and the same in words for
@@ -38,10 +38,11 @@ export const EMBARGOED: ReadonlySet<string> = new Set(['CU', 'IR', 'KP']);
 
 /**
  * Countries call4me calls but where it never rings a person to join a call: their leg isn't billed
- * on top of the call's own price, which covers one leg. Those priced above Greece's 75c (lib/rates.ts),
- * China first at $0.7225/min to the carrier.
+ * on top of the call's own price, which covers one leg. Those whose mobiles are priced above 75c
+ * (lib/rates.ts), China first at $0.7225/min to the carrier, outside Europe, where people join from
+ * a European number the account holds as before European mobiles had prices of their own.
  */
-export const NO_JOINING: ReadonlySet<string> = new Set(Object.entries(DESTINATION_PRICE_CENTS).filter(([, cents]) => cents > 75).map(([country]) => country));
+export const NO_JOINING: ReadonlySet<string> = new Set(Object.entries(LISTED_PRICE_CENTS).filter(([country, p]) => p.mobile > 75 && !EUROPE.has(country)).map(([country]) => country));
 
 /** Calling coverage for descriptions; current prices are returned by the account tools. */
 export const CALLING_COVERAGE = "from a number the account holds in the country, else (Europe) a European one, else its US number, and the business then sees a US caller ID";

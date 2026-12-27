@@ -2,7 +2,7 @@ import { getCountries, type CountryCode } from 'libphonenumber-js/max';
 import { newId, now } from '../lib/ids';
 import { CODE_ATTEMPTS, FREE_NUMBER_SWAP_DAYS, IDLE_FREE_NUMBER_DAYS, VERIFICATIONS_PER_DAY } from '../lib/number-schema';
 import { checkDialable, formatPhone, HOME_COUNTRIES, type PhoneCheck } from '../lib/phone';
-import { DESTINATION_PRICE_CENTS, MEASURED_PRICE_CENTS } from '../lib/rates';
+import { LISTED_PRICE_CENTS, MEASURED_PRICE_CENTS } from '../lib/rates';
 import { CARRIER_RATED } from '../lib/carrier-prices';
 import { EEA, EMBARGOED, EUROPE, FROM_HOME, NO_JOINING } from '../lib/coverage';
 import { telnyx, TelnyxError, type NumberOrderStatus } from '../lib/telnyx';
@@ -274,7 +274,7 @@ export const placesCallsTo = (country: string) => CALLABLE.includes(country as C
 export async function joinRefusal(db: D1Database, accountId: string, phone: Extract<PhoneCheck, { ok: true }>, surface: Surface = 'agents'): Promise<string | null> {
   if (phone.home) return null;
   if (NO_JOINING.has(phone.country) || !placesCallsTo(phone.country)) return `call4me can't ring ${phone.country} phones to join a call; use a phone in another country`;
-  if (FROM_HOME.has(phone.country) || !(phone.country in DESTINATION_PRICE_CENTS)) return null;
+  if (FROM_HOME.has(phone.country) || !(phone.country in LISTED_PRICE_CENTS)) return null;
   const held = await db.prepare(`SELECT 1 FROM numbers WHERE account_id = ? AND country = ? AND status = 'active'`).bind(accountId, phone.country).first();
   if (held || (await sharedNumber(db, phone.country))) return null;
   return `ringing ${phone.country} phones to join a call needs a number in ${phone.country}${surface === 'agents' ? ' (call4me_buy_number)' : ''}`;
