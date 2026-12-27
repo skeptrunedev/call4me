@@ -507,6 +507,10 @@ export const PrivacyPage: FC<{ signedIn: boolean; agentPrompt: string }> = ({ si
     </ul>
     <p>Hashed identifiers are pseudonymous, not anonymous: a recipient may match them to information it already holds. We keep first-visit attribution and paid Reddit visit records so we can connect later purchases and usage to their source.</p>
 
+    <h2 id="texts">Private text messages</h2>
+    <p>If you enable a text inbox, Telnyx and mobile carriers process your messages. We store encrypted message bodies, phone numbers, timestamps, delivery status and permission records. We remove the inbox and its history when you give up the number, transfer it, share it with other accounts or have the inbox removed. This does not erase copies held by recipients, apps or carriers.</p>
+    <p>Your account API key can read and send texts. For apps connected through OAuth, you choose which apps can read texts or send them for you in <a href="/account/texts">your inbox</a>. Revoking access stops future requests. Turning on zero data retention pauses texting and keeps earlier messages.</p>
+
     <h2 id="sms">Text alerts</h2>
     <p>call4me alerts is operated by Skeptrune LLC. If you choose optional SMS alerts, we store your verified phone number, the consent wording you accepted, the time of your choice, and any later withdrawal. We use these records to manage call attention and phone number renewal notifications and honor your preferences.</p>
     <p>Mobile information, SMS consent, and SMS subscription records are not sold or shared with third parties or affiliates for marketing or promotional purposes. They are shared only with service providers, including Telnyx and mobile carriers, as necessary to operate the messaging service, honor your preferences, or comply with legal requirements. SMS consent does not authorize advertising use of your phone number.</p>
@@ -725,6 +729,10 @@ export const TermsPage: FC<{ signedIn: boolean; agentPrompt: string }> = ({ sign
       <li>you're responsible for the calls you ask for and must follow the <a href="/rules">rules</a>.</li>
       <li>the service is provided as is. a call can fail, get something wrong, or end without a result; check anything important.</li>
     </ul>
+    <h2 id="texts">Private text messages</h2>
+    <p>Texting is available on selected US numbers. Only text someone who agreed to receive your message. Keep proof of permission and honor any request to stop. No unsolicited messages, bulk messaging, or use as a service for receiving verification codes. Recipients can reply STOP to block messages or START to resume. Carrier rates may apply. Delivery is not guaranteed.</p>
+    <p>Releasing or transferring a number deletes its text history. See <a href="/privacy#texts">how we handle texts</a>.</p>
+
     <h2 id="sms">call4me alerts SMS terms</h2>
     <p>Skeptrune LLC operates call4me alerts, an optional SMS program for questions that need your attention during calls and warnings about purchased phone number renewals. Message frequency varies with your account activity. Message and data rates may apply. Consent is not a condition of purchase or use of call4me.</p>
     <p>Sign up at <a href="/sms">text alert preferences</a> by selecting your verified personal number and explicitly agreeing to receive texts. Alerts are not sending yet; saved preferences apply when the service becomes available.</p>

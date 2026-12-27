@@ -15,6 +15,7 @@ import { placeCall, pricePerMinute } from '../services/dialer';
 import { zdrPrice } from '../lib/rates';
 import { catalog, PROFILE_FIELDS, type Profile, type ProfileKey } from '../services/intake';
 import { NumberError, numbers } from '../services/numbers';
+import { textInboxes } from '../services/texts';
 import { outlive } from '../lib/outlive';
 import { ProfileError, profiles } from '../services/profiles';
 import { MIN_TOPUP_CENTS, parseAmountCents, reloadOf, topups, TopupError } from '../services/topups';
@@ -159,7 +160,7 @@ async function accountPage(
   } = {},
 ) {
   const n = numbers(c.env);
-  const [balance, rows, owned, pending, own, offers, reload, key, profile, usage, held, autoTopup] = await Promise.all([
+  const [balance, rows, owned, pending, own, offers, reload, key, profile, usage, held, autoTopup, inboxes] = await Promise.all([
     accounts(c.env.DB).balanceCents(account.id),
     calls(c.env.DB).list(account.id, 50),
     n.views(account.id),
@@ -173,6 +174,7 @@ async function accountPage(
     // Dawid asked why $7.50 was missing: it was held for a call still going.
     c.env.DB.prepare(`SELECT COALESCE(SUM(hold_cents), 0) AS cents FROM calls WHERE account_id = ? AND status IN ('queued', 'dialing', 'in_progress')`).bind(account.id).first<{ cents: number }>(),
     autoTopups(c.env.DB, stripeFor(c)).get(account.id),
+    textInboxes(c.env.DB, account.id),
   ]);
   return c.html(
     <AccountPage
@@ -181,6 +183,7 @@ async function accountPage(
       pricePerMinuteCents={zdrPrice(pricePerMinute(c.env), account.zdr)}
       zdrPricePerMinuteCents={zdrPrice(pricePerMinute(c.env), 1)}
       numbers={owned}
+      inboxes={inboxes}
       pendingNumbers={pending}
       ownNumbers={own}
       offers={offers}

@@ -1,4 +1,4 @@
-import { mcpResource, siteResource } from '../lib/auth-options';
+import { mcpConnections } from './mcp-connections';
 import { now } from '../lib/ids';
 import { WebhookError } from './call-webhooks';
 
@@ -12,12 +12,7 @@ export interface WebhookApp {
 /** Only connections to the general MCP server (including /api/calls) can manage webhooks.
  * A client may have the same name as another one, so identify each by its actual consent. */
 export function webhookAccess(db: D1Database, accountId: string, origin: string) {
-  const connected = `FROM accounts a
-    JOIN oauthConsent c ON c.userId = a.user_id
-    JOIN oauthClient app ON app.clientId = c.clientId
-    WHERE a.id = ?1 AND COALESCE(app.disabled, 0) = 0
-      AND (c.resources IS NULL OR EXISTS (SELECT 1 FROM json_each(c.resources) WHERE value IN (?2, ?3)))`;
-  const params = [accountId, mcpResource(origin), siteResource(origin)];
+  const { connected, params } = mcpConnections(accountId, origin);
   const allowed = 'EXISTS (SELECT 1 FROM webhook_mcp_grants g WHERE g.consent_id = c.id AND g.account_id = a.id)';
   return {
     async apps() {

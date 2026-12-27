@@ -30,8 +30,8 @@ function unavailableHere(err: AuthUnavailable): Response {
 }
 
 // /api/calls also accepts tokens issued for the app directories. Keep those
-// tokens on the directories' webhook policy even on this compatibility path.
-function webhookAuth(c: AppContext, { claims }: BearerIdentity) {
+// tokens on the directories' tool permissions even on this compatibility path.
+function appAuth(c: AppContext, { claims }: BearerIdentity) {
   if (claims === null) return 'key' as const;
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (typeof claims.client_id === 'string' && (audiences.includes(mcpResource(origin(c))) || audiences.includes(siteResource(origin(c))))) {
@@ -42,7 +42,7 @@ function webhookAuth(c: AppContext, { claims }: BearerIdentity) {
 async function serve(c: AppContext, identity: BearerIdentity, surface: Surface = 'agents'): Promise<Response> {
   const rejected = hostHeaderValidationResponse(c.req.raw, allowedHosts(c));
   if (rejected) return rejected;
-  const handler = createMcpHandler(() => createCall4meServer({ env: c.env, ctx: c.executionCtx, origin: origin(c), account: identity.account, stripe: () => stripeFor(c), surface, webhookAuth: webhookAuth(c, identity) }), {
+  const handler = createMcpHandler(() => createCall4meServer({ env: c.env, ctx: c.executionCtx, origin: origin(c), account: identity.account, stripe: () => stripeFor(c), surface, appAuth: appAuth(c, identity) }), {
     legacy: 'stateless',
     onerror: (err) => console.warn('mcp', String(err)),
   });

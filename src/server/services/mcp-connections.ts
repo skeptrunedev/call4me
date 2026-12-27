@@ -1,0 +1,13 @@
+import { mcpResource, siteResource } from '../lib/auth-options';
+
+/** Only general MCP or site connections can get additional permissions.
+ * Use the actual OAuth consent, since apps can choose the same display name. */
+export function mcpConnections(accountId: string, origin: string) {
+  const connected = `FROM accounts a
+    JOIN oauthConsent c ON c.userId = a.user_id
+    JOIN oauthClient app ON app.clientId = c.clientId
+    WHERE a.id = ?1 AND COALESCE(app.disabled, 0) = 0
+      AND (c.resources IS NULL OR EXISTS (SELECT 1 FROM json_each(c.resources) WHERE value IN (?2, ?3)))`;
+  const params = [accountId, mcpResource(origin), siteResource(origin)];
+  return { connected, params };
+}

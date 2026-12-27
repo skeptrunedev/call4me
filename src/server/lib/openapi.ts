@@ -56,6 +56,7 @@ import { IDEMPOTENCY_KEY_MAX } from './idempotency';
 import { DESTINATION_PRICE_CENTS } from './rates';
 import { MAX_TOPUP_CENTS, MIN_TOPUP_CENTS } from '../services/topups';
 import { recordingDescription, recordingInput, recordingOutput, recordingPath } from './recording-schema';
+import { inboxesOutput, inboxesPath, listTextsDescription, listTextsInput, sendTextDescription, sendTextInput, textKey, textOutput, textsOutput, textsPath } from './text-schema';
 import { webhookCreated, webhookEventsInput, webhookInput, webhookOutput, webhookPath, webhookPayload, webhooksPath } from './webhook-schema';
 
 const usd = (cents: number) => (cents / 100).toFixed(2);
@@ -89,9 +90,9 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
     openapi: '3.1.0',
     info: {
       title: 'call4me API',
-      version: '1.4.0',
+      version: '1.5.0',
       description:
-        'Phone calls an AI agent places for its user: call a business, follow the call to its outcome, answer the caller\'s questions mid-call, and patch the user in. Also the prepaid balance, the caller profile, scheduled calls, the account\'s phone numbers and call recordings. Manage optional call webhooks with an account API key. Calls are billed per minute from pickup (phone menus and conversation; hold time at half price) from the prepaid balance; unanswered calls are free. Refusals name MCP tools (call4me_place_call is POST /api/calls, call4me_save_profile is PATCH /api/profile).',
+        'Phone calls an AI agent places for its user: call a business, follow the call to its outcome, answer the caller\'s questions mid-call, and patch the user in. Also the prepaid balance, the caller profile, scheduled calls, the account\'s phone numbers and call recordings. Use an account API key for call webhooks and SMS on enabled numbers. Calls are billed per minute from pickup (phone menus and conversation; hold time at half price) from the prepaid balance; unanswered calls are free. Refusals name MCP tools (call4me_place_call is POST /api/calls, call4me_save_profile is PATCH /api/profile).',
       'x-guidance':
         'With a wallet and no account: POST /api/x402/calls with the call (to, business, goal, category, details, on_behalf_of, max_minutes) and pay the 402 in USDC on Base. A refusal (422 "Not calling yet") lists what to ask the user and takes no payment. The paid response returns the call id and an api_key; follow the call with GET /api/calls/{call_id}?wait_seconds=30 and Authorization: Bearer <api_key> until finished, answering open questions with POST /api/calls/{call_id}/answer. With an account: the bearer routes below, and GET /api to buy credits in USDC.',
       contact: { name: 'call4me', email: 'me@call4.me', url: site },
@@ -99,7 +100,7 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
     servers: [{ url: site }],
     components: { securitySchemes: {
       bearerAuth: { type: 'http', scheme: 'bearer', description: 'A call4me API key or OAuth access token for the site or MCP resource.' },
-      accountKey: { type: 'http', scheme: 'bearer', description: 'A call4me account API key. OAuth tokens cannot manage webhooks.' },
+      accountKey: { type: 'http', scheme: 'bearer', description: 'A call4me account API key. OAuth tokens cannot manage webhooks or access texts over REST.' },
     } },
     webhooks: {
       callEvent: {
@@ -134,6 +135,31 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
           responses: {
             '201': json('Paid and dialing', z.looseObject({ call: callOutput, api_key: z.string(), follow: z.string(), credited: z.string(), credited_cents: z.number(), balance: z.string(), balance_cents: z.number(), transaction: z.string(), payer: z.string() })),
             '400': error, '402': paymentRequired, '403': error, '409': error, '422': error, '502': error, '503': error },
+        },
+      },
+      [inboxesPath]: {
+        get: {
+          operationId: 'listTextInboxes', description: 'List enabled text inboxes and which numbers can send SMS.', security: apiKey,
+          responses: { '200': json('Text inboxes', inboxesOutput), '401': error },
+        },
+      },
+      [textsPath]: {
+        get: {
+          operationId: 'listTexts', description: listTextsDescription, security: apiKey,
+          parameters: Object.entries(listTextsInput.shape).map(([name, field]) => ({
+            ...query(name, field.description ?? 'Number of texts per page.', field), required: name === 'inbox_id',
+          })),
+          responses: { '200': json('Texts in arrival order', textsOutput), '400': error, '401': error, '404': error },
+        },
+        post: {
+          operationId: 'sendText', description: sendTextDescription, security: apiKey,
+          parameters: [{ name: 'Idempotency-Key', in: 'header', required: false, description: textKey.description, schema: schema(textKey) }],
+          requestBody: body(sendTextInput),
+          responses: {
+            '201': json('Submission recorded. Check status for the carrier result.', textOutput),
+            '200': json('Previous submission with the same key and message.', textOutput),
+            '400': error, '401': error, '403': error, '404': error, '409': error, '429': error,
+          },
         },
       },
       [webhooksPath]: {

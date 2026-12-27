@@ -6,6 +6,7 @@ import { canonicalRedirect, visitor, type AppEnv } from './lib/context';
 import { directoryMcp, mcp, mcpAtRestApi } from './routes/mcp';
 import { pub } from './routes/public';
 import { sms } from './routes/sms';
+import { textApi, texts } from './routes/texts';
 import { ivrProbe } from './routes/ivr-probe';
 import { authRoutes } from './routes/auth';
 import { instinct } from './routes/instinct';
@@ -122,6 +123,7 @@ app.route('/', recordings);
 app.route('/', numberRoutes);
 app.route('/', callRoutes);
 app.route('/', webhookApi);
+app.route('/', textApi);
 app.route('/.well-known', discovery);
 // RFC 9727 API catalog, advertised from the home page's Link header (below).
 app.on(['GET', 'HEAD'], '/.well-known/api-catalog', (c) =>
@@ -176,6 +178,7 @@ app.route('/blog/site-data', siteData);
 app.route('/blog', blog);
 app.route('/admin', admin);
 app.route('/', sms);
+app.route('/', texts);
 app.route('/', webhookSettings);
 app.route('/', pub);
 

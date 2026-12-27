@@ -3,7 +3,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/": {
     "html": "/__pages/8a5edab282632443.html",
     "markdown": "/__pages/8a5edab282632443.md",
-    "tokens": 3705
+    "tokens": 3664
   },
   "/examples": {
     "html": "/__pages/1a130cabaa8a47b0.html",
@@ -28,12 +28,12 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/ai-call-assistant": {
     "html": "/__pages/9c2cf5350f943d84.html",
     "markdown": "/__pages/9c2cf5350f943d84.md",
-    "tokens": 3795
+    "tokens": 3770
   },
   "/app-that-calls-businesses-for-you": {
     "html": "/__pages/1d754aa507f67b2f.html",
     "markdown": "/__pages/1d754aa507f67b2f.md",
-    "tokens": 3972
+    "tokens": 3945
   },
   "/hold-for-me": {
     "html": "/__pages/ba822c49c148d1be.html",
@@ -83,7 +83,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/international-ai-calls": {
     "html": "/__pages/374fdd3da061eeb2.html",
     "markdown": "/__pages/374fdd3da061eeb2.md",
-    "tokens": 3022
+    "tokens": 2990
   },
   "/call-airline-or-hotel": {
     "html": "/__pages/8eebd929ab83bcd1.html",
@@ -118,17 +118,17 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/rules": {
     "html": "/__pages/933053fc294245bb.html",
     "markdown": "/__pages/933053fc294245bb.md",
-    "tokens": 1502
+    "tokens": 1413
   },
   "/privacy": {
     "html": "/__pages/0ece7f7c306b4cf6.html",
     "markdown": "/__pages/0ece7f7c306b4cf6.md",
-    "tokens": 3396
+    "tokens": 3573
   },
   "/terms": {
     "html": "/__pages/2dda5c6b8eee51aa.html",
     "markdown": "/__pages/2dda5c6b8eee51aa.md",
-    "tokens": 564
+    "tokens": 693
   },
   "/about": {
     "html": "/__pages/979bddc4a8caafdd.html",
@@ -138,7 +138,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/pricing": {
     "html": "/__pages/7394a2bb766646ca.html",
     "markdown": "/__pages/7394a2bb766646ca.md",
-    "tokens": 1252
+    "tokens": 1731
   },
   "/support": {
     "html": "/__pages/0b9f34c92865bdd1.html",

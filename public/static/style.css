@@ -289,3 +289,24 @@ details[open] > summary::after { content: '−'; }
 .spend-day { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
 .spend-day span { width: 100%; background: var(--accent); min-height: 1px; border-radius: 2px 2px 0 0; }
 .spend-day small { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* Private text inbox */
+.texts { max-width: 750px; margin: 0 auto; }
+.texts h1 { margin-bottom: 18px; overflow-wrap: anywhere; }
+.texts h2 { font-size: 26px; margin-top: 34px; }
+.text-tools, .text-list a { display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
+.text-tools { margin: 0 0 22px; }
+.new-text, .texts form { margin: 22px 0; }
+.new-text summary { cursor: pointer; font-weight: 600; width: fit-content; padding: 10px 18px; background: var(--accent); border-radius: 4px; }
+.new-text[open] summary { padding: 0; background: transparent; }
+.texts form { border-top: 1px solid var(--line); padding-top: 8px; }
+.text-list { border-top: 1px solid var(--line); }
+.text-list li { padding: 0; }
+.text-list a { padding: 18px 4px; text-decoration: none; }
+.text-list a:hover { background: var(--paper); }
+.text-list .preview { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.texts #latest { scroll-margin-top: min(55vh, 500px); }
+.text-history li { border: 0; padding: 12px 18px; border-radius: 12px; background: var(--paper); width: fit-content; max-width: 88%; margin-bottom: 12px; }
+.text-history li.outgoing { margin-left: auto; background: #fff1cd; }
+.text-history [dir] { overflow-wrap: anywhere; white-space: pre-wrap; }
+.text-history .small { font-size: 12px; }

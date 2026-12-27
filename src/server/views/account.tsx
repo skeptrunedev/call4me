@@ -1,3 +1,4 @@
+import type { Inbox } from '../services/texts';
 import type { FC } from 'hono/jsx';
 import type { z } from 'zod';
 import { mcpUrl } from '../lib/prompts';
@@ -146,6 +147,7 @@ export const AccountPage: FC<{
   /** What a minute costs with zero data retention on, for the switch that turns it on. */
   zdrPricePerMinuteCents: number;
   numbers: NumberView[];
+  inboxes: Inbox[];
   pendingNumbers: PendingNumberView[];
   ownNumbers: OwnNumberView[];
   offers: CountryOffer[];
@@ -243,7 +245,9 @@ export const AccountPage: FC<{
         <tbody>
           {p.numbers.map((n) => (
             <tr>
-              <td>{n.number}</td>
+              <td>{n.number}
+                {p.inboxes.filter((i) => i.phone_number === n.e164).map((i) => <> · <a href={`/account/texts?inbox=${i.id}`}>texts</a></>)}
+              </td>
               <td>
                 {n.country_name} <span class="small muted">{n.type.replace('_', ' ')}</span>
               </td>
@@ -271,6 +275,7 @@ export const AccountPage: FC<{
         </tbody>
       </table>
     )}
+    {p.inboxes.length > 0 && <p class="small"><a href="/account/texts">open text inbox</a>. releasing a number deletes its texts.</p>}
     <form method="post" action="/account/numbers" class="buy">
       {p.numberError && <p class="err">{p.numberError}</p>}
       <label for="country">add a number</label>

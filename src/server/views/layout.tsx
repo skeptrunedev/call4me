@@ -146,6 +146,8 @@ export const Layout: FC<{
   signedIn?: boolean;
   /** Pages carrying webhook credentials keep third party scripts out. */
   analytics?: boolean;
+  /** Private pages can opt out of the inline copy helpers and WebMCP. */
+  scripts?: boolean;
   /** Which page this is, for its social preview (lib/pages.ts). */
   page?: PageKey;
   /** Overrides the page's canonical path, for pages with an id in the URL. */
@@ -157,7 +159,7 @@ export const Layout: FC<{
   /** Browser events also sent by CAPI, with the same conversion ids. */
   redditEvents?: RedditPixelEvent[];
   children?: Child;
-}> = ({ title, signedIn = false, analytics = true, page = 'message', path, meta: override, noindex = false, redditEvents = [], children }) => {
+}> = ({ title, signedIn = false, analytics = true, scripts = true, page = 'message', path, meta: override, noindex = false, redditEvents = [], children }) => {
   const meta = PAGES[page];
   const fullTitle = title ? `${title} - call4me` : SITE_TITLE;
   const description = override?.description ?? meta.description;
@@ -317,8 +319,8 @@ export const Layout: FC<{
           </div>
         </footer>
         {staticConfig && <script src="/static/site-data.js" defer></script>}
-        <script>{raw(COPY_SCRIPT)}</script>
-        <script>{raw(WEBMCP_SCRIPT)}</script>
+        {scripts && <script>{raw(COPY_SCRIPT)}</script>}
+        {scripts && <script>{raw(WEBMCP_SCRIPT)}</script>}
       </body>
     </html>
   </>

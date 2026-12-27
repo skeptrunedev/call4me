@@ -10,6 +10,11 @@
  *   npm run number -- share|unshare <number> [--local|--staging]
  *   npm run number -- move <number> <email> [--local|--staging]
  *   npm run number -- cancel <number> [--local|--staging]
+ *   npm run number -- texts <number> receive|send|off [--yes] [--sender-approved] [--local|--staging]
+ *
+ * texts checks a paid US number and its existing Telnyx messaging settings. No provider writes.
+ * Only --yes changes call4me. send also requires --sender-approved to confirm this sender's
+ * approval for customer texts. receive disables sending but keeps history. off deletes it.
  *
  * cancel gives up on a number still pending the carrier's review and gives back what buying it
  * took, as services/numbers.ts does when the carrier turns an order down (same refund entry, so it
@@ -57,12 +62,24 @@ import { accounts } from '../src/server/services/accounts';
 import { numbers } from '../src/server/services/numbers';
 import { telnyx } from '../src/server/lib/telnyx';
 import { cliD1 } from './d1-cli';
+import { configureTexts, textsUsage } from './number-texts';
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 // buy takes an email, share and unshare a phone number.
-const [command, target, country] = args.filter((a) => !a.startsWith('--'));
+const positional = args.filter((a) => !a.startsWith('--'));
+const [command, target, country] = positional;
 const db = cliD1(flags.has('--local') ? '--local' : '--remote', flags.has('--staging') ? 'staging' : 'production');
+
+if (command === 'texts') {
+  try {
+    console.log(await configureTexts(db, positional.slice(1), flags, process.env.TELNYX_API_KEY));
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
+  process.exit(0);
+}
 
 if (command === 'share' || command === 'unshare') {
   const parsed = checkDialable(target ?? '');
@@ -122,10 +139,10 @@ if (command === 'cancel') {
   process.exit(0);
 }
 
-const usage = 'usage: npm run number -- buy <email> <country> [--gift] [--local|--staging]\n       npm run number -- adopt <email> <number> [--local|--staging]\n       npm run number -- swap <email> [--local|--staging]\n       npm run number -- assign <email> <area code> [--local|--staging]\n       npm run number -- release <number>... [--dry-run] [--local|--staging]\n       npm run number -- share|unshare <number> [--local|--staging]\n       npm run number -- move <number> <email> [--local|--staging]\n       npm run number -- cancel <number> [--local|--staging]';
+const usage = 'usage: npm run number -- buy <email> <country> [--gift] [--local|--staging]\n       npm run number -- adopt <email> <number> [--local|--staging]\n       npm run number -- swap <email> [--local|--staging]\n       npm run number -- assign <email> <area code> [--local|--staging]\n       npm run number -- release <number>... [--dry-run] [--local|--staging]\n       npm run number -- share|unshare <number> [--local|--staging]\n       npm run number -- move <number> <email> [--local|--staging]\n       npm run number -- cancel <number> [--local|--staging]\n       ' + textsUsage;
 
 if (command === 'release') {
-  const listed = args.filter((a) => !a.startsWith('--')).slice(1);
+  const listed = positional.slice(1);
   if (!listed.length || !process.env.TELNYX_API_KEY || !process.env.TELNYX_CONNECTION_ID) {
     console.error(listed.length ? 'TELNYX_API_KEY and TELNYX_CONNECTION_ID must be set' : usage);
     process.exit(1);

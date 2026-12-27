@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { textEvent } from '../services/texts';
 import type Stripe from 'stripe';
 import { stripeFor, type AppEnv } from '../lib/context';
 import { now } from '../lib/ids';
@@ -197,7 +198,7 @@ export function unansweredStatus(cause: string | undefined, sip?: string): CallS
   }
 }
 
-webhooks.post('/telnyx', async (c) => {
+webhooks.on('POST', ['/telnyx', '/telnyx/messages'], async (c) => {
   const body = await c.req.text();
   const ok = await verifyTelnyxSignature({
     publicKeyB64: c.env.TELNYX_PUBLIC_KEY,
@@ -206,6 +207,12 @@ webhooks.post('/telnyx', async (c) => {
     body,
   });
   if (!ok) return c.text('bad signature', 400);
+  if (c.req.path.endsWith('/messages')) {
+    let event;
+    try { event = JSON.parse(body); } catch { return c.text('invalid JSON', 400); }
+    await textEvent(c.env, event?.data);
+    return c.text('ok');
+  }
   const hook = JSON.parse(body) as TelnyxWebhook;
   const type = hook.data?.event_type;
   const p = hook.data?.payload ?? {};

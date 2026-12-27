@@ -38,10 +38,16 @@ export function streamSlotTaken(err: unknown): boolean {
   return err instanceof TelnyxError && err.status === 422 && /maximum concurrent .*streaming/i.test(err.detail);
 }
 
-async function call<T>(env: TelnyxEnv, method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(env: TelnyxEnv, method: string, path: string, body?: unknown, options?: { idempotencyKey: string; signal: AbortSignal }): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     method,
-    headers: { authorization: `Bearer ${env.TELNYX_API_KEY}`, 'content-type': 'application/json', accept: 'application/json' },
+    headers: {
+      authorization: `Bearer ${env.TELNYX_API_KEY}`,
+      'content-type': 'application/json',
+      accept: 'application/json',
+      ...(options && { 'Idempotency-Key': options.idempotencyKey }),
+    },
+    signal: options?.signal,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
@@ -139,6 +145,15 @@ export const LISTED_AS: Readonly<Record<string, string>> = { BQ: 'AN', CW: 'AN',
 
 export function telnyx(env: TelnyxEnv) {
   return {
+    /** The tag ties a delivery receipt to its submission even if the webhook beats this response. */
+    async sendText(from: string, to: string, text: string, profile: string, requestId: string) {
+      const result = await call<{ data?: { id?: string; to?: { status?: string }[] } }>(env, 'POST', '/messages', {
+        from, to, text, type: 'SMS', messaging_profile_id: profile, use_profile_webhooks: true, tags: [requestId],
+      }, { idempotencyKey: requestId, signal: AbortSignal.timeout(15_000) });
+      if (!result.data?.id) throw new TelnyxError('missing message id', 502);
+      return { id: result.data.id, status: result.data.to?.[0]?.status };
+    },
+
     /** Recover an exact historical association from original provider webhook payloads. */
     async callLeg(callControlId: string): Promise<string | null> {
       const legs = new Set<string>();

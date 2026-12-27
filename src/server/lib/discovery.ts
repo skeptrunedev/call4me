@@ -240,6 +240,7 @@ export function authMd(site: string): string {
     '',
     'MCP clients do all of this automatically when the server answers with the challenge.',
     '',
+    `For SMS on enabled US numbers, use call4me_list_text_inboxes, call4me_send_text and call4me_list_texts on ${site}/mcp. OAuth apps need separate inbox access at ${site}/account/texts. With an account key, use GET /api/texts/inboxes and GET or POST /api/texts.`,
     `To manage call webhooks through MCP, the user grants the connected app access separately at ${site}/account/webhooks#mcp. Revoking access leaves existing deliveries in place. The REST endpoint /api/webhooks requires an account API key.`,
     '',
     '## API keys',
