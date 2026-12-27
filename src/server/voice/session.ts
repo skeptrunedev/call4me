@@ -2841,7 +2841,10 @@ export class VoiceSession extends DurableObject<Env> {
         await this.scheduleAlarm();
         return;
       }
-      await this.hangup('the call reached its time limit');
+      // A stop the balance set is the credits running out, not a length the user chose: 22 of the 28
+      // calls that read "time limit" in the 14 days to Dec 27 had nothing left for another minute,
+      // Panera and a JetBlue callback cut off mid-sentence among them (Dec 26).
+      await this.hangup((await this.creditsEndAt(s, stopAt, now)) ? 'the account ran out of credits' : 'the call reached its time limit');
       return;
     }
     if (!stopAt && wrapAt && now >= wrapAt) {
