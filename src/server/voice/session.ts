@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Raindrop, type Interaction } from 'raindrop-ai';
-import { ACTIVE, callStore, ceilingAt, LIMITS, lowCreditDeadline, openTaskOf, redact, type CallRow, type TranscriptLine } from '../services/call-store';
+import { ACTIVE, callStore, ceilingAt, LIMITS, lowCreditDeadline, openTaskOf, redact, STREAM_STOPPED, type CallRow, type TranscriptLine } from '../services/call-store';
 import { callEnded, streamSlotTaken, telnyx } from '../lib/telnyx';
 import { beepFrames, dtmfFrames, FRAME_MS, pcmuAudible, pcmuMs } from './dtmf';
 import { FillerGate, hearing, narratesHangUp, type GateOut, type Line } from './filler-gate';
@@ -122,13 +122,6 @@ const SILENT_LINE_HOLD_MS = 2 * 60_000;
 const DEAD_TRANSFER_MS = 5 * 60_000;
 /** Whom a hold waits on, for the log: on a call with zero data retention it is all that tells a silent hold's two allowances apart. */
 const holdKind = (person: boolean) => (person ? 'a person asked us to wait' : 'a transfer or queue');
-/**
- * Why the session ends when Telnyx stops the phone's media stream. Telnyx stops it whenever the call
- * ends, mostly a moment before the hangup webhook says who hung up: of the 1,053 calls that read
- * this in the 14 days to Dec 27, 1,052 were the other side hanging up (the Lowe's call on Dec 26
- * among them). So it is call4me's reason only when the call was still up for us to hang up (teardown).
- */
-const STREAM_STOPPED = 'the phone audio stream stopped';
 /** What the recap reads about a dead transfer (routes/webhooks.ts writeRecap), so the user knows to call again. */
 const DEAD_TRANSFER_NOTE = `the line went silent after the phone menu transfer and stayed silent ${DEAD_TRANSFER_MS / 60_000} minutes, so call4me hung up; calling again may get through`;
 /**
@@ -3230,17 +3223,10 @@ export class VoiceSession extends DurableObject<Env> {
     // The bill at hangup reads the row's hold: a change still queued goes in first when we can.
     if (s && this.holdWrites.length) await this.writeHolds(s.callId);
     if (s?.controlId && reason !== 'hangup webhook') {
-      // Our side is ending the call: say why before the hangup webhook finishes the row. A stopped
-      // stream is our reason only if the call was still up to hang up (STREAM_STOPPED).
-      const stopped = reason === STREAM_STOPPED;
-      if (!stopped) await callStore(this.env.DB).hangingUp(s.callId, reason).catch((err) => console.warn('end reason', String(err)));
-      const live = await telnyx(this.env)
-        .hangup(s.controlId)
-        .catch((err) => {
-          console.warn('hangup', String(err));
-          return true;
-        });
-      if (stopped && live) await callStore(this.env.DB).hangingUp(s.callId, reason).catch((err) => console.warn('end reason', String(err)));
+      // Our side is ending the call: say why before the hangup webhook finishes the row (a stopped
+      // stream only when the other side didn't hang up first: call-store.ts STREAM_STOPPED).
+      await callStore(this.env.DB).hangingUp(s.callId, reason).catch((err) => console.warn('end reason', String(err)));
+      await telnyx(this.env).hangup(s.controlId).catch((err) => console.warn('hangup', String(err)));
     }
     if (this.personLeg) await telnyx(this.env).hangup(this.personLeg).catch((err) => console.warn('person hangup', String(err)));
     await this.flushTranscript().catch((err) => console.warn('transcript flush', String(err)));

@@ -14,6 +14,17 @@ export const ACTIVE: CallStatus[] = ['queued', 'dialing', 'in_progress'];
  * Telnyx reports it), not a call that went silent: it bills as usual.
  */
 const AUDIO_LOSS_GRACE_MS = 5_000;
+/**
+ * The session's reason when Telnyx stops the phone's media stream. Telnyx stops it whenever the call
+ * ends, a moment before its hangup webhook says who hung up, and still takes our hangup then: so it
+ * is call4me's reason only when the other side didn't hang up first. Of the 1,056 answered calls that
+ * read it in the 14 days to Dec 27, 1,055 were the business we called, or whoever called us, hanging
+ * up (Lowe's on Dec 26 among them, and a call to Ukraine just after a fix that relied on the hangup
+ * being refused).
+ */
+export const STREAM_STOPPED = 'the phone audio stream stopped';
+/** SQL: Telnyx's hangup_source naming the other side of this call: the callee we called, or the caller who called us. */
+const OTHER_SIDE = `CASE direction WHEN 'outbound' THEN 'callee' ELSE 'caller' END`;
 
 export interface Brief {
   category?: string;
@@ -465,9 +476,12 @@ export function callStore(db: D1Database) {
       await db.prepare(`UPDATE calls SET status = 'in_progress', answered_at = COALESCE(answered_at, ?) WHERE id = ? AND status IN ('queued','dialing')`).bind(at, id).run();
     },
 
-    /** call4me is about to hang up its side: record why, unless an earlier reason already won. */
+    /** call4me is about to hang up its side: record why, unless an earlier reason already won, or the other side already hung up (STREAM_STOPPED). */
     async hangingUp(id: string, reason: string): Promise<void> {
-      await db.prepare(`UPDATE calls SET end_reason = COALESCE(end_reason, ?) WHERE id = ?`).bind(reason, id).run();
+      await db
+        .prepare(`UPDATE calls SET end_reason = COALESCE(end_reason, ?1) WHERE id = ?2 AND NOT (?1 = ?3 AND hangup_source IS ${OTHER_SIDE})`)
+        .bind(reason, id, STREAM_STOPPED)
+        .run();
     },
 
     async saveTranscript(id: string, lines: TranscriptLine[]): Promise<void> {
@@ -515,10 +529,10 @@ export function callStore(db: D1Database) {
           // A hold still open at hangup is billed above; it is closed here too, so the row's totals
           // match the bill (Cody's 37 minutes on hold read as 0 on the account page).
           `UPDATE calls SET status = ?, ended_at = ?, billed_seconds = ?, cost_cents = ?, hangup_cause = COALESCE(?, hangup_cause), sip_hangup_cause = COALESCE(?, sip_hangup_cause), hangup_source = COALESCE(?, hangup_source), error = COALESCE(?, error),
-             hold_seconds = ?, hold_since = NULL
+             hold_seconds = ?, hold_since = NULL, end_reason = CASE WHEN end_reason = ? AND COALESCE(?, hangup_source) IS ${OTHER_SIDE} THEN NULL ELSE end_reason END
            WHERE id = ? AND status IN ('queued','dialing','in_progress')`,
         )
-        .bind(status, endedAt, talkSeconds, cost, opts.hangupCause ?? null, opts.sipHangupCause ?? null, opts.hangupSource ?? null, error, holdSecondsAt(row, endedAt), id)
+        .bind(status, endedAt, talkSeconds, cost, opts.hangupCause ?? null, opts.sipHangupCause ?? null, opts.hangupSource ?? null, error, holdSecondsAt(row, endedAt), STREAM_STOPPED, opts.hangupSource ?? null, id)
         .run();
       if ((r.meta.changes ?? 0) > 0) {
         const ledger = accounts(db);
