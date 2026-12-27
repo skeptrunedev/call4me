@@ -373,6 +373,26 @@ export function telnyx(env: TelnyxEnv) {
       }
     },
 
+    /** Every active number on our Telnyx account, with its number id and coverage phone number. */
+    async activeNumbers(): Promise<{ id: string; phoneNumber: string }[]> {
+      const out: { id: string; phoneNumber: string }[] = [];
+      for (let page = 1; ; page++) {
+        const q = new URLSearchParams({ 'filter[status]': 'active', 'page[size]': '250', 'page[number]': String(page) });
+        const r = await call<{ data: { id: string; phone_number: string }[]; meta?: { total_pages?: number } }>(env, 'GET', `/phone_numbers?${q}`);
+        out.push(...r.data.map((n) => ({ id: n.id, phoneNumber: n.phone_number })));
+        if (page >= (r.meta?.total_pages ?? 1)) return out;
+      }
+    },
+
+    /** Set the CNAM caller name on `numbers` in one Telnyx background job (up to 1000 per job). */
+    async setCnam(numbers: string[], name: string): Promise<{ id: string; status: string }> {
+      const r = await call<{ data: { id: string; status: string } }>(env, 'POST', '/phone_numbers/jobs/update_phone_numbers', {
+        phone_numbers: numbers,
+        voice: { cnam_listing: { cnam_listing_enabled: true, cnam_listing_details: name } },
+      });
+      return r.data;
+    },
+
     /** A number our Telnyx account holds, with its status and the connection it rings; null when it holds no such number. */
     async ownedNumber(number: string): Promise<{ status: string; connectionId: string | null } | null> {
       const q = new URLSearchParams({ 'filter[phone_number]': number });

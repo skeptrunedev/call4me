@@ -10,6 +10,7 @@
  *   npm run number -- share|unshare <number> [--local|--staging]
  *   npm run number -- move <number> <email> [--local|--staging]
  *   npm run number -- cancel <number> [--local|--staging]
+ *   npm run number -- cnam <name> [--dry-run]
  *   npm run number -- texts <number> receive|send|off [--yes] [--sender-approved] [--local|--staging]
  *
  * texts checks a paid US number and its existing Telnyx messaging settings. No provider writes.
@@ -55,6 +56,10 @@
  *
  * share lets every account call that number's country from it (services/numbers.ts sharedNumber);
  * it stays on its account, which keeps paying for it. unshare makes it that account's own again.
+ *
+ * cnam sets the CNAM caller name (letters, numbers and spaces, up to 15 characters) on every active
+ * +1 number on the account through one Telnyx bulk job. Telnyx lists it for free; landlines that
+ * look up CNAM show the name instead of just the number.
  */
 import { now } from '../src/server/lib/ids';
 import { checkDialable, formatPhone } from '../src/server/lib/phone';
@@ -139,7 +144,28 @@ if (command === 'cancel') {
   process.exit(0);
 }
 
-const usage = 'usage: npm run number -- buy <email> <country> [--gift] [--local|--staging]\n       npm run number -- adopt <email> <number> [--local|--staging]\n       npm run number -- swap <email> [--local|--staging]\n       npm run number -- assign <email> <area code> [--local|--staging]\n       npm run number -- release <number>... [--dry-run] [--local|--staging]\n       npm run number -- share|unshare <number> [--local|--staging]\n       npm run number -- move <number> <email> [--local|--staging]\n       npm run number -- cancel <number> [--local|--staging]\n       ' + textsUsage;
+if (command === 'cnam') {
+  const name = (target ?? '').trim();
+  if (!name || name.length > 15 || !/^[A-Za-z0-9 ]+$/.test(name)) {
+    console.error('usage: npm run number -- cnam <name> [--dry-run] (letters, numbers and spaces, up to 15 characters)');
+    process.exit(1);
+  }
+  if (!process.env.TELNYX_API_KEY) {
+    console.error('TELNYX_API_KEY must be set');
+    process.exit(1);
+  }
+  const carrier = telnyx({ TELNYX_API_KEY: process.env.TELNYX_API_KEY } as unknown as Env);
+  const numbers = (await carrier.activeNumbers()).filter((n) => n.phoneNumber.startsWith('+1'));
+  if (flags.has('--dry-run')) {
+    console.log(`would set CNAM "${name}" on ${numbers.length} active +1 numbers`);
+    process.exit(0);
+  }
+  const job = await carrier.setCnam(numbers.map((n) => n.phoneNumber), name);
+  console.log(`set CNAM "${name}" on ${numbers.length} active +1 numbers: job ${job.id} (${job.status})`);
+  process.exit(0);
+}
+
+const usage = 'usage: npm run number -- buy <email> <country> [--gift] [--local|--staging]\n       npm run number -- adopt <email> <number> [--local|--staging]\n       npm run number -- swap <email> [--local|--staging]\n       npm run number -- assign <email> <area code> [--local|--staging]\n       npm run number -- release <number>... [--dry-run] [--local|--staging]\n       npm run number -- share|unshare <number> [--local|--staging]\n       npm run number -- move <number> <email> [--local|--staging]\n       npm run number -- cancel <number> [--local|--staging]\n       npm run number -- cnam <name> [--dry-run]\n       ' + textsUsage;
 
 if (command === 'release') {
   const listed = positional.slice(1);
