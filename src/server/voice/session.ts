@@ -2829,7 +2829,8 @@ export class VoiceSession extends DurableObject<Env> {
       // Still talking with them, or the user is on: a couple more minutes rather than hang up mid-sentence.
       // Our speech ends when its audio has played, which can be seconds after its transcript arrived.
       const oursAt = Math.max(this.lastSpokeAt.caller, this.speechEndsAt);
-      if (midConversation({ theirsAt: this.lastSpokeAt.them, oursAt, personOn: this.personOn, now, greetedAt: this.hold.greetedAt() ?? 0 }) && (await this.extendTalk(s, now))) {
+      const person = (await this.loadMachineState()).phase === 'human' && !this.hold.holding() && !this.menuRecovery.heardMenu();
+      if (midConversation({ theirsAt: this.lastSpokeAt.them, oursAt, personOn: this.personOn, now, greetedAt: this.hold.greetedAt() ?? 0, person }) && (await this.extendTalk(s, now))) {
         await this.scheduleAlarm();
         return;
       }
