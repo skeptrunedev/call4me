@@ -461,7 +461,7 @@
                     "type": "boolean"
                   },
                   "from": {
-                    "description": "the phone number to call from, in E.164 like +14155550123 (not a place): one of the account's numbers from call4me_list_numbers (default: a call4me number in the callee's country). May be one of the user's own verified numbers (call4me_verify_number): the business sees it and calls back the user directly. A carrier may still refuse an own number as caller ID on some international calls",
+                    "description": "the phone number to call from, in E.164 like +14155550123 (not a place): one of the account's numbers from call4me_list_numbers (default: a call4me number in the callee's country, else the user's own verified number there). May be one of the user's own verified numbers (call4me_verify_number): the business sees it and calls back the user directly. A carrier may still refuse an own number as caller ID on some international calls",
                     "type": "string",
                     "maxLength": 40
                   }
@@ -2776,7 +2776,7 @@
                     "type": "boolean"
                   },
                   "from": {
-                    "description": "the phone number to call from, in E.164 like +14155550123 (not a place): one of the account's numbers from call4me_list_numbers (default: a call4me number in the callee's country). May be one of the user's own verified numbers (call4me_verify_number): the business sees it and calls back the user directly. A carrier may still refuse an own number as caller ID on some international calls",
+                    "description": "the phone number to call from, in E.164 like +14155550123 (not a place): one of the account's numbers from call4me_list_numbers (default: a call4me number in the callee's country, else the user's own verified number there). May be one of the user's own verified numbers (call4me_verify_number): the business sees it and calls back the user directly. A carrier may still refuse an own number as caller ID on some international calls",
                     "type": "string",
                     "maxLength": 40
                   }
@@ -4593,7 +4593,7 @@
                     "type": "boolean"
                   },
                   "from": {
-                    "description": "the phone number to call from, in E.164 like +14155550123 (not a place): one of the account's numbers from call4me_list_numbers (default: a call4me number in the callee's country). May be one of the user's own verified numbers (call4me_verify_number): the business sees it and calls back the user directly. A carrier may still refuse an own number as caller ID on some international calls",
+                    "description": "the phone number to call from, in E.164 like +14155550123 (not a place): one of the account's numbers from call4me_list_numbers (default: a call4me number in the callee's country, else the user's own verified number there). May be one of the user's own verified numbers (call4me_verify_number): the business sees it and calls back the user directly. A carrier may still refuse an own number as caller ID on some international calls",
                     "type": "string",
                     "maxLength": 40
                   },

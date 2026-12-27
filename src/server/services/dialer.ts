@@ -289,8 +289,11 @@ export async function placeCall(
       // effort (Tassos's Greek and Leonardo's Belgian numbers, calling in their own countries,
       // got PE5). Place the call from a call4me number instead of failing it.
       if (!(requested.own && ownNumberRefused(err))) throw err;
+      // Where only the user's own number reaches (numbers.ts heldIn), there's no call4me number to fall back on.
+      const fallback = await n.callerId(account, to);
+      if (fallback.own) throw err;
       console.warn('own number refused as caller ID; calling from a call4me number', call.id, requested.number, String(err));
-      controlId = await dialFrom(await n.callerId(account, to));
+      controlId = await dialFrom(fallback);
     }
   } catch (err) {
     // The full carrier error stays on the call row for debugging; the agent gets the short version.

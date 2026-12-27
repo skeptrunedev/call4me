@@ -265,9 +265,10 @@ export async function mayCall(db: D1Database, accountId: string, to: Extract<Pho
 }
 
 /**
- * What the account holds in a country it may not call yet: a bought number still in the carrier's
- * review, which opens the country once it activates, and the user's own verified number, which only
- * sets the caller ID and never opens a country.
+ * What the account holds in a country it may not call from a call4me number yet: a bought number
+ * still in the carrier's review, which opens the country once it activates, and the user's own
+ * verified number, which opens it now, since calls there go out from it (callerId). A Ukrainian
+ * customer whose bought number sat in review for a week had their own Ukrainian phone (Dec 27).
  */
 export async function heldIn(db: D1Database, accountId: string, country: string): Promise<{ pending: string | null; own: string | null }> {
   const [pending, own] = await Promise.all([
@@ -277,12 +278,12 @@ export async function heldIn(db: D1Database, accountId: string, country: string)
   return { pending: pending?.phone_number ?? null, own: own?.phone_number ?? null };
 }
 
-/** For a just verified (or texted) own number in a country the account can't call yet: that it won't open it. */
-export async function ownNumberCaveat(db: D1Database, accountId: string, e164: string): Promise<string> {
+/** For a just verified (or texted) own number in a country no call4me number of the account's reaches: that calls there go out from it. */
+export async function ownNumberNote(db: D1Database, accountId: string, e164: string): Promise<string> {
   const p = checkDialable(e164);
   if (!p.ok || (await mayCall(db, accountId, p))) return '';
   const name = COUNTRIES[p.country]?.name ?? p.country;
-  return ` It doesn't let this account call ${name} numbers: it only sets the caller ID, and calling ${name} still needs a call4me number there (call4me_list_numbers).`;
+  return ` This account has no call4me number in ${name}, so its calls to ${name} numbers go out from this one.`;
 }
 
 /** Why call4me can't ring `phone` to bring a person onto one of the account's calls, or null when it can. */
@@ -773,8 +774,8 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
      * The number a call to `to` goes out from: `requested` when given (one of the account's
      * call4me numbers, or one of the user's own verified numbers: `own`), else one in the callee's
      * country, else call4me's shared number there, else (calling Europe) a European one, else (calling a +1 number or a FROM_HOME
-     * country) its US number, buying the free one on the first call. An own number is never
-     * picked unless requested.
+     * country) its US number, buying the free one on the first call. An own number is picked
+     * unrequested only for a country nothing else reaches: the user's own number there.
      */
     async callerId(account: Account, to: Extract<PhoneCheck, { ok: true }>, requested?: string | null): Promise<{ number: string; own: boolean }> {
       const owned = await active(account.id);
@@ -797,6 +798,9 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
         if (european) return { number: european.phone_number, own: false };
       }
       if (to.home || FROM_HOME.has(to.country)) return { number: owned.find((n) => isHome(n.phone_number))?.phone_number ?? (await this.ensureIncluded(account, to.e164)), own: false };
+      // Where no call4me number reaches, the user's own verified number there does (heldIn).
+      const ownThere = (await own(account.id)).find((n) => n.status === 'verified' && n.country === to.country);
+      if (ownThere) return { number: ownThere.phone_number, own: true };
       throw new NumberError(`calling ${COUNTRIES[to.country]?.name ?? to.country} needs a number there; buy one with call4me_buy_number`, 422);
     },
 
