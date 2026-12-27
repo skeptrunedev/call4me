@@ -12,6 +12,8 @@ import { instinct } from './routes/instinct';
 import { adminEmails, AuthUnavailable, mountAuth, sessionAccount, unavailable } from './lib/auth';
 import { approxTokens, htmlToMarkdown, prefersMarkdown } from './lib/markdown';
 import { webhooks } from './routes/webhooks';
+import { webhookApi, webhookSettings } from './routes/call-webhooks';
+import { deliverCallWebhooks } from './services/call-webhooks';
 import { og } from './routes/og';
 import { agent } from './routes/agent';
 import { a2a } from './routes/a2a';
@@ -119,6 +121,7 @@ app.route('/', x402Calls);
 app.route('/', recordings);
 app.route('/', numberRoutes);
 app.route('/', callRoutes);
+app.route('/', webhookApi);
 app.route('/.well-known', discovery);
 // RFC 9727 API catalog, advertised from the home page's Link header (below).
 app.on(['GET', 'HEAD'], '/.well-known/api-catalog', (c) =>
@@ -173,6 +176,7 @@ app.route('/blog/site-data', siteData);
 app.route('/blog', blog);
 app.route('/admin', admin);
 app.route('/', sms);
+app.route('/', webhookSettings);
 app.route('/', pub);
 
 app.notFound((c) => c.html(<MessagePage title="not found" message="that page does not exist." signedIn={Boolean(c.get('account'))} />, 404));
@@ -205,6 +209,7 @@ export default {
   // is empty.
   async scheduled(event, env, ctx) {
     if (event.cron === EVERY_MINUTE) {
+      ctx.waitUntil(deliverCallWebhooks(env));
       ctx.waitUntil(placeDueCalls(env).then((r) => (r.placed || r.failed || r.missed) && console.log('scheduled calls', JSON.stringify(r))));
       ctx.waitUntil(purgeZdrCalls(env).then((n) => n && console.log('zero data retention calls purged', n)));
       ctx.waitUntil(warnLowCreditHolds(env).then((n) => n && console.log('low credit hold emails sent', n)));

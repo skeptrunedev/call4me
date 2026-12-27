@@ -56,6 +56,7 @@ import { IDEMPOTENCY_KEY_MAX } from './idempotency';
 import { DESTINATION_PRICE_CENTS } from './rates';
 import { MAX_TOPUP_CENTS, MIN_TOPUP_CENTS } from '../services/topups';
 import { recordingDescription, recordingInput, recordingOutput, recordingPath } from './recording-schema';
+import { webhookCreated, webhookEventsInput, webhookInput, webhookOutput, webhookPath, webhookPayload, webhooksPath } from './webhook-schema';
 
 const usd = (cents: number) => (cents / 100).toFixed(2);
 
@@ -66,9 +67,11 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
   const schema = (s: z.ZodType) => z.toJSONSchema(s, { target: 'draft-2020-12', io: 'input' });
   const json = (description: string, s: z.ZodType) => ({ description, content: { 'application/json': { schema: z.toJSONSchema(s, { target: 'draft-2020-12' }) } } });
   const bearer = [{ bearerAuth: [] }];
+  const apiKey = [{ accountKey: [] }];
   const path = (name: string, description: string, s: z.ZodType) => ({ name, in: 'path', required: true, description, schema: schema(s) });
   const query = (name: string, description: string, s: z.ZodType) => ({ name, in: 'query', required: false, description, schema: schema(s) });
   const body = (s: z.ZodType) => ({ required: true, content: { 'application/json': { schema: schema(s) } } });
+  const webhookId = [path('webhook_id', 'Webhook id returned on creation.', z.string())];
   const callId = path('call_id', 'the call id from placing or listing calls ("call_...")', z.string());
   const idempotencyKey = (made: string) => ({
     name: 'Idempotency-Key',
@@ -86,15 +89,28 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
     openapi: '3.1.0',
     info: {
       title: 'call4me API',
-      version: '1.3.0',
+      version: '1.4.0',
       description:
-        'Phone calls an AI agent places for its user: call a business, follow the call to its outcome, answer the caller\'s questions mid-call, and patch the user in. Also the prepaid balance, the caller profile, scheduled calls, the account\'s phone numbers and call recordings. The same operations as the MCP server at /mcp. Calls are billed per minute from pickup (phone menus and conversation; hold time at half price) from the prepaid balance; unanswered calls are free. Refusals name MCP tools (call4me_place_call is POST /api/calls, call4me_save_profile is PATCH /api/profile).',
+        'Phone calls an AI agent places for its user: call a business, follow the call to its outcome, answer the caller\'s questions mid-call, and patch the user in. Also the prepaid balance, the caller profile, scheduled calls, the account\'s phone numbers and call recordings. Manage optional call webhooks with an account API key. Calls are billed per minute from pickup (phone menus and conversation; hold time at half price) from the prepaid balance; unanswered calls are free. Refusals name MCP tools (call4me_place_call is POST /api/calls, call4me_save_profile is PATCH /api/profile).',
       'x-guidance':
         'With a wallet and no account: POST /api/x402/calls with the call (to, business, goal, category, details, on_behalf_of, max_minutes) and pay the 402 in USDC on Base. A refusal (422 "Not calling yet") lists what to ask the user and takes no payment. The paid response returns the call id and an api_key; follow the call with GET /api/calls/{call_id}?wait_seconds=30 and Authorization: Bearer <api_key> until finished, answering open questions with POST /api/calls/{call_id}/answer. With an account: the bearer routes below, and GET /api to buy credits in USDC.',
       contact: { name: 'call4me', email: 'me@call4.me', url: site },
     },
     servers: [{ url: site }],
-    components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', description: 'A call4me API key or OAuth access token for the site or MCP resource.' } } },
+    components: { securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer', description: 'A call4me API key or OAuth access token for the site or MCP resource.' },
+      accountKey: { type: 'http', scheme: 'bearer', description: 'A call4me account API key. OAuth tokens cannot manage webhooks.' },
+    } },
+    webhooks: {
+      callEvent: {
+        post: {
+          description: 'Selected call events. Verify Call4me-Signature as the lowercase hex HMAC SHA256 of Call4me-Timestamp (Unix seconds), a period and the raw body using the signing secret as text. Check freshness and deduplicate by id. Delivery order can vary.',
+          parameters: ['Call4me-Timestamp', 'Call4me-Signature'].map((name) => ({ name, in: 'header', required: true, schema: { type: 'string' } })),
+          requestBody: body(webhookPayload),
+          responses: { '2XX': { description: 'Acknowledged within five seconds.' } },
+        },
+      },
+    },
     paths: {
       '/api': {
         get: {
@@ -118,6 +134,27 @@ export function openApiDocument(site: string, pricePerMinuteCents = 25) {
           responses: {
             '201': json('Paid and dialing', z.looseObject({ call: callOutput, api_key: z.string(), follow: z.string(), credited: z.string(), credited_cents: z.number(), balance: z.string(), balance_cents: z.number(), transaction: z.string(), payer: z.string() })),
             '400': error, '402': paymentRequired, '403': error, '409': error, '422': error, '502': error, '503': error },
+        },
+      },
+      [webhooksPath]: {
+        get: { operationId: 'listWebhooks', description: 'List your endpoints, subscribed events and latest delivery results.', security: apiKey, responses: { '200': json('Webhooks', z.object({ webhooks: z.array(webhookOutput) })), '401': error } },
+        post: {
+          operationId: 'createWebhook',
+          description: 'Subscribe a URL to future call events on this account. Save the signing secret from this response. Use call.outcome_ready to fetch the recap from GET /api/calls/{call_id}.',
+          security: apiKey,
+          requestBody: body(webhookInput),
+          responses: { '201': json('Subscribed', webhookCreated), '400': error, '401': error, '409': error },
+        },
+      },
+      [webhookPath]: {
+        patch: {
+          operationId: 'updateWebhook', description: 'Replace the event selection. Pending deliveries for removed events stop.', security: apiKey, parameters: webhookId,
+          requestBody: body(webhookEventsInput),
+          responses: { '200': json('Updated', webhookOutput), '400': error, '401': error, '404': error },
+        },
+        delete: {
+          operationId: 'deleteWebhook', description: 'Remove a webhook and stop pending deliveries.', security: apiKey, parameters: webhookId,
+          responses: { '204': { description: 'Removed' }, '401': error, '404': error },
         },
       },
       [balancePath]: {

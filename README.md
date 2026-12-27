@@ -63,6 +63,75 @@ import { call4meTools } from 'call4me-ai-sdk';
   the [AI SDK](https://call4.me/blog/vercel-ai-sdk-phone-calls) and more.
 - [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.skeptrunedev/call4me): `io.github.skeptrunedev/call4me`.
 
+## Call webhooks
+
+In [my account](https://call4.me/account/webhooks), add a public HTTPS URL, choose events
+and copy the signing secret to your server. Use **send a test** to check the signature
+without placing a call. The test sends only `id`, `type` (`webhook.test`) and `occurred_at`.
+
+You can also manage up to five endpoints with your account API key. OAuth tokens cannot
+create or manage subscriptions. Save the `signing_secret` from the creation response.
+Each endpoint has its own secret.
+
+```sh
+curl https://call4.me/api/webhooks \
+  -H "Authorization: Bearer $CALL4ME_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com/calls","events":["call.failed","call.outcome_ready"]}'
+```
+
+`GET /api/webhooks` lists your subscriptions and their latest delivery results.
+`PATCH /api/webhooks/{webhook_id}` takes `{"events":["call.answered"]}` to replace the selection.
+`DELETE /api/webhooks/{webhook_id}` stops deliveries. Removing an event or endpoint cancels
+pending retries. To change a URL or rotate a secret, remove the webhook and add a new one.
+
+| Event | When it fires |
+| --- | --- |
+| `call.created` | An incoming or outgoing call is added to your account. Scheduled calls enter here when placed. |
+| `call.dialing` | An outgoing call starts dialing. A fast pickup can skip this state. |
+| `call.answered` | The line picks up, including voicemail or a phone menu. |
+| `call.question` | The caller asks for input. Use the extra `question_id` field to check if the question is still open. |
+| `call.completed` | A connected call ends normally. The recap may still be in progress. |
+| `call.busy`, `call.no_answer`, `call.failed` | The line is busy, nobody answers, or the call fails, respectively. Each is a separate choice. |
+| `call.outcome_ready` | The written outcome is available. |
+
+Each POST describes the event at the time it happened. Fetch `GET /api/calls/{call_id}`
+with your API key for the current state, questions, transcript and outcome.
+
+```json
+{
+  "id": "evt_634a870002a64ed1a9a70b85bc349174",
+  "type": "call.outcome_ready",
+  "occurred_at": "2026-12-27T10:00:00.000Z",
+  "call_id": "call_abcdefgh23456789",
+  "direction": "outbound",
+  "status": "completed"
+}
+```
+
+Verify the signature on the original request bytes before parsing JSON. This Node example
+takes a Fetch API Request and the signing secret as text.
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+async function verifiedEvent(request, secret) {
+  const time = request.headers.get('Call4me-Timestamp');
+  const signature = request.headers.get('Call4me-Signature');
+  if (!time || !/^\d+$/.test(time) || Math.abs(Date.now() / 1000 - Number(time)) > 300) return null;
+  if (!signature || !/^[0-9a-f]{64}$/.test(signature)) return null;
+  const body = Buffer.from(await request.arrayBuffer());
+  const expected = createHmac('sha256', secret).update(time + '.').update(body).digest();
+  if (!timingSafeEqual(expected, Buffer.from(signature, 'hex'))) return null;
+  return JSON.parse(body.toString('utf8'));
+}
+```
+
+Acknowledge with HTTP 2xx within five seconds. Use the event `id` to deduplicate and expect
+events to arrive out of order. We check for pending events every minute and retry failures
+after 1, 5, 15 and 30 minutes. Each attempt has a fresh timestamp and signature. Test
+notifications go out once. Redirects are refused.
+
 The rest of this README is for working on call4me itself or hosting your own copy.
 
 ## How a call works

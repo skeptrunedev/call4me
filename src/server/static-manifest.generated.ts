@@ -113,7 +113,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/mcp": {
     "html": "/__pages/88fe637beab867e2.html",
     "markdown": "/__pages/88fe637beab867e2.md",
-    "tokens": 3456
+    "tokens": 3489
   },
   "/rules": {
     "html": "/__pages/933053fc294245bb.html",

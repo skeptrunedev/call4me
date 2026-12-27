@@ -144,6 +144,8 @@ const WEBMCP_SCRIPT = `
 export const Layout: FC<{
   title?: string;
   signedIn?: boolean;
+  /** Pages carrying webhook credentials keep third party scripts out. */
+  analytics?: boolean;
   /** Which page this is, for its social preview (lib/pages.ts). */
   page?: PageKey;
   /** Overrides the page's canonical path, for pages with an id in the URL. */
@@ -155,7 +157,7 @@ export const Layout: FC<{
   /** Browser events also sent by CAPI, with the same conversion ids. */
   redditEvents?: RedditPixelEvent[];
   children?: Child;
-}> = ({ title, signedIn = false, page = 'message', path, meta: override, noindex = false, redditEvents = [], children }) => {
+}> = ({ title, signedIn = false, analytics = true, page = 'message', path, meta: override, noindex = false, redditEvents = [], children }) => {
   const meta = PAGES[page];
   const fullTitle = title ? `${title} - call4me` : SITE_TITLE;
   const description = override?.description ?? meta.description;
@@ -180,7 +182,7 @@ export const Layout: FC<{
   // Native transitions need both documents to opt in. Keep private and transactional
   // renders out, including signed-in public pages that can contain an install key.
   const publicNavigation = !signedIn && !accountId && !('noindex' in meta && meta.noindex) && (!ctx || ctx.req.method === 'GET');
-  const pixelId = ctx?.env.META_PIXEL_ID ?? staticConfig?.metaPixelId;
+  const pixelId = analytics && (ctx?.env.META_PIXEL_ID ?? staticConfig?.metaPixelId);
   // Never give third-party browser code access to account pages, call transcripts/recordings,
   // admin pages, or public examples/blog posts that contain call content. CAPI covers later usage.
   const redditSafePath = ['/', '/mcp', '/login', '/rules', '/privacy', '/terms', '/support', '/voices', '/welcome'].includes(ctx ? new URL(ctx.req.url).pathname : (path ?? meta.path));
@@ -235,11 +237,13 @@ export const Layout: FC<{
         <meta name="twitter:image" content={image} />
         <meta name="twitter:image:alt" content={alt} />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        <script src="https://analytics.ahrefs.com/analytics.js" data-key="Sy+Jmk5GRDykk/0THUQjsg" async></script>
-        <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}></script>
-        <script>{raw(gaScript(accountId, ctx?.get('gaEmailHash') ?? null))}</script>
-        {pixelId && <script>{raw(metaPixelScript(pixelId, accountId))}</script>}
-        {redditPixelId && <script>{raw(redditPixelScript(redditPixelId, accountId, redditEvents))}</script>}
+        {analytics && <>
+          <script src="https://analytics.ahrefs.com/analytics.js" data-key="Sy+Jmk5GRDykk/0THUQjsg" async></script>
+          <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}></script>
+          <script>{raw(gaScript(accountId, ctx?.get('gaEmailHash') ?? null))}</script>
+          {pixelId && <script>{raw(metaPixelScript(pixelId, accountId))}</script>}
+          {redditPixelId && <script>{raw(redditPixelScript(redditPixelId, accountId, redditEvents))}</script>}
+        </>}
       </head>
       <body class={`site-page page-${page}`} data-page={page} data-site-static={staticConfig ? "true" : undefined}>
         {pixelId && (

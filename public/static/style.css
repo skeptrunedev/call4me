@@ -154,6 +154,17 @@ td { font-size: 14px; }
 .page-account .buy { padding: 26px; background: var(--paper); border: 1px solid var(--line); border-radius: 5px; }
 .page-account .buy > label:first-child { margin-top: 0; }
 .page-account .buy select { max-width: min(100%, 650px); }
+.webhook input[type=url] { width: 100%; }
+.webhook h2 { font-size: 26px; overflow-wrap: anywhere; }
+.webhook summary { cursor: pointer; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+.webhook details[open] summary { margin-bottom: 12px; }
+.webhook-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; border: 0; padding: 0; margin: 24px 0; min-width: 0; }
+.webhook-events legend { padding: 0; margin-bottom: 12px; font-size: 14px; font-weight: 600; }
+.webhook-events label { display: flex; gap: 10px; padding: 12px; margin: 0; font-weight: 400; border-radius: 4px; background: white; border: 1px solid var(--line); cursor: pointer; }
+.webhook-events label:has(:checked) { border-color: var(--ink); }
+.webhook-events input { align-self: flex-start; margin: 4px 0; }
+.webhook-events code { display: block; font-size: 12px; color: var(--muted); }
+.webhook-actions { margin-top: 20px; display: flex; align-items: start; gap: 16px 32px; flex-wrap: wrap; }
 .page-account .site-content > h2 { border-top: 1px solid var(--line); padding-top: 42px; }
 .page-call h1 .small { display: block; margin-top: 16px; font-weight: 400; }
 .page-call .site-content, .page-mcp .site-content, .page-welcome .site-content, .page-key .site-content { max-width: 960px; }

@@ -284,6 +284,8 @@ export const AccountPage: FC<{
       <button type="submit">buy from balance</button>
     </form>
     <AnsweringBox on={p.account.answer_calls !== 0} emails={p.account.incoming_call_emails_since !== null} />
+    <h2 id="webhooks">call webhooks</h2>
+    <p class="small"><a href="/account/webhooks">manage webhooks</a> to notify your app when a call starts, needs your input, ends or has a recap ready.</p>
     <h2>your own number</h2>
     <p class="small">
       calls can show your own phone number instead of a call4me number. we text it a code (or call and read it out) to check it's
@@ -847,6 +849,7 @@ can't sign in?   create a key at ${origin}/account and use ${origin}/mcp/<key>, 
       </>
     ))}
     <h2>from your own code</h2>
+    <p><a href="/account/webhooks">set up call webhooks</a> to get a signed notification when a call changes or the recap is ready.</p>
     <p>
       the same calls are a REST API, for an agent you wrote yourself. send your key from <a href="/account">my account</a> as a Bearer token, then follow the call until <code>finished</code> is true. a <code>422</code> "Not calling yet" lists what the call still needs. the full spec is <a href="/openapi.json">/openapi.json</a>.
     </p>

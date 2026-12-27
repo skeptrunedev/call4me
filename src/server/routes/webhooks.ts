@@ -16,6 +16,7 @@ import { analytics } from '../services/analytics';
 import { decodeFirstTouch } from '../lib/first-touch';
 import { redditConversions } from '../lib/reddit';
 import { errorText } from '../lib/errors';
+import { deliverCallWebhooks } from '../services/call-webhooks';
 
 /** Played to the user's own phone when it picks up to join a call (public/static/audio). */
 
@@ -236,9 +237,13 @@ webhooks.post('/telnyx', async (c) => {
   }
 
   switch (type) {
+    case 'call.initiated':
+      c.executionCtx.waitUntil(deliverCallWebhooks(c.env, callId));
+      break;
     case 'call.answered':
       await db.answered(callId);
       await sessionFor(c.env, callId).fetch('https://session/answered', { method: 'POST' });
+      c.executionCtx.waitUntil(deliverCallWebhooks(c.env, callId));
       break;
     case 'call.hangup': {
       const row = await db.byId(callId);
@@ -253,7 +258,8 @@ webhooks.post('/telnyx', async (c) => {
           SELECT telnyx_call_control_id, ? FROM calls WHERE id = ? AND telnyx_call_control_id = ?`)
           .bind(p.call_leg_id, callId, p.call_control_id).run();
       }
-      if (row?.answered_at) c.executionCtx.waitUntil(writeRecap(c.env, callId));
+      c.executionCtx.waitUntil(deliverCallWebhooks(c.env, callId));
+      if (row?.answered_at) c.executionCtx.waitUntil(writeRecap(c.env, callId).then(() => deliverCallWebhooks(c.env, callId)));
       c.executionCtx.waitUntil(reportCallEnded(c.env, callId));
       break;
     }
