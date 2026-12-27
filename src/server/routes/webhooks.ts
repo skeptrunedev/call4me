@@ -29,29 +29,20 @@ export async function writeRecap(env: Env, callId: string): Promise<void> {
   const row = await db.byId(callId);
   if (!row || row.outcome || row.purged_at) return;
   const transcript = row.transcript ? (JSON.parse(row.transcript) as TranscriptLine[]) : [];
-  const startedAt = Date.now();
-  let prompt = '';
-  const log = async (status: 'completed' | 'error', output: string) => {
-    // Zero data retention calls are never sent to monitoring (services/zdr.ts).
-    if (row.zdr) return;
-    await env.RECAP_LOG.record({ accountId: row.account_id, callId, model: env.BACK_OFFICE_MODEL || 'gpt-5.5', input: prompt, output, status, durationMs: Date.now() - startedAt }).catch(() => console.warn('raindrop recap delivery failed', callId));
-  };
   try {
     // An incoming call from a number no task went to was only offered the open tasks
     // (services/dialer.ts answerInbound): it is filed under one once its caller showed it was theirs.
     const offered = row.direction === 'inbound' && !row.callback_for ? await db.offeredTasks(row) : [];
-    prompt = summaryPrompt(row, JSON.parse(row.brief) as Brief, transcript, offered);
+    const prompt = summaryPrompt(row, JSON.parse(row.brief) as Brief, transcript, offered);
     const { outcome, task } = await summarizeCall(env, prompt, offered.length);
     await db.saveOutcome(callId, outcome, task ? offered[task - 1] : null);
     if (outcome.result === 'done') {
       const account = await accounts(env.DB).byId(row.account_id);
       if (account) await redditConversions(env).queue(account, { trackingType: 'CUSTOM', customEventName: 'Task resolved', conversionId: `task_resolved:${callId}`, sourceRef: callId, at: row.ended_at ?? now(), website: false });
     }
-    await log('completed', JSON.stringify(outcome));
   } catch (err) {
     console.error('recap failed', callId, errorText(err));
     await env.DB.prepare(`UPDATE calls SET error = COALESCE(error, ?) WHERE id = ?`).bind(`recap failed: ${String(err).slice(0, 300)}`, callId).run();
-    if (prompt) await log('error', String(err));
   }
 }
 

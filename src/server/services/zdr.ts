@@ -8,7 +8,7 @@ import { carrierRecordings } from './recordings';
  * Zero data retention: an account turns it on (/account), and every call it places or answers
  * from then on is stamped zdr. A single call can ask for it too (zero_data_retention, calls.ts
  * zdrOf), and a callback that may finish a task placed with it gets it (dialer.ts answerInbound).
- * Each is billed at 1.5x (lib/rates.ts zdrPrice), never monitored, and has
+ * Each is billed at 1.5x (lib/rates.ts zdrPrice) and has
  * its content kept only long enough for the agent to collect the result: ZDR_KEEP_MS after the
  * call ends, everything that says what it was about is deleted. That is the brief, goal and
  * business name, the transcript, the recap, the questions asked mid-call, the ledger's notes, the

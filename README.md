@@ -290,7 +290,7 @@ defines, so with the sessions split out the site deploys freely without dropping
 Worker with `scripts/deploy-voice.sh`, which skips an unchanged bundle and otherwise waits until no call is up,
 deploys, and holds new calls until the new version is serving plus a minute for Cloudflare to retire the old
 one. Never deploy it or change its secrets any other way: either restarts every live call. The voice Worker's secrets are
-`OPENAI_API_KEY`, `TELNYX_API_KEY`, `TELNYX_CONNECTION_ID`, `RAINDROP_WRITE_KEY` and `STREAM_SECRET` (the same
+`OPENAI_API_KEY`, `TELNYX_API_KEY`, `TELNYX_CONNECTION_ID` and `STREAM_SECRET` (the same
 value as the site's): `npx wrangler secret put <NAME> -c wrangler.voice.jsonc`.
 
 ## Crawlers
@@ -369,38 +369,6 @@ python3 -c 'import sqlite3; print(sqlite3.connect("/tmp/callbay-snapshot.db").ex
 `scripts/d1-snapshot.ts` reads each table in rowid pages of about a megabyte over the D1 API, with a pause between pages. Each page costs the database milliseconds (tens at most), so live requests run in between, and the script prints the slowest page per table. A full copy takes about five minutes; `--table` is quicker. It needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, the same as Wrangler. Rows written while it runs may or may not be included, so it is not a point-in-time copy. Tables and indexes are copied; Cloudflare's internal tables are not.
 
 Remove the `.db` file when finished: it contains customer data.
-
-## AI monitoring
-
-Raindrop monitors the live conversation (`callbay_voice_call`), back office model runs
-(`callbay_back_office`), and the recap after hangup (`callbay_call_recap`). Each event uses
-the account ID as its user ID and the call ID as its conversation ID. Model names, timing,
-status, and back office tool spans are included. No phone audio or recording URLs are uploaded.
-
-Add `RAINDROP_WRITE_KEY` to `.dev.vars` locally and configure the same key as a Cloudflare
-Worker secret with `npx wrangler secret put RAINDROP_WRITE_KEY`. Optional
-`RAINDROP_PROJECT_ID` selects a project slug; unset uses the write key's default project.
-Without a write key, monitoring is disabled. `.dev.vars.example` lists these optional settings.
-
-AI inputs and outputs use Raindrop's PII redaction, with call4me's existing masking for
-per call secrets applied first. Tool arguments and results appear in redacted back office
-AI output. Tool spans contain names, timing, and generic failure status, keeping sensitive
-payloads out of unredacted trace attributes. Account names and emails are not sent as user traits.
-SDK PII redaction is pattern based and does not guarantee removal of every sensitive detail.
-
-Monitoring runs separately from live audio and tools. Terminal events and queued tool spans
-are flushed within the Worker or Durable Object lifetime. An unfinished back office run at
-hangup is marked interrupted; later tool results do not reopen the closed monitoring client.
-
-After a call, check the three event names in [Raindrop](https://app.raindrop.ai), with actual
-inputs and outputs, the matching account and call IDs, and tool names and durations. A call
-that never invokes a back office model has no back office event. Feedback signals, audio
-attachments, and agent self diagnostics are not instrumented because the current call flow
-has no corresponding feedback controls or diagnostics tools.
-
-For investigation, connect the [Raindrop MCP server](https://mcp.raindrop.ai/mcp) and install
-the investigation skill with `npx skills add raindrop-ai/skills --skill raindrop-investigate`.
-Connect Slack in Raindrop for alerts. Create a [Raindrop account](https://app.raindrop.ai) if needed.
 
 ## License
 

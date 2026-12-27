@@ -1,5 +1,4 @@
 import { DurableObject } from 'cloudflare:workers';
-import { Raindrop, type Interaction } from 'raindrop-ai';
 import { ACTIVE, callStore, ceilingAt, LIMITS, lowCreditDeadline, openTaskOf, redact, STREAM_STOPPED, type CallRow, type TranscriptLine } from '../services/call-store';
 import { callEnded, streamSlotTaken, telnyx } from '../lib/telnyx';
 import { beepFrames, dtmfFrames, FRAME_MS, pcmuAudible, pcmuMs } from './dtmf';
@@ -335,7 +334,7 @@ export interface SessionSetup {
   person?: { name: string; phone: string | null; from: string; webhookUrl: string; connectWhen?: string | null; listenIn?: boolean };
   /** The people the caller works for (who the call is for, the account owner, whoever joins), whose names it never answers to (person-guard.ts). */
   principals?: string[];
-  /** Zero data retention (services/zdr.ts): no monitoring, no call content in logs. */
+  /** Zero data retention (services/zdr.ts): no call content in logs. */
   zdr?: boolean;
   /** The numbers in the caller's task and its callback number, to check its readings of them against (number-guard.ts). */
   numbers?: string[];
@@ -350,8 +349,6 @@ export interface SessionSetup {
 }
 
 type Stored = SessionSetup;
-
-type BackOfficeMonitoring = { interaction: Interaction; output: string[]; startedAt: number; activeTools: number; status?: string };
 
 /**
  * A voice session starting up to take over the call before the live one expires (maybeRollLive).
@@ -558,16 +555,6 @@ export class VoiceSession extends DurableObject<Env> {
   private connectChecked = new Set<number>();
   /** The teardown in progress, so the hangup webhook can wait for the final transcript write. */
   private closing: Promise<void> | null = null;
-  private raindrop: Raindrop | null = null;
-  private voiceInteraction: Interaction | null = null;
-  private monitoringReady: Promise<void> | null = null;
-  private monitoringUserId: string | null = null;
-  private backOfficeInteractions = new Map<string, BackOfficeMonitoring>();
-  private toolMonitoring = new Map<string, { monitoring: BackOfficeMonitoring; name: string; startedAt: number }>();
-  private monitoringError: string | null = null;
-  private monitoringQueue: Promise<void> = Promise.resolve();
-  private monitoringClosed = false;
-  private monitoringFinishes = new Set<Promise<void>>();
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
@@ -1103,34 +1090,6 @@ export class VoiceSession extends DurableObject<Env> {
     // A reset instance has the call so far only in D1 until its first flush.
     const stored = this.resumed && !this.transcriptComplete ? await callStore(this.env.DB).byId(s.callId) : null;
     if (!current()) return;
-    // Start monitoring alongside the connection, so telemetry never delays live audio.
-    if (this.env.RAINDROP_WRITE_KEY && !s.zdr && !this.monitoringReady) {
-      this.monitoringReady = (async () => {
-        const row = await callStore(this.env.DB).byId(s.callId);
-        if (!row) return;
-        this.raindrop = new Raindrop({
-          writeKey: this.env.RAINDROP_WRITE_KEY,
-          projectId: this.env.RAINDROP_PROJECT_ID,
-          redactPii: true,
-          useExternalOtel: true,
-          bypassOtelForTools: true,
-          appGit: false,
-          localWorkshopUrl: false,
-        });
-        this.monitoringUserId = row.account_id;
-        this.raindrop.setUserDetails({ userId: row.account_id, traits: {} });
-        this.voiceInteraction = this.raindrop.begin({
-          eventId: crypto.randomUUID(),
-          event: 'callbay_voice_call',
-          userId: row.account_id,
-          convoId: s.callId,
-          model: this.env.VOICE_MODEL || 'gpt-live-1.1',
-          input: redact(s.instructions, s.redact ?? []),
-          properties: { direction: row.direction, back_office_model: this.env.BACK_OFFICE_MODEL || 'gpt-5.5' },
-        });
-      })().catch(() => console.warn('raindrop voice initialization failed', s.callId));
-      this.ctx.waitUntil(this.monitoringReady);
-    }
     // A socket dialed ahead (preconnect) serves one open; any later one dials its own.
     const preconnected = this.preconnected;
     this.preconnected = null;
@@ -1410,18 +1369,9 @@ export class VoiceSession extends DurableObject<Env> {
         this.delegations.set((ev as { delegation: { id: string } }).delegation.id, this.lastHandoffAt);
         // The delegation may carry what the voice model asked for: only its id for zero data retention.
         console.log('delegation', this.setup?.zdr ? (ev as { delegation: { id: string } }).delegation.id : JSON.stringify((ev as { delegation: unknown }).delegation));
-        this.observe(() => this.beginBackOffice((ev as { delegation: { id: string } }).delegation.id));
         break;
       case 'response.event': {
         const e = ev as { delegation_id: string; event: { type: string; item?: { type: string; call_id: string; name: string; arguments: string } } };
-        const monitoringId = e.delegation_id || 'back-office';
-        this.observe(() => {
-          this.beginBackOffice(monitoringId);
-          if (e.event.type === 'response.output_item.done' && e.event.item) {
-            // Content stays in AI output, where the SDK redacts it, rather than trace attributes.
-            this.backOfficeInteractions.get(monitoringId)?.output.push(redact(JSON.stringify(e.event.item), this.setup?.redact ?? []));
-          }
-        });
         // A line the back office writes is the caller's to say, even to a menu.
         if (e.event.type === 'response.output_text.delta') {
           this.choosingKey = false;
@@ -1438,36 +1388,14 @@ export class VoiceSession extends DurableObject<Env> {
           // a menu handed to it kept the caller off USAA's line that long, through the representative's
           // "could I get your first and last name", until they hung up (call_bmnxqnmwh773hu8l).
           if (item.name !== 'press_digits') this.choosingKey = false;
-          this.observe(() => {
-            const monitoring = this.backOfficeInteractions.get(monitoringId);
-            if (monitoring) {
-              monitoring.activeTools++;
-              this.toolMonitoring.set(item.call_id, { monitoring, name: item.name, startedAt });
-            }
-          });
-          const startedAt = Date.now();
-          let toolError: string | undefined;
           try {
-            await this.runTool(e.event.item);
-          } catch (err) {
-            toolError = 'tool execution failed';
-            this.observe(() => this.backOfficeInteractions.get(monitoringId)?.output.push(redact(String(err), this.setup?.redact ?? [])));
-            throw err;
+            await this.runTool(item);
           } finally {
             this.toolsRunning--;
             // The key is in. GPT-Live may never report the response that follows a tool result, so the
             // choice ends here, not at that response.
             if (!this.toolsRunning) this.choosingKey = false;
             this.scheduleHandoffCheck();
-            const durationMs = Date.now() - startedAt;
-            this.observe(() => {
-              const monitoring = this.backOfficeInteractions.get(monitoringId);
-              if (!monitoring) return;
-              monitoring.activeTools--;
-              this.toolMonitoring.delete(item.call_id);
-              monitoring.interaction.trackTool({ name: item.name, startTime: startedAt, durationMs, error: toolError });
-              this.finishBackOffice(monitoringId);
-            });
           }
         } else if (e.event.type === 'response.completed' || e.event.type === 'response.failed' || e.event.type === 'error') {
           this.backOfficeBusy = false;
@@ -1475,14 +1403,6 @@ export class VoiceSession extends DurableObject<Env> {
           if (!this.toolsRunning) this.choosingKey = false;
           this.scheduleHandoffCheck();
           console.log('back office', e.event.type);
-          this.observe(() => {
-            const monitoring = this.backOfficeInteractions.get(monitoringId);
-            if (monitoring) {
-              monitoring.status = e.event.type;
-              if (e.event.type !== 'response.completed') monitoring.output.push(redact(JSON.stringify(e.event), this.setup?.redact ?? []));
-              this.finishBackOffice(monitoringId);
-            }
-          });
         }
         break;
       }
@@ -1491,7 +1411,6 @@ export class VoiceSession extends DurableObject<Env> {
         console.warn('gpt-live error', this.setup?.callId, e.error.code, e.error.message);
         if (!this.liveStartedAt && LIVE_OVERLOADED.test(e.error.message)) this.liveOverloaded = true;
         else this.liveErrored = true;
-        this.monitoringError = redact(e.error.message, this.setup?.redact ?? []);
         break;
       }
       case 'session.closed': {
@@ -1500,44 +1419,6 @@ export class VoiceSession extends DurableObject<Env> {
         break;
       }
     }
-  }
-
-  /** Serialize telemetry only; model messages and tools never await this queue. */
-  private observe(operation: () => void): void {
-    if (this.monitoringClosed || !this.monitoringReady) return;
-    this.count('raindrop');
-    this.monitoringQueue = this.monitoringQueue.then(() => this.monitoringReady).then(() => {
-      if (!this.monitoringClosed) operation();
-    }).catch(() => console.warn('raindrop tracking failed', this.setup?.callId));
-    this.ctx.waitUntil(this.monitoringQueue);
-  }
-
-  private beginBackOffice(id: string): void {
-    const s = this.setup;
-    if (!s || !this.raindrop || !this.monitoringUserId || this.backOfficeInteractions.has(id)) return;
-    try {
-      const input = `${s.backOffice}\n\nConversation:\n${this.transcript.map((l) => `${l.role}: ${l.text}`).join('\n')}`;
-      this.backOfficeInteractions.set(id, {
-        interaction: this.raindrop.begin({ eventId: crypto.randomUUID(), event: 'callbay_back_office', userId: this.monitoringUserId, convoId: s.callId, model: this.env.BACK_OFFICE_MODEL || 'gpt-5.5', input: redact(input, s.redact ?? []) }),
-        output: [],
-        startedAt: Date.now(),
-        activeTools: 0,
-      });
-    } catch {
-      console.warn('raindrop back office initialization failed', s.callId);
-    }
-  }
-
-  private finishBackOffice(id: string): void {
-    const monitoring = this.backOfficeInteractions.get(id);
-    if (!monitoring?.status || monitoring.activeTools) return;
-    this.backOfficeInteractions.delete(id);
-    const finish = monitoring.interaction.finish({
-      output: monitoring.output.join('\n'),
-      properties: { status: monitoring.status, duration_ms: Date.now() - monitoring.startedAt },
-    }).catch(() => console.warn('raindrop back office delivery failed', this.setup?.callId));
-    this.monitoringFinishes.add(finish);
-    this.ctx.waitUntil(finish.finally(() => this.monitoringFinishes.delete(finish)));
   }
 
   // ---- rolling over to a new voice session
@@ -2310,7 +2191,6 @@ export class VoiceSession extends DurableObject<Env> {
     // The caller waits silently while the person is on: no keys over them, and it never hangs up on them.
     if (this.personOn && item.name !== 'ask_user') {
       const output = `${s.person?.name ?? 'The person'} is on the call, so do nothing until they hand it back to you.`;
-      this.observe(() => this.toolMonitoring.get(item.call_id)?.monitoring.output.push(output));
       this.sendLive({ type: 'response.item.create', item: { type: 'function_call_output', call_id: item.call_id, output } });
       return;
     }
@@ -2355,7 +2235,6 @@ export class VoiceSession extends DurableObject<Env> {
       default:
         output = `unknown tool ${item.name}`;
     }
-    this.observe(() => this.toolMonitoring.get(item.call_id)?.monitoring.output.push(redact(output, s.redact ?? [])));
     // A pending ask_user or carrier request can finish after its model socket was replaced.
     // The action is still recorded, but its old function call ID belongs only to that socket.
     if (this.live !== live || this.ended) return;
@@ -3183,7 +3062,6 @@ export class VoiceSession extends DurableObject<Env> {
   // ---- teardown
 
   private async fail(error: string): Promise<void> {
-    this.monitoringError = redact(error, this.setup?.redact ?? []);
     const s = await this.load();
     if (s) await callStore(this.env.DB).finish(s.callId, { status: 'failed', error, pricePerMinuteCents: s.pricePerMinuteCents });
     await this.shutdown(error);
@@ -3236,28 +3114,6 @@ export class VoiceSession extends DurableObject<Env> {
     }
     if (this.phone?.readyState === WebSocket.OPEN) this.phone.close(1000, 'call ended');
     await this.ctx.storage.deleteAlarm();
-    // Protect all terminal event deliveries with the Durable Object's request lifetime.
-    this.ctx.waitUntil((async () => {
-      await this.monitoringReady;
-      await this.monitoringQueue;
-      this.monitoringClosed = true;
-      if (!this.raindrop) return;
-      for (const tool of this.toolMonitoring.values()) {
-        tool.monitoring.interaction.trackTool({ name: tool.name, startTime: tool.startedAt, durationMs: Date.now() - tool.startedAt, error: 'interrupted by call end' });
-      }
-      for (const [id, monitoring] of this.backOfficeInteractions) {
-        monitoring.status = 'interrupted';
-        monitoring.activeTools = 0;
-        this.finishBackOffice(id);
-      }
-      this.toolMonitoring.clear();
-      await Promise.allSettled(this.monitoringFinishes);
-      await this.voiceInteraction?.finish({
-        output: [...this.transcript.map((l) => `${l.role}: ${redact(l.text.trim(), s?.redact ?? [])}`), ...(this.monitoringError ? [`Error: ${this.monitoringError}`] : [])].join('\n'),
-        properties: { status: this.monitoringError ? 'error' : 'completed', duration_ms: this.answeredAt ? Date.now() - this.answeredAt : 0, frames_in: this.framesIn, frames_out: this.framesOut },
-      });
-      await this.raindrop.close();
-    })().catch(() => console.warn('raindrop voice delivery failed', s?.callId)));
   }
 }
 

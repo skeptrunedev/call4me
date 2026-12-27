@@ -130,7 +130,7 @@ export const AiCallAssistantPage: FC<{ signedIn: boolean; pricePerMinuteCents: n
           <a href={`${accountPath(signedIn)}#zdr`}>zero data retention</a> in your account (or ask your assistant to set{' '}
           <code>zero_data_retention</code> on a single call) at 1.5x the call price ({dollars(zdrPrice(pricePerMinuteCents, 1))}/min at the standard rate).
           an hour after the call ends, call4me deletes the brief, business name, goal, transcript, outcome, mid-call questions and the Telnyx recording,
-          skips third-party monitoring, and does not record callbacks it answers. only phone numbers, times, duration and billing records stay.
+          and does not record callbacks it answers. only phone numbers, times, duration and billing records stay.
         </p>
 
         <h2>what call4me costs</h2>

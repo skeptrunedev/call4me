@@ -568,7 +568,7 @@ const ZdrBox: FC<{ on: boolean; zdrPricePerMinuteCents: number }> = ({ on, zdrPr
     <p class="small">
       {on ? <b>on.</b> : <b>off.</b>} with it on, calls cost 1.5x ({dollars(zdrPricePerMinuteCents)}/min, half that on hold). an hour after each call ends, call4me deletes its
       brief, business name, transcript, outcome, the questions it asked you and the phone carrier's recording, so have your agent collect the result before then. calls you get
-      back on your number aren't recorded, and no call is sent to our monitoring tool. we keep the numbers, times and cost for billing. OpenAI's API, which runs the voice, may
+      back on your number aren't recorded. we keep the numbers, times and cost for billing. OpenAI's API, which runs the voice, may
       keep request data for up to 30 days for abuse monitoring under <a href="https://developers.openai.com/api/docs/guides/your-data">its own policy</a>. it applies to calls
       placed after you turn it on. your agent can also turn it on or off for a single call (zero_data_retention when it places the call), and a callback about a
       call made with it gets it too.

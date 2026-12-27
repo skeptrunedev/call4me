@@ -19,7 +19,7 @@
     { "tag": "v1", "new_sqlite_classes": ["CallSession"] },
     { "tag": "v2", "renamed_classes": [{ "from": "CallSession", "to": "VoiceSession" }] }
   ],
-  // Secrets: OPENAI_API_KEY, TELNYX_API_KEY, TELNYX_CONNECTION_ID, RAINDROP_WRITE_KEY, and
+  // Secrets: OPENAI_API_KEY, TELNYX_API_KEY, TELNYX_CONNECTION_ID and
   // STREAM_SECRET (the same value as the site's, which signs the stream URLs).
   "vars": {
     "VOICE_MODEL": "gpt-live-1.1",

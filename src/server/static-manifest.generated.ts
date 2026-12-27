@@ -28,7 +28,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/ai-call-assistant": {
     "html": "/__pages/9c2cf5350f943d84.html",
     "markdown": "/__pages/9c2cf5350f943d84.md",
-    "tokens": 3770
+    "tokens": 3762
   },
   "/app-that-calls-businesses-for-you": {
     "html": "/__pages/1d754aa507f67b2f.html",
@@ -83,7 +83,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/international-ai-calls": {
     "html": "/__pages/374fdd3da061eeb2.html",
     "markdown": "/__pages/374fdd3da061eeb2.md",
-    "tokens": 2990
+    "tokens": 3036
   },
   "/call-airline-or-hotel": {
     "html": "/__pages/8eebd929ab83bcd1.html",
@@ -98,7 +98,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/call-pharmacy": {
     "html": "/__pages/6319c39cdc89ddd3.html",
     "markdown": "/__pages/6319c39cdc89ddd3.md",
-    "tokens": 3193
+    "tokens": 3185
   },
   "/hold-times": {
     "html": "/__pages/0adb6fe5d87ff479.html",
@@ -123,7 +123,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/privacy": {
     "html": "/__pages/0ece7f7c306b4cf6.html",
     "markdown": "/__pages/0ece7f7c306b4cf6.md",
-    "tokens": 3573
+    "tokens": 3462
   },
   "/terms": {
     "html": "/__pages/2dda5c6b8eee51aa.html",
@@ -138,7 +138,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/pricing": {
     "html": "/__pages/7394a2bb766646ca.html",
     "markdown": "/__pages/7394a2bb766646ca.md",
-    "tokens": 1731
+    "tokens": 2311
   },
   "/support": {
     "html": "/__pages/0b9f34c92865bdd1.html",

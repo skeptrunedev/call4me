@@ -3413,7 +3413,7 @@
                     "type": "boolean"
                   },
                   "zero_data_retention": {
-                    "description": "zero data retention for this call only (default: the account's setting, from its account page). true: billed at 1.5x, never sent to monitoring, and an hour after it ends call4me deletes its brief, transcript, outcome and recording, so collect the result before then; a callback about this task is treated the same. false: kept as usual, even when the account has zero data retention on.",
+                    "description": "zero data retention for this call only (default: the account's setting, from its account page). true: billed at 1.5x, and an hour after it ends call4me deletes its brief, transcript, outcome and recording, so collect the result before then; a callback about this task is treated the same. false: kept as usual, even when the account has zero data retention on.",
                     "type": "boolean"
                   },
                   "from": {
@@ -5230,7 +5230,7 @@
                     "type": "boolean"
                   },
                   "zero_data_retention": {
-                    "description": "zero data retention for this call only (default: the account's setting, from its account page). true: billed at 1.5x, never sent to monitoring, and an hour after it ends call4me deletes its brief, transcript, outcome and recording, so collect the result before then; a callback about this task is treated the same. false: kept as usual, even when the account has zero data retention on.",
+                    "description": "zero data retention for this call only (default: the account's setting, from its account page). true: billed at 1.5x, and an hour after it ends call4me deletes its brief, transcript, outcome and recording, so collect the result before then; a callback about this task is treated the same. false: kept as usual, even when the account has zero data retention on.",
                     "type": "boolean"
                   },
                   "from": {

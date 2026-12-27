@@ -6,10 +6,6 @@ interface Env {
   STRIPE_SECRET_KEY: string;
   STRIPE_WEBHOOK_SECRET: string;
   OPENAI_API_KEY: string;
-  /** Optional AI monitoring write key. Unset disables Raindrop. */
-  RAINDROP_WRITE_KEY?: string;
-  /** Optional Raindrop project slug; unset uses the write key's default project. */
-  RAINDROP_PROJECT_ID?: string;
   /** Optional GA4 Measurement Protocol API secret (the call4me web stream). Unset disables server-side GA events. */
   GA_API_SECRET?: string;
   /** Optional Conversions API access token for META_PIXEL_ID (Events Manager → Settings). Unset disables server-side Meta events. */
