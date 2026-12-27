@@ -13,6 +13,12 @@
  * session has the caller say that number again, slowly, before the other side acts on the wrong one.
  * Replayed over two weeks of November calls, it caught a callback number left on a voicemail one
  * digit off, Delta claim and Medallion case numbers, a zip code, and the Amtrak reservation.
+ *
+ * What they read back is checked the same way. On call_goxumv6bf88oxd9z (Dec 25) our caller read a
+ * 15-digit gift card number in pairs, turned its last three digits into "nineteen ninety-two", said
+ * the same pairs again after both corrections, and the agent read back the 16 digits it heard: our
+ * caller said "that's exactly right", and the card was never found. A number of ours they read back
+ * a digit or two off now goes back to our caller to correct them.
  */
 import { phoneDigitForms, phonesIn } from '../lib/phone';
 
@@ -22,10 +28,11 @@ export interface SpokenNumber {
   closed: boolean;
 }
 
-/** One of our numbers, said wrong. */
+/** One of our numbers, said wrong: by our caller, or by them reading it back. */
 export interface Misread {
   said: string;
   number: string;
+  by: 'caller' | 'them';
 }
 
 /** A number in a text, where it starts, and where "thirty seven" made one digit pair that could also be "thirty, seven". */
@@ -153,8 +160,8 @@ export function numbersToRead(texts: (string | null | undefined)[], phones: stri
   return [...found];
 }
 
-/** Digits as words in groups of three or four, the way people read a number to someone writing it down: "seven seven four, seven two two". */
-export function spokenDigits(digits: string): string {
+/** Digits in groups of three or four, the way people read a number to someone writing it down: 774722 is 774, 722. */
+export function digitGroups(digits: string): string[] {
   const groups: string[] = [];
   let rest = digits;
   if (rest.length > 5) {
@@ -169,13 +176,26 @@ export function spokenDigits(digits: string): string {
     }
   }
   if (rest) groups.push(rest);
-  return groups.map((g) => [...g].map((d) => UNITS[Number(d)]).join(' ')).join(', ');
+  return groups;
+}
+
+/** Digits as words in those groups: "seven seven four, seven two two". */
+export function spokenDigits(digits: string): string {
+  return digitGroups(digits)
+    .map((g) => [...g].map((d) => UNITS[Number(d)]).join(' '))
+    .join(', ');
 }
 
 /** What the caller is told when it misreads `number`: say it again, now, in groups it reads without dropping a digit. */
 export function correction(number: string): string {
   const said = spokenDigits(number);
   return `You just said the number ${said} with a digit missing or wrong. Say it again now, slowly, every digit, in these groups: "Sorry, let me say that again: ${said}." If they have already read it back to you right, go on instead.`;
+}
+
+/** What the caller is told when they read `number` back wrong: tell them, and give it again in groups. */
+export function readBackCorrection(number: string): string {
+  const said = spokenDigits(number);
+  return `They just read your number ${said} back with a digit missing, extra or wrong. Don't confirm it: tell them now, before they go on with it, and give it again slowly, every digit, in these groups: "Sorry, that's not quite it. It's ${said}." If what they read back was right, or was a new number of their own, go on instead.`;
 }
 
 /** Edits (a digit dropped, added or changed) between two numbers. */
@@ -192,9 +212,13 @@ function distance(a: string, b: string): number {
 /** How far off a reading can be and still be that number misread: one digit for a short number, two for a long one. */
 const slack = (number: string) => (number.length <= 6 ? 1 : 2);
 
+/** How many words in `text` aren't digits: more than a few, and it's someone's turn rather than an "mm-hmm". */
+const otherWords = (text: string) => (text.match(/\p{L}+(?:['’-]\p{L}+)*/gu) ?? []).filter((w) => !DIGIT_WORDS.has(w.toLowerCase())).length;
+
 /**
  * Follows our caller's words through a call. caller() takes each piece of its transcript as it
- * comes and returns the misreads among the numbers it finished saying; them() takes theirs.
+ * comes and returns the misreads among the numbers it finished saying; them() takes theirs, and
+ * returns the numbers of ours they read back wrong.
  */
 export class NumberGuard {
   /** Our caller's words since they last took a turn. */
@@ -205,6 +229,13 @@ export class NumberGuard {
   private interjection = '';
   private theirs = '';
   private corrections = new Map<string, number>();
+  /** What they've said since our caller last took a turn, to check a number of ours they read back. */
+  private reading = '';
+  /** How many numbers in `reading` have been judged. */
+  private readJudged = 0;
+  /** Our caller's words since they last spoke: an "mm-hmm" doesn't end their turn. */
+  private ours = '';
+  private readCorrections = new Map<string, number>();
 
   private readonly numbers: string[];
 
@@ -219,6 +250,7 @@ export class NumberGuard {
 
   caller(delta: string): Misread[] {
     if (!this.numbers.length) return [];
+    const readBack = this.theirTurnOver(delta);
     // Their "mm-hmm" in the middle of a number doesn't end it: the number picks up where it left off.
     if (this.interjection && /\S$/.test(this.heard) && /^\S/.test(delta)) this.heard += ' ';
     this.interjection = '';
@@ -227,7 +259,7 @@ export class NumberGuard {
     const finished = readNumbers(this.heard.replace(/[\p{L}\d'’]+$/u, ''), 'speech').filter((n) => n.closed);
     const fresh = finished.slice(this.judged);
     this.judged = finished.length;
-    return fresh.flatMap((run) => this.judge(run));
+    return [...readBack, ...fresh.flatMap((run) => this.judge(run))];
   }
 
   /**
@@ -238,30 +270,81 @@ export class NumberGuard {
    * was never finished, so it isn't judged: an automated line talking over our caller as it read a
    * phone number out left half of one.
    */
-  them(delta: string): void {
-    if (!this.numbers.length) return;
+  them(delta: string): Misread[] {
+    if (!this.numbers.length) return [];
     this.theirs = (this.theirs + delta).slice(-THEIRS_KEPT);
-    if (!this.heard) return;
-    this.interjection += delta;
-    const words = this.interjection.match(/\p{L}+(?:['’-]\p{L}+)*/gu) ?? [];
-    if (words.filter((w) => !DIGIT_WORDS.has(w.toLowerCase())).length <= INTERJECTION_WORDS) return;
-    this.heard = '';
-    this.judged = 0;
+    if (this.heard) {
+      this.interjection += delta;
+      if (otherWords(this.interjection) > INTERJECTION_WORDS) {
+        this.heard = '';
+        this.judged = 0;
+      }
+    }
+    return this.readBack(delta);
+  }
+
+  /** Their words, checked for a number of ours they finished reading back. */
+  private readBack(delta: string): Misread[] {
+    if (this.ours && /\S$/.test(this.reading) && /^\S/.test(delta)) this.reading += ' ';
+    this.ours = '';
+    this.reading += delta;
+    const finished = readNumbers(this.reading.replace(/[\p{L}\d'’]+$/u, ''), 'speech').filter((n) => n.closed);
+    const fresh = finished.slice(this.readJudged);
+    this.readJudged = finished.length;
+    const misread = fresh.flatMap((run) => this.judgeReadBack(run));
+    // No number goes past a full stop, and every one before their last is judged: keep what's after it.
+    const stop = this.reading.search(/[.?!…][^.?!…]*$/);
+    if (stop >= 0) {
+      this.reading = this.reading.slice(stop + 1);
+      this.readJudged = readNumbers(this.reading.replace(/[\p{L}\d'’]+$/u, ''), 'speech').filter((n) => n.closed).length;
+    }
+    return misread;
+  }
+
+  /** Our caller taking a turn ends theirs: a number they were reading back with nothing after it is finished. */
+  private theirTurnOver(delta: string): Misread[] {
+    if (!this.reading) return [];
+    this.ours += delta;
+    if (otherWords(this.ours) <= INTERJECTION_WORDS) return [];
+    const last = readNumbers(this.reading, 'speech').slice(this.readJudged);
+    this.reading = '';
+    this.readJudged = 0;
+    return last.flatMap((run) => this.judgeReadBack(run));
   }
 
   private judge(run: Run): Misread[] {
     const heard = hearings(run);
     // Read right, perhaps run together with what came next ("774722, two adults").
     if (run.digits.length < MIN_SAID || heard.some((d) => this.numbers.some((n) => d.includes(n)))) return [];
-    const near = this.numbers
+    const near = this.nearest(heard);
+    if (!near || this.gaveUs(heard) || this.onlyTheEnd(run, heard)) return [];
+    const times = this.corrections.get(near) ?? 0;
+    if (times >= MAX_CORRECTIONS) return [];
+    this.corrections.set(near, times + 1);
+    return [{ said: run.digits, number: near, by: 'caller' }];
+  }
+
+  /**
+   * A number they read back a digit or two off one of ours. Only part of one is no misread: they
+   * read the last few digits, or paused and the transcript put a full stop in the middle of it.
+   */
+  private judgeReadBack(run: Run): Misread[] {
+    const heard = hearings(run);
+    if (run.digits.length < MIN_SAID || heard.some((d) => this.numbers.some((n) => d.includes(n) || n.includes(d)))) return [];
+    const near = this.nearest(heard);
+    if (!near) return [];
+    const times = this.readCorrections.get(near) ?? 0;
+    if (times >= MAX_CORRECTIONS) return [];
+    this.readCorrections.set(near, times + 1);
+    return [{ said: run.digits, number: near, by: 'them' }];
+  }
+
+  /** The number of ours a reading is closest to, if it's near enough to be that number misread. */
+  private nearest(heard: string[]): string | undefined {
+    return this.numbers
       .flatMap((number) => heard.map((d) => ({ number, off: distance(d, number) })))
       .filter(({ number, off }) => off <= slack(number))
-      .sort((a, b) => a.off - b.off)[0];
-    if (!near || this.gaveUs(heard) || this.onlyTheEnd(run, heard)) return [];
-    const times = this.corrections.get(near.number) ?? 0;
-    if (times >= MAX_CORRECTIONS) return [];
-    this.corrections.set(near.number, times + 1);
-    return [{ said: run.digits, number: near.number }];
+      .sort((a, b) => a.off - b.off)[0]?.number;
   }
 
   /** A number they said (a new case number one off ours) that our caller is reading back. */

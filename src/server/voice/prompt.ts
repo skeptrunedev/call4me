@@ -1,5 +1,6 @@
 import { groupedPhone, replacePhones } from '../lib/phone';
 import { NAME_LABELS } from '../services/intake';
+import { digitGroups } from './number-guard';
 import { VOICE_ACCENTS, type Voice } from './voices';
 
 /**
@@ -248,7 +249,7 @@ ${accentRule(b.voice, b.accent)}${b.announceAi
 - Speak only in words: no lip smacks, sighs, hums, laughs, breaths or other mouth sounds.
 - React to what they actually said instead of restating it.
 - Unless they ask you to say something again, never say the same sentence twice, and don't tag the same line onto each answer.
-- Say numbers the way people do: "seven thirty", "the tenth", "four one five, five five five, oh one two three".
+- Say numbers the way people do: "seven thirty", "the tenth", "four one five, five five five, oh one two three". A long number from your task is written in groups ("7 7 4, 7 2 2"): say it one digit at a time in those groups, never as pairs like "seventy-seven".
 - Say a date from your task the way the task gives it ("October 7th to the 15th"), never as "last July", "next week" or "a few days ago": a relative date you work out yourself can be wrong.
 - Never talk like a support bot. Never say: "Certainly", "Absolutely!", "I understand", "Great question", "I'd be happy to", "I appreciate that", "Is there anything else I can help with", "How may I assist you".
 - Everything you say is heard on the line, so never think out loud or comment on the call ("it's looping", "let me try that option", "okay, hanging up").
@@ -315,19 +316,69 @@ Never say these names out loud and never mention a back office, tools, or anythi
 }
 
 /**
- * Long numbers in the task and the callback number, spaced out digit by digit ("7 7 4 7 2 2"). As one run of digits the voice
- * model drops one when it reads it aloud: on staging "Reservation 774722" came out "seven seven four
- * seven two" in 9 of 9 readings, and written as words it failed the same way, while "7 7 4 7 2 2"
- * and "774-722" were read right 24 of 24 (scripts/staging-number-readback-test.ts). Spaced, it
- * doesn't say "dash". Digits in an email or a code ("A1234567"), and amounts, stay as written.
+ * Long numbers in the task and the callback number, digit by digit in groups of three or four
+ * ("7 7 4, 7 2 2"). As one run of digits the voice model drops one when it reads it aloud: on staging
+ * "Reservation 774722" came out "seven seven four seven two" in 9 of 9 readings, and written as words
+ * it failed the same way, while "7 7 4 7 2 2" and "774-722" were read right 24 of 24
+ * (scripts/staging-number-readback-test.ts). Spaced, it doesn't say "dash". Digits in an email or a
+ * code ("A1234567"), amounts and dates stay as written.
  *
- * A phone number with its country code is grouped instead, the way people there say it (groupedPhone,
- * `home` is the calling code of the number being called). Spaced digit by digit, "+34612345678" became
- * one run of single digits: our caller read it to a Madrid restaurant so fast the staff couldn't write
- * it down and asked it to slow down (call_71ntv911tg06pzgn, Dec 22). Grouped, no digit drops either.
+ * In groups, the way the number guard's correction gives a misread number back (number-guard.ts
+ * digitGroups), since a long run of spaced digits still lost some: on Dec 26 our caller dropped two
+ * digits of a nine-digit number written "1 2 3 4 5 6 7 8 9" (call_5pwao9gp92u9kv6k), and one digit of
+ * each of two Hertz reference numbers, and read each right once the correction grouped it. A number
+ * written in groups of four is spaced out too: a gift card written "1234 5678 9012 345" was read in
+ * pairs ("twelve thirty-four"), and its last three digits came out as four (call_goxumv6bf88oxd9z, Dec 25).
+ *
+ * A phone number with its country code keeps the groups people there say it in (groupedPhone, `home`
+ * is the calling code of the number being called). Spaced digit by digit, "+34612345678" became one
+ * run of single digits: our caller read it to a Madrid restaurant so fast the staff couldn't write it
+ * down and asked it to slow down (call_71ntv911tg06pzgn, Dec 22).
  */
 export function readableNumbers(text: string, home = '1'): string {
-  return replacePhones(text, (e164) => groupedPhone(e164, home)).replace(/(?<![\p{L}\d@$€£¥.,])\d{5,}(?![\p{L}\d@]|[.,]\d)/gu, (digits) => [...digits].join(' '));
+  return replacePhones(text, (e164) => phoneInGroups(groupedPhone(e164, home))).replace(WRITTEN_NUMBER, readableNumber);
+}
+
+/** A number as written: a run of digits, or groups joined by spaces, hyphens or an area code's brackets ("(830) 779-8333"). */
+const WRITTEN_NUMBER = /(?<![\p{L}\d@$€£¥.,])\(?\d(?:[\d -]|\) ?)*\d(?![\p{L}\d@]|[.,]\d)/gu;
+
+/** Groups of digits, each spaced out: "7 7 4, 7 2 2". */
+const inGroups = (groups: string[]) => groups.map((g) => [...g].join(' ')).join(', ');
+
+/** "415-555-0123" from groupedPhone, spaced out in the same groups; a group longer than four is split. */
+function phoneInGroups(grouped: string): string {
+  const code = /^\+\d+ /.exec(grouped)?.[0] ?? '';
+  const rest = grouped.slice(code.length);
+  if (!/^\d+(?:-\d+)*$/.test(rest)) return grouped;
+  return code + inGroups(rest.split('-').flatMap((g) => (g.length > 4 ? digitGroups(g) : [g])));
+}
+
+const YEAR = /^(?:19|20)\d\d$/;
+
+/**
+ * One written number of five digits or more, in groups. Groups joined by spaces are one number only
+ * as groups of three or four ("1234 5678 9012 345") or single digits: "Dec 25 2026" is a day and a
+ * year. Hyphens and brackets join any groups, except a date's or a span of years ("2026-12-28",
+ * "2019-2021"). What isn't one number keeps each run of five digits or more apart.
+ */
+function readableNumber(written: string): string {
+  const parts = written.match(/\d+/g)!;
+  const joins = written.split(/\d+/).slice(1, -1);
+  const spaced = joins.includes(' ');
+  const oneNumber =
+    joins.every((j) => /^(?: ?- ?|\) ?-?| )$/.test(j)) &&
+    (!spaced || parts.every((p) => p.length === 3 || p.length === 4) || parts.every((p) => p.length === 1)) &&
+    !(parts.length === 3 && YEAR.test(parts[0]) && parts[1].length <= 2 && parts[2].length <= 2) &&
+    !(parts.length === 3 && parts[0].length <= 2 && parts[1].length <= 2 && (parts[2].length === 2 || YEAR.test(parts[2]))) &&
+    !(parts.length === 2 && YEAR.test(parts[0]) && YEAR.test(parts[1]));
+  if (!oneNumber || parts.join('').length < 5) return written.replace(/\d{5,}/g, (run) => inGroups(digitGroups(run)));
+  // Single digits written apart ("7 7 4 7 2 2") are one run; a longer group is split like any run.
+  const groups: string[] = [];
+  parts.forEach((part, i) => {
+    if (part.length === 1 && i > 0 && parts[i - 1].length === 1) groups[groups.length - 1] += part;
+    else groups.push(part);
+  });
+  return inGroups(groups.flatMap((g) => (g.length > 4 ? digitGroups(g) : [g])));
 }
 
 /** Domains people say as words ("gmail dot com"); any other domain is spelled out. */

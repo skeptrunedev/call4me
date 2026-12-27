@@ -1,9 +1,10 @@
 /**
  * Replays the number guard (src/server/voice/number-guard.ts) over finished outgoing calls: which
  * numbers our caller read out would have come back to it as "you said that with a digit missing",
- * what it said, and the number from its task that the reading was judged against. A fire where the
- * caller's words hold the right digits in an order the guard didn't follow is a false alarm; one a
- * digit short is the slip the guard exists for.
+ * and which they read back that it would have been told to correct ("they"), what was said, and the
+ * number from its task that the reading was judged against. A fire where the words hold the right
+ * digits in an order the guard didn't follow is a false alarm; one a digit short is the slip the
+ * guard exists for.
  *
  *   npx tsx scripts/replay-number-guard.ts [--days 7] [--call call_abc]
  *
@@ -36,6 +37,7 @@ const COLUMNS = `id, goal, brief, from_number, transcript`;
 let calls = 0;
 let flagged = 0;
 let fires = 0;
+let readBacks = 0;
 for (let after = ''; ; ) {
   const { results } = values.call
     ? await db.prepare(`SELECT ${COLUMNS} FROM calls WHERE id = ? AND zdr = 0 AND direction = 'outbound'`).bind(values.call).all<Row>()
@@ -50,15 +52,16 @@ for (let after = ''; ; ) {
     const brief = JSON.parse(row.brief) as { facts?: string | null; flexibility?: string | null; callback_number?: string | null };
     const callback = brief.callback_number ?? row.from_number;
     const guard = new NumberGuard(numbersToRead([row.goal, brief.facts, brief.flexibility], callback ? [callback] : []));
-    const found = lines.flatMap((l) => (l.role === 'caller' ? guard.caller(l.text).map((miss) => ({ ...miss, line: l.text })) : (guard.them(l.text), [])));
+    const found = lines.flatMap((l) => (l.role === 'caller' ? guard.caller(l.text) : guard.them(l.text)).map((miss) => ({ ...miss, line: l.text })));
     if (!found.length) continue;
     flagged++;
-    for (const { said, number, line } of found) {
+    for (const { said, number, by, line } of found) {
       fires++;
-      console.log(`${row.id}  said ${said} for ${number}  in: ${line.slice(0, 160)}`);
+      if (by === 'them') readBacks++;
+      console.log(`${row.id}  ${by === 'them' ? 'they read back' : 'said'} ${said} for ${number}  in: ${line.slice(0, 160)}`);
     }
   }
   if (values.call || results.length < PAGE) break;
   after = results.at(-1)!.id;
 }
-console.log(`\n${calls} outgoing calls with our caller speaking in the last ${values.call ? '(one call)' : `${days} days`}: ${flagged} would have had a correction, ${fires} in all`);
+console.log(`\n${calls} outgoing calls with our caller speaking in the last ${values.call ? '(one call)' : `${days} days`}: ${flagged} would have had a correction, ${fires} in all, ${readBacks} of them for a number they read back`);

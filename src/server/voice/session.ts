@@ -10,7 +10,7 @@ import { Playout } from './playout';
 import { asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, greetingWaitingUnflagged, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress } from './handoff';
 import { alreadyUnreachable, callerHoldsFor, joinDelay, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, ringingMessage, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
 import { HoldMeter, type HoldChange } from './hold';
-import { correction, NumberGuard, numbersToRead, type Misread } from './number-guard';
+import { correction, NumberGuard, numbersToRead, readBackCorrection, type Misread } from './number-guard';
 import { joinNotPossible, notThem, PersonGuard, type PersonSaid } from './person-guard';
 import { heardTwice, RepeatGuard } from './repeat-guard';
 import { midConversation } from './time-limit';
@@ -1377,7 +1377,7 @@ export class VoiceSession extends DurableObject<Env> {
         if (delta && Date.now() - this.keySentAt >= KEY_TRANSCRIPT_LAG_MS) this.keyReplyBy = 0;
         if (this.pendingMachineGuidance === 'screening') void this.queueMachineUpdate(() => this.sendMachineGuidance());
         this.trackHold(this.hold.them(delta, Date.now(), Date.now() < this.speechEndsAt));
-        this.numberGuard.them(delta);
+        this.sayAgain(this.numberGuard.them(delta));
         this.persons().them(delta);
         this.scheduleHandoffCheck();
         this.scheduleUnansweredCheck();
@@ -2876,16 +2876,16 @@ export class VoiceSession extends DurableObject<Env> {
   }
 
   /**
-   * A number from the task the caller just said wrong (number-guard.ts) goes back to it to say
-   * again at once, unlike a time note: the other side may be typing the wrong one in. Not while the
-   * user is on, and not once the call is ending.
+   * A number from the task the caller just said wrong, or that they read back wrong
+   * (number-guard.ts), goes back to the caller to say again at once, unlike a time note: the other
+   * side may be typing the wrong one in. Not while the user is on, and not once the call is ending.
    */
   private sayAgain(misses: Misread[]): void {
-    for (const { number } of misses) {
+    for (const { number, by } of misses) {
       if (this.personOn || this.endingCall || this.ended) return;
       // No digits here: zero data retention keeps call content out of the logs.
-      this.mark('caller misread a number from its task; asked to say it again');
-      this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: correction(number) });
+      this.mark(by === 'them' ? 'they read back a number from its task wrong; caller asked to correct them' : 'caller misread a number from its task; asked to say it again');
+      this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: by === 'them' ? readBackCorrection(number) : correction(number) });
     }
   }
 
