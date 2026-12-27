@@ -1,6 +1,8 @@
+import { DESTINATION_PRICE_CENTS } from './rates';
+
 /**
- * Where call4me calls without the account holding a number in the country, and the same list in
- * words for tool descriptions and pages, so what agents are told can't fall behind what is allowed.
+ * Where call4me calls (every country the carrier rates, but EMBARGOED) and from which number, and the same in words for
+ * tool descriptions and pages, so what agents are told can't fall behind what is allowed.
  */
 
 /**
@@ -20,32 +22,26 @@ export const EUROPE = new Set([
 export const EEA = new Set([...EUROPE].filter((c) => c !== 'GB' && c !== 'CH'));
 
 /**
- * Countries any account may call from its free US number without holding a number there: Europe,
- * the UAE, where no carrier sells numbers to a company outside the country, and Japan, where the
- * carrier sells none and refuses a Japanese caller ID it didn't issue (so the user's own number
- * can't be verified there either), so a US caller ID is the only way in. Thailand too, so a user
- * needn't buy a number there for one call (Claudia, 2026-11-03), and Brazil, Nepal and Uzbekistan,
- * where call4me sells no numbers (Eduardo, Michael and Stanislav, 2026-11-03 to -07), then Indonesia
- * (2026-11-10), Australia (2026-11-22), Singapore, where it sells none either (Claudia, 2026-12-08),
- * and China (2026-12-22). Calls to the UAE, Japan and China cost more (lib/rates.ts).
+ * Countries whose calls go out from the free US number even when the user has verified a number of
+ * their own there (used only when asked for): the countries an account could call from its US
+ * number before every country was opened (Dec 27), the UAE and Japan among them, where carriers
+ * refuse a local caller ID they didn't issue. Elsewhere outside Europe, a verified own number in
+ * the country goes ahead of the US number (services/numbers.ts callerId).
  */
 export const FROM_HOME = new Set([...EUROPE, 'AE', 'JP', 'TH', 'BR', 'NP', 'UZ', 'ID', 'AU', 'SG', 'CN']);
 
 /**
- * Countries call4me calls but where it never rings a person to join a call: their leg isn't billed
- * on top of the call's own price, and one to China costs the carrier $0.7225/min (lib/rates.ts).
+ * Countries under a full US embargo, which call4me doesn't call though the carrier would: every
+ * other country it rates is open to every account (services/numbers.ts CALLABLE).
  */
-export const NO_JOINING = new Set(['CN']);
+export const EMBARGOED: ReadonlySet<string> = new Set(['CU', 'IR', 'KP']);
 
-/** Names a description uses where the region's English name reads badly in a sentence. */
-const SHORT_NAMES: Readonly<Record<string, string>> = { AE: 'the UAE' };
-const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
-
-/** FROM_HOME beyond Europe by name: "the UAE", "Japan", ... "Australia". */
-export const FROM_HOME_PLACES: readonly string[] = [...FROM_HOME].filter((c) => !EUROPE.has(c)).map((c) => SHORT_NAMES[c] ?? regionNames.of(c) ?? c);
-
-/** "a, b and c", the house style (no serial comma). */
-export const andList = (items: readonly string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+/**
+ * Countries call4me calls but where it never rings a person to join a call: their leg isn't billed
+ * on top of the call's own price, which covers one leg. Those priced above Greece's 75c (lib/rates.ts),
+ * China first at $0.7225/min to the carrier.
+ */
+export const NO_JOINING: ReadonlySet<string> = new Set(Object.entries(DESTINATION_PRICE_CENTS).filter(([, cents]) => cents > 75).map(([country]) => country));
 
 /** Calling coverage for descriptions; current prices are returned by the account tools. */
-export const ABROAD_CALLING = `businesses in ${andList(FROM_HOME_PLACES)} too, from the account's US number (the business sees a US caller ID)`;
+export const CALLING_COVERAGE = "from a number the account holds in the country, else (Europe) a European one, else its US number, and the business then sees a US caller ID";

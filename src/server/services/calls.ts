@@ -1,9 +1,10 @@
 import { newId, now } from '../lib/ids';
 import { replayOf, type Idempotency } from '../lib/idempotency';
-import { checkDialable, formatPhone, type PhoneCheck } from '../lib/phone';
+import { EMBARGOED } from '../lib/coverage';
+import { checkDialable, type PhoneCheck } from '../lib/phone';
 import { accounts, fundsOf, type Account } from './accounts';
 import { catalog, missingMessage, normalizeAccent, normalizeName, PROFILE_FIELDS, resolveIntake, savedContext, type Surface } from './intake';
-import { heldIn, joinRefusal, mayCall, placesCallsTo, ringablePhone } from './numbers';
+import { joinRefusal, placesCallsTo, ringablePhone } from './numbers';
 import { profiles } from './profiles';
 
 type Dialable = Extract<PhoneCheck, { ok: true }>;
@@ -95,30 +96,16 @@ export function calls(db: D1Database) {
 
       const to = checkDialable(input.to);
       if (!to.ok) throw new CallError(to.reason);
-      // Abroad, an account calls only FROM_HOME countries and those it holds a number in
-      // (services/numbers.ts), or one the user's own verified number is in, from that number.
-      const held = (await mayCall(db, account.id, to)) ? null : await heldIn(db, account.id, to.country);
-      if (held) {
-        // Where call4me sells no numbers, buying one isn't a way in: Vladislav's agent, calling
-        // Belarus, was told to buy a number there (2026-11-21).
-        if (!placesCallsTo(to.country)) throw new CallError(`call4me doesn't place calls to ${to.country} numbers`, 422);
-        // A number bought there and still in review needs no second one: say so (Dec 19).
-        if (!held.own) {
-          const next = held.pending
-            ? `this account's ${to.country} number ${formatPhone(held.pending)} is still in the carrier's regulatory review, and calls to ${to.country} go out from it once it activates${surface === 'agents' ? '; no need to buy another' : ''}`
-            : surface === 'agents' ? 'see call4me_list_numbers, then buy one with call4me_buy_number, or verify the user\'s own number there with call4me_verify_number' : 'this account has none (call4me_get_balance lists its numbers)';
-          throw new CallError(`calling ${to.country} numbers needs a number in ${to.country}: ${next}`, 422);
-        }
-      }
+      // Every country the carrier rates but the embargoed (numbers.ts CALLABLE), from a number there when the
+      // account holds one, else its US number (numbers.ts callerId). An account had to hold a number
+      // in a country to call it, until a customer's agent was refused Russia (Dec 27).
+      if (!placesCallsTo(to.country)) throw new CallError(`call4me doesn't place calls to ${to.country} numbers: ${EMBARGOED.has(to.country) ? 'the country is under a US embargo' : "the phone carrier doesn't connect calls there"}`, 422);
       const from = input.from ? checkDialable(input.from) : null;
       if (from) {
         const ours = from.ok && (await db.prepare(`SELECT 1 FROM numbers WHERE account_id = ? AND phone_number = ? AND status = 'active'`).bind(account.id, from.e164).first());
         // Or the user's own number, verified on this account.
         const own = from.ok && !ours ? await db.prepare(`SELECT 1 FROM verified_numbers WHERE account_id = ? AND phone_number = ? AND status = 'verified'`).bind(account.id, from.e164).first() : null;
         if (!ours && !own) throw new CallError(`from: ${input.from} is not one of this account's numbers (see call4me_list_numbers)`);
-        // A country only the user's own number opens is called from a number of theirs there, never
-        // from a call4me number elsewhere.
-        if (held && !(own && from.ok && from.country === to.country)) throw new CallError(`from: calls to ${to.country} numbers go out from the user's own number there, ${formatPhone(held.own!)}; leave from out or pass that one`, 422);
       }
       const callerName = input.caller_name ? normalizeName(input.caller_name) || null : null;
       const nameProblem = callerName && PROFILE_FIELDS.assistant_name.check?.(callerName);

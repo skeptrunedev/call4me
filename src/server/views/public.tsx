@@ -7,7 +7,7 @@ import { DEFAULT_TERMS, MAX_PER_DAY, termsText, type AutoTopupTerms } from '../s
 import { AutoTopupNote, FoundViaForm, MonthlyBox } from './account';
 import { accountPath, CHATGPT_PLUGIN_URL, PAGES, SITE, SITE_PITCH } from '../lib/pages';
 import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
-import { andList, FROM_HOME_PLACES } from '../lib/coverage';
+import { EMBARGOED } from '../lib/coverage';
 import { CopyBlock, Layout } from './layout';
 import { STUDENT_CREDIT_DOLLARS } from './students';
 import { CallOnboarding } from './onboarding';
@@ -34,11 +34,20 @@ export const BuyForm: FC<{ signedIn: boolean; error?: string; amount?: string }>
 
 const regionName = new Intl.DisplayNames(['en'], { type: 'region' });
 
-/** "the uae at $0.40/min": destinations billed above the standard rate (lib/rates.ts). */
-export const pricierDestinations = () =>
-  Object.entries(DESTINATION_PRICE_CENTS)
-    .map(([country, cents]) => `${country === 'AE' ? 'the uae' : (regionName.of(country) ?? country).toLowerCase()} at ${dollars(cents)}/min`)
-    .join(', ');
+const placeName = (country: string) => (country === 'AE' ? 'the uae' : (regionName.of(country) ?? country).toLowerCase());
+
+/** "cuba, iran, and north korea": the countries call4me doesn't call (lib/coverage.ts). */
+const embargoedPlaces = () => new Intl.ListFormat('en', { type: 'conjunction' }).format([...EMBARGOED].map(placeName));
+
+/** "calls to some countries cost more, up to $1.30/min": destinations billed above the standard rate (lib/rates.ts), in short. */
+export const pricierDestinations = () => `calls to some countries cost more, up to ${dollars(Math.max(...Object.values(DESTINATION_PRICE_CENTS)))}/min`;
+
+/** Every destination billed above the standard rate, grouped by price, cheapest first. */
+const destinationRates = () => {
+  const byPrice = new Map<number, string[]>();
+  for (const [country, cents] of Object.entries(DESTINATION_PRICE_CENTS)) byPrice.set(cents, [...(byPrice.get(cents) ?? []), placeName(country)]);
+  return [...byPrice].sort(([a], [b]) => a - b).map(([cents, places]) => ({ price: `${dollars(cents)}/min`, places: places.sort().join(', ') }));
+};
 
 /** Short, everyday calls that show the whole idea in a listen: what you asked, then the call. */
 const HOME_EXAMPLES = ['dinner-reservation', 'dentist-reschedule', 'eye-exam-booking', 'wheel-alignment-cost'].map((slug) => {
@@ -266,7 +275,6 @@ export const HomePage: FC<HomePageProps> = (p) => (
 export const Faq: FC<{ signedIn: boolean; pricePerMinuteCents: number; countries: CountryOffer[] }> = ({ signedIn, pricePerMinuteCents, countries }) => {
   const staticConfig = useStaticRender();
   const live = countries.filter((c) => c.available);
-  const extra = pricierDestinations();
   return (
   <>
     <h3 id="faq">faq</h3>
@@ -274,8 +282,8 @@ export const Faq: FC<{ signedIn: boolean; pricePerMinuteCents: number; countries
       <details>
         <summary>which countries can it call?</summary>
         <p>
-          the us, canada, the eu, the uk, iceland, liechtenstein, norway, switzerland, the uae, and japan work with your free us number.
-          other supported destinations may need a local call4me number. check availability in <a href={accountPath(signedIn)}>my account</a>
+          almost any: every country our phone carrier connects, except {embargoedPlaces()}. calls go out from a number you hold in the country,
+          else (in europe) a european one, else your free us number. you can buy numbers abroad in <a href={accountPath(signedIn)}>my account</a>
           {staticConfig ? <span data-site-countries></span> : live.length > 0 ? <> (numbers available in {live.length} countries)</> : null}.
         </p>
       </details>
@@ -285,7 +293,7 @@ export const Faq: FC<{ signedIn: boolean; pricePerMinuteCents: number; countries
           from {dollars(pricePerMinuteCents)} per minute from pickup by a person or automated system, including phone menus, rounded up to the minute. time on hold is half price. prepaid credits start at {dollars(MIN_TOPUP_CENTS)}.
           each call reserves its maximum cost and returns unused credit when it ends. unanswered, busy, and failed calls are free.
         </p>
-        {extra && <p>higher rates: {extra}.</p>}
+        <p>{pricierDestinations()}.</p>
         <p>monthly reload is on by default. untick it before paying or stop it in <a href={accountPath(signedIn)}>my account</a>. auto top-up is on by default too: it adds {termsText(DEFAULT_TERMS)}. turn it off on the payment page or in your account.</p>
         <p>every price, with what real calls cost, is on the <a href="/pricing">pricing page</a>.</p>
       </details>
@@ -446,7 +454,7 @@ export const RulesPage: FC<{ signedIn: boolean; pricePerMinuteCents: number; cou
     <CopyBlock id="agent-prompt" text={agentPrompt} rows={10} hidden />
     <p>call4me places calls a person would make themselves: bookings, appointments, questions for a business. it is not for anything else.</p>
     <ul>
-      <li>US, Canadian and European numbers, numbers in {andList(FROM_HOME_PLACES)}, and numbers in other countries where your account holds a call4me number. no emergency numbers, no premium-rate or shared-cost numbers.</li>
+      <li>numbers in any country. no emergency numbers, no premium-rate or shared-cost numbers.</li>
       <li>no telemarketing, sales, surveys, debt collection, political calls, or calls to people who didn't expect to hear from you.</li>
       <li>no harassment, threats, pranks, or pretending to be someone else. the caller always calls <i>for</i> you; it never claims to be you.</li>
       <li>the same number can be called a few times a day, not more. anyone who asks not to be called again is never called by call4me again.</li>
@@ -594,7 +602,6 @@ const OTHER_APP_PRICES = [
 
 /** Every price in one place, from the same constants the dialer bills with, so the page can't drift from the charge. */
 export const PricingPage: FC<{ signedIn: boolean; pricePerMinuteCents: number }> = ({ signedIn, pricePerMinuteCents }) => {
-  const extra = pricierDestinations();
   return (
     <Layout title={`AI phone call app pricing: ${dollars(pricePerMinuteCents)} a minute`} page="pricing" signedIn={signedIn} meta={{ jsonLd: [appLd(pricePerMinuteCents), { '@id': `${SITE}${PAGES.pricing.path}`, about: ref(APP_ID) }] }}>
       <h1>AI phone call app pricing</h1>
@@ -672,9 +679,16 @@ export const PricingPage: FC<{ signedIn: boolean; pricePerMinuteCents: number }>
 
       <h2 id="countries">countries</h2>
       <p>
-        calls to the us, canada, the eu, the uk, iceland, liechtenstein, norway and switzerland cost {dollars(pricePerMinuteCents)}/min with your free US number.
-        {extra && <> higher rates: {extra}.</>}
+        call4me calls every country our phone carrier connects, except {embargoedPlaces()}. calls cost {dollars(pricePerMinuteCents)}/min, the us, canada and
+        europe included, except to these countries:
       </p>
+      <ul>
+        {destinationRates().map((r) => (
+          <li>
+            <b>{r.price}</b>: {r.places}
+          </li>
+        ))}
+      </ul>
 
       <p><a href="/#buy">load credits</a> or <a href="/mcp">install call4me in your agent</a>.</p>
     </Layout>

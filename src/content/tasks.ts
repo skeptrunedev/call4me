@@ -1,7 +1,6 @@
 import { EXAMPLES, type CallExample } from './examples';
 import { HOLD_TIMES, holdSummary, type HoldTime } from './hold-times';
 import { PHONE_ANXIETY_GUIDE } from './guides/phone-anxiety';
-import { andList, FROM_HOME_PLACES } from '../server/lib/coverage';
 
 /**
  * One page per errand people ask an AI to phone for ("an AI that waits on hold for me"),
@@ -91,7 +90,7 @@ export const TASKS: Task[] = [
     how: [
       'if you hate calling businesses, this is the part you hand off: the menu, the hold and the conversation. you can still listen in without anyone hearing you, and press 1 anytime to join.',
       'the caller calls for you and never claims to be you, and it never reads out card numbers, bank details or passwords. it makes the calls a person would make for their own errands: bookings, appointments, quotes and questions for a business, not sales or telemarketing.',
-      `calls go out from a free US number, assigned on your first call, to businesses in ${andList(['the US', 'Canada', 'Europe', ...FROM_HOME_PLACES])}.`,
+      'calls go out from a free US number, assigned on your first call, to businesses in any country.',
     ],
     others: {
       heading: 'Other apps that call businesses for you',
@@ -418,7 +417,7 @@ export const TASKS: Task[] = [
     title: 'An AI that makes international and foreign-language phone calls for you',
     updated: '2026-12-22',
     answer: (perMinute) => [
-      `call4me is an AI that calls businesses in other countries and speaks the local language for you. from your free US number, you can call the US, Canada, the UK, all of the EU and EEA, Switzerland, ${list(FROM_HOME_PLACES)} without buying a local number first. calls to the US, Canada, the UK, the EU/EEA and Switzerland cost the standard ${perMinute} from pickup; higher-rate destinations like the UAE and Japan cost $0.40/min, and China costs $1.15/min. unanswered calls are free.`,
+      `call4me is an AI that calls businesses in other countries and speaks the local language for you. from your free US number, you can call businesses in any country without buying a local number first. calls to the US, Canada, the UK, the EU/EEA and Switzerland cost the standard ${perMinute} from pickup; higher-rate destinations like the UAE and Japan cost $0.40/min, and China costs $1.15/min. unanswered calls are free.`,
       'you do not need to speak the language of the country you are calling. tell ChatGPT, Claude or Codex what you need in English (or your own language) and which language the business speaks, and the AI caller holds the entire conversation naturally in Japanese, Spanish, French, German, Italian, Portuguese, Dutch or another language, then brings back the result and transcript.',
     ],
     steps: [

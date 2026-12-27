@@ -220,8 +220,8 @@ export const AccountPage: FC<{
     {!p.account.unmetered && <AutoTopupBox auto={p.autoTopup} error={p.autoTopupError} />}
     <h2>numbers</h2>
     <p class="small">
-      calls go out from a number in the country you're calling when you have one. us, canadian, and european businesses can always be called (europe from a european
-      number if you have one, else your us number); anywhere else, a number in that country is what lets you call there. extra numbers
+      calls go out from a number in the country you're calling when you have one. you can call businesses in any country, from a european
+      number for europe if you have one, else from your us number. extra numbers
       cost exactly what the carrier charges: the upfront cost plus the first month now, then the monthly cost every 30 days from your balance. if your balance can't cover a renewal, the
       number is released after 7 days. your free us number is kept while you use call4me: after {IDLE_FREE_NUMBER_DAYS} days with no calls in or out it goes back, and your next
       call gets a new one. if businesses see your free number as spam, get a new one in the same area code, once every {FREE_NUMBER_SWAP_DAYS} days: the old number stops working,
@@ -289,7 +289,7 @@ export const AccountPage: FC<{
     <h2>your own number</h2>
     <p class="small">
       calls can show your own phone number instead of a call4me number. we text it a code (or call and read it out) to check it's
-      yours; a UAE number always gets the call, since carriers there block texted codes. a call goes out from it when you or your agent pick it, and to its own country when you have no call4me number there; businesses
+      yours; a UAE number always gets the call, since carriers there block texted codes. a call goes out from it when you or your agent pick it, and to its own country (most countries outside europe) when you have no call4me number there; businesses
       call it back, so callbacks ring you instead of call4me.
     </p>
     {p.ownNumbers.length > 0 && (

@@ -1,7 +1,7 @@
 import { LIMITS } from '../services/calls';
 import { CATEGORIES } from '../services/intake';
 import { DESTINATION_PRICE_CENTS } from './rates';
-import { ABROAD_CALLING, FROM_HOME_PLACES } from './coverage';
+import { CALLING_COVERAGE } from './coverage';
 import { CHATGPT_PLUGIN_URL, INSTINCT_TEMPLATE_SHEET } from './pages';
 
 /**
@@ -23,7 +23,7 @@ export function call4meSkillMd(site: string, pricePerMinuteCents: number): strin
   const chinaPrice = `$${(DESTINATION_PRICE_CENTS.CN / 100).toFixed(2)}`;
   return `---
 name: call4me
-description: Place real phone calls for the user with call4me (${site}): book restaurants, doctor, dentist, and vet appointments, call dealerships, home internet providers, and airlines, or ask any business a question (US, Canada, Europe, ${FROM_HOME_PLACES.join(', ')}, or elsewhere from a call4me number in that country). Use when the user asks you to call somewhere, book something by phone, or find something out from a business that has no online way to do it.
+description: Place real phone calls for the user with call4me (${site}): book restaurants, doctor, dentist, and vet appointments, call dealerships, home internet providers, and airlines, or ask any business a question (in any country). Use when the user asks you to call somewhere, book something by phone, or find something out from a business that has no online way to do it.
 ---
 
 # call4me
@@ -84,6 +84,6 @@ Confirm the destination and events before using \`call4me_create_webhook\` with 
 
 ## Rules
 
-Call businesses and services the user wants to reach, or people who expect the call (the user's friends and family), one call at a time with the user's approval for each call. Never call someone who isn't expecting it. No telemarketing, surveys, collections, bulk calling, parallel calling, recurring calls, campaigns, or pretending to be the user: an AI assistant calls for them and opens every call by saying an AI assistant is calling for them and that the call is recorded. US, Canadian and European numbers, ${ABROAD_CALLING}, plus numbers in other countries the account holds a call4me number in (call4me_list_numbers, call4me_buy_number); no emergency or premium-rate numbers. Full rules: ${site}/rules
+Call businesses and services the user wants to reach, or people who expect the call (the user's friends and family), one call at a time with the user's approval for each call. Never call someone who isn't expecting it. No telemarketing, surveys, collections, bulk calling, parallel calling, recurring calls, campaigns, or pretending to be the user: an AI assistant calls for them and opens every call by saying an AI assistant is calling for them and that the call is recorded. numbers in any country (${CALLING_COVERAGE}); no emergency or premium-rate numbers. Full rules: ${site}/rules
 `;
 }

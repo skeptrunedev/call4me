@@ -1,18 +1,19 @@
 import { findPhoneNumbersInText, parsePhoneNumberFromString, type NumberType } from 'libphonenumber-js/max';
 
 /**
- * Which numbers call4me will dial. At home: US and Canadian numbers (+1, excluding the
- * Caribbean and Atlantic NANP countries, which bill as international and are the usual
- * toll-fraud targets), never emergency or N11 service codes, never premium-rate 900/976.
- * Abroad: valid landline, mobile and toll-free numbers, never premium-rate or shared-cost
- * ones. Whether an account may call a foreign country is decided by the numbers it owns
- * (services/numbers.ts), not here.
+ * Which numbers call4me will dial. At home: US and Canadian numbers (+1), never emergency or N11
+ * service codes, never premium-rate 900/976. Abroad, the Caribbean and Atlantic +1 countries
+ * included (they bill as international, at their own price: lib/rates.ts): valid landline, mobile
+ * and toll-free numbers, never premium-rate or shared-cost ones. Which countries call4me calls at
+ * all is services/numbers.ts CALLABLE, not here.
  */
 
 /** NANP area codes that belong to countries other than the US and Canada. */
 const FOREIGN_NANP = new Set([
   '242', '246', '264', '268', '284', '345', '441', '473', '649', '658', '664', '721', '758', '767', '784', '809', '829', '849', '868', '869', '876',
 ]);
+/** The +1 countries whose numbers call4me dials as home numbers: every +1 country outside FOREIGN_NANP. */
+export const HOME_COUNTRIES: ReadonlySet<string> = new Set(['US', 'CA', 'PR', 'VI', 'GU', 'AS', 'MP']);
 const PREMIUM = new Set(['900', '976']);
 /**
  * Toll-free area codes. Their exchanges may be N11 (1-800-411-xxxx is a real number, and businesses
@@ -48,8 +49,8 @@ function checkHome(trimmed: string): PhoneCheck {
   if (!/^[2-9]\d\d$/.test(area) || !/^[2-9]\d\d$/.test(exchange)) return { ok: false, reason: 'not a valid North American phone number' };
   if (/^[2-9]11$/.test(area) || (!TOLL_FREE.has(area) && /^[2-9]11$/.test(exchange))) return { ok: false, reason: 'N11 service codes cannot be called' };
   if (PREMIUM.has(area)) return { ok: false, reason: 'premium-rate numbers cannot be called' };
-  if (FOREIGN_NANP.has(area)) return { ok: false, reason: 'Caribbean and Atlantic +1 numbers cannot be called' };
   const e164 = `+1${digits}`;
+  if (FOREIGN_NANP.has(area)) return checkAbroad(e164);
   return { ok: true, e164, country: parsePhoneNumberFromString(e164)?.country ?? 'US', home: true };
 }
 

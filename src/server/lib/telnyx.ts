@@ -122,13 +122,20 @@ export const readClientState = (s: string | undefined | null): { callId: string;
 };
 
 /**
- * The highest carrier rate per minute (USD) our outbound profile accepts. Destinations above
- * the standard price (the UAE, Ukraine mobiles at $0.393/min, Greece from a US caller ID, China at
- * $0.7225/min) are billed at their own higher price (lib/rates.ts); this leaves room for them. Everything else on
- * the whitelist costs $0.10/min or less (checked 2026-10-01), and premium-rate numbers are refused
- * before dialing (lib/phone.ts), so the cap opens nothing billed at a loss.
+ * The highest carrier rate per minute (USD) our outbound profile accepts. Destinations above the
+ * standard price are billed at their own higher price (lib/rates.ts), set from the dearest rate
+ * under this cap (scripts/destination-prices.ts), so the cap opens nothing billed at a loss from a
+ * US caller ID; premium-rate numbers are refused before dialing (lib/phone.ts).
  */
-const MAX_DESTINATION_RATE = 0.8;
+export const MAX_DESTINATION_RATE = 0.8;
+
+/**
+ * Places Telnyx prices and allows under another country's code, because they share its numbering
+ * plan: the Caribbean Netherlands and Curaçao (+599, its old AN), Saint Barthélemy and Saint Martin
+ * (+590), Guernsey, Jersey and the Isle of Man (+44), Åland (+358), Christmas and Cocos Islands
+ * (+61), Svalbard (+47), Vatican City (+39) and Western Sahara (+212).
+ */
+export const LISTED_AS: Readonly<Record<string, string>> = { BQ: 'AN', CW: 'AN', BL: 'GP', MF: 'GP', GG: 'GB', JE: 'GB', IM: 'GB', AX: 'FI', CC: 'AU', CX: 'AU', SJ: 'NO', VA: 'IT', EH: 'MA' };
 
 export function telnyx(env: TelnyxEnv) {
   return {
@@ -420,9 +427,10 @@ export function telnyx(env: TelnyxEnv) {
      * Let our outbound voice profile call `countries`. Telnyx refuses calls to countries missing
      * from the profile's whitelist, which starts as the US and Canada, and to any destination
      * whose rate is over the profile's cap, so the cap is raised to MAX_DESTINATION_RATE too.
-     * Only ever adds and raises.
+     * Only ever adds and raises. Countries go by the code Telnyx files them under (LISTED_AS).
      */
-    async allowDestinations(countries: string[]): Promise<void> {
+    async allowDestinations(places: string[]): Promise<void> {
+      const countries = [...new Set(places.map((c) => LISTED_AS[c] ?? c))];
       const app = await call<{ data: { outbound: { outbound_voice_profile_id: string } } }>(env, 'GET', `/call_control_applications/${encodeURIComponent(env.TELNYX_CONNECTION_ID)}`);
       const profileId = app.data.outbound.outbound_voice_profile_id;
       const profile = await call<{ data: { whitelisted_destinations: string[]; max_destination_rate: number | string | null } }>(env, 'GET', `/outbound_voice_profiles/${encodeURIComponent(profileId)}`);

@@ -1,3 +1,5 @@
+import { CARRIER_PRICE_CENTS } from './carrier-prices';
+
 /**
  * Per-minute prices for destinations the carrier charges far more to reach than the standard
  * rate (PRICE_PER_MINUTE_CENTS). A call there is held and billed at this price instead.
@@ -23,7 +25,14 @@
 // standard price covers it until a call's record shows the rate, and MAX_DESTINATION_RATE caps it.
 // CN costs $0.7225/min from a US number, billed by the whole minute, to landlines and mobiles alike
 // (the carrier's records of calls to Shenzhen, China Telecom and China Unicom on 2026-12-22).
-export const DESTINATION_PRICE_CENTS: Readonly<Record<string, number>> = { AE: 40, JP: 40, PH: 40, PA: 50, GH: 60, BO: 60, UA: 65, GR: 75, UZ: 40, CN: 115 };
+export const MEASURED_PRICE_CENTS: Readonly<Record<string, number>> = { AE: 40, JP: 40, PH: 40, PA: 50, GH: 60, BO: 60, UA: 65, GR: 75, UZ: 40, CN: 115 };
+
+/**
+ * Every destination's own price: the ones above, and those of the countries opened on Dec 27, 2026
+ * (every country the carrier connects, lib/coverage.ts), priced by the same rule from the
+ * carrier's price list (scripts/destination-prices.ts).
+ */
+export const DESTINATION_PRICE_CENTS: Readonly<Record<string, number>> = { ...CARRIER_PRICE_CENTS, ...MEASURED_PRICE_CENTS };
 
 /** Zero data retention (services/zdr.ts) costs this many times a call's price per minute. */
 export const ZDR_PRICE_MULTIPLIER = 1.5;

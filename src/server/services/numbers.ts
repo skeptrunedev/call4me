@@ -1,7 +1,10 @@
+import { getCountries, type CountryCode } from 'libphonenumber-js/max';
 import { newId, now } from '../lib/ids';
 import { CODE_ATTEMPTS, FREE_NUMBER_SWAP_DAYS, IDLE_FREE_NUMBER_DAYS, VERIFICATIONS_PER_DAY } from '../lib/number-schema';
-import { checkDialable, formatPhone, type PhoneCheck } from '../lib/phone';
-import { EEA, EUROPE, FROM_HOME, NO_JOINING } from '../lib/coverage';
+import { checkDialable, formatPhone, HOME_COUNTRIES, type PhoneCheck } from '../lib/phone';
+import { DESTINATION_PRICE_CENTS, MEASURED_PRICE_CENTS } from '../lib/rates';
+import { CARRIER_RATED } from '../lib/carrier-prices';
+import { EEA, EMBARGOED, EUROPE, FROM_HOME, NO_JOINING } from '../lib/coverage';
 import { telnyx, TelnyxError, type NumberOrderStatus } from '../lib/telnyx';
 import { accounts, dollars, type Account } from './accounts';
 import { CALLBACK_WINDOW_MS } from './call-store';
@@ -251,46 +254,30 @@ const awaitingApproval = (name: string) => `${name} numbers are waiting on regul
 /** Whether an unavailable offer is held back by regulator paperwork, as opposed to the carrier having none in stock. */
 export const isAwaitingApproval = (offer: CountryOffer) => !offer.available && offer.reason === awaitingApproval(offer.name);
 
-/** Every country some account may call: the telephone carrier must allow each of them. */
-const CALLABLE = [...new Set(['US', 'CA', ...FROM_HOME, ...Object.keys(COUNTRIES)])];
+/**
+ * Every country call4me calls, from any account: the ones callable before Dec 27, 2026, and every
+ * other the carrier rates (lib/carrier-prices.ts), but EMBARGOED. The carrier must allow each.
+ */
+export const CALLABLE = getCountries().filter(
+  (c) => !EMBARGOED.has(c) && (HOME_COUNTRIES.has(c) || FROM_HOME.has(c) || c in MEASURED_PRICE_CENTS || CARRIER_RATED.has(c)),
+);
 
-/** Whether call4me calls `country` at all, from the free US number or a number bought there. */
-export const placesCallsTo = (country: string) => CALLABLE.includes(country);
-
-/** Whether the account may reach `to`: +1 numbers and FROM_HOME countries always, elsewhere a country it holds a number in. */
-export async function mayCall(db: D1Database, accountId: string, to: Extract<PhoneCheck, { ok: true }>): Promise<boolean> {
-  if (to.home || FROM_HOME.has(to.country)) return true;
-  if (await db.prepare(`SELECT 1 FROM numbers WHERE account_id = ? AND country = ? AND status = 'active'`).bind(accountId, to.country).first()) return true;
-  return Boolean(await sharedNumber(db, to.country));
-}
+/** Whether call4me calls `country`: from the account's number there when it holds one, else its US number. */
+export const placesCallsTo = (country: string) => CALLABLE.includes(country as CountryCode);
 
 /**
- * What the account holds in a country it may not call from a call4me number yet: a bought number
- * still in the carrier's review, which opens the country once it activates, and the user's own
- * verified number, which opens it now, since calls there go out from it (callerId). A Ukrainian
- * customer whose bought number sat in review for a week had their own Ukrainian phone (Dec 27).
+ * Why call4me can't ring `phone` to bring a person onto one of the account's calls, or null when it
+ * can. That leg isn't billed on top of the call, so outside the US and Canada only where it costs
+ * about what a call does: a country without a price of its own, or one the account could ring
+ * before every country was opened to calls (Dec 27), where it holds a number or call4me shares one.
  */
-export async function heldIn(db: D1Database, accountId: string, country: string): Promise<{ pending: string | null; own: string | null }> {
-  const [pending, own] = await Promise.all([
-    db.prepare(`SELECT phone_number FROM numbers WHERE account_id = ? AND country = ? AND status = 'pending' ORDER BY created_at LIMIT 1`).bind(accountId, country).first<{ phone_number: string }>(),
-    db.prepare(`SELECT phone_number FROM verified_numbers WHERE account_id = ? AND country = ? AND status = 'verified' ORDER BY verified_at LIMIT 1`).bind(accountId, country).first<{ phone_number: string }>(),
-  ]);
-  return { pending: pending?.phone_number ?? null, own: own?.phone_number ?? null };
-}
-
-/** For a just verified (or texted) own number in a country no call4me number of the account's reaches: that calls there go out from it. */
-export async function ownNumberNote(db: D1Database, accountId: string, e164: string): Promise<string> {
-  const p = checkDialable(e164);
-  if (!p.ok || (await mayCall(db, accountId, p))) return '';
-  const name = COUNTRIES[p.country]?.name ?? p.country;
-  return ` This account has no call4me number in ${name}, so its calls to ${name} numbers go out from this one.`;
-}
-
-/** Why call4me can't ring `phone` to bring a person onto one of the account's calls, or null when it can. */
 export async function joinRefusal(db: D1Database, accountId: string, phone: Extract<PhoneCheck, { ok: true }>, surface: Surface = 'agents'): Promise<string | null> {
-  if (NO_JOINING.has(phone.country)) return `call4me can't ring ${phone.country} phones to join a call; use a phone in another country`;
-  if (await mayCall(db, accountId, phone)) return null;
-  return `calling ${phone.country} numbers needs a number in ${phone.country}${surface === 'agents' ? ' (call4me_buy_number)' : ''}`;
+  if (phone.home) return null;
+  if (NO_JOINING.has(phone.country) || !placesCallsTo(phone.country)) return `call4me can't ring ${phone.country} phones to join a call; use a phone in another country`;
+  if (FROM_HOME.has(phone.country) || !(phone.country in DESTINATION_PRICE_CENTS)) return null;
+  const held = await db.prepare(`SELECT 1 FROM numbers WHERE account_id = ? AND country = ? AND status = 'active'`).bind(accountId, phone.country).first();
+  if (held || (await sharedNumber(db, phone.country))) return null;
+  return `ringing ${phone.country} phones to join a call needs a number in ${phone.country}${surface === 'agents' ? ' (call4me_buy_number)' : ''}`;
 }
 
 /** A phone the user typed (in their profile or for one call), as E.164, when call4me may ring it. */
@@ -425,7 +412,7 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
     const p = ownE164(opts.number);
     if (opts.extension && opts.method !== 'call') throw new NumberError('extension: only a verification call can dial an extension');
     const method = CALLED_CODES.has(p.country) ? 'call' : opts.method;
-    if (!CALLABLE.includes(p.country)) throw new NumberError(`call4me doesn't place calls in ${p.country}, so a number there can't be verified`);
+    if (!placesCallsTo(p.country)) throw new NumberError(`call4me doesn't place calls in ${p.country}, so a number there can't be verified`);
     if (await db.prepare(`SELECT 1 FROM numbers WHERE phone_number = ? AND status = 'active'`).bind(p.e164).first()) throw new NumberError(`${formatPhone(p.e164)} is a call4me number, not your own phone`, 409);
     await assertUnclaimed(account, p.e164);
     const sent = await db.prepare(`SELECT COUNT(*) AS n FROM verified_numbers WHERE account_id = ? AND created_at > ?`).bind(account.id, now() - DAY).first<{ n: number }>();
@@ -773,11 +760,12 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
     /**
      * The number a call to `to` goes out from: `requested` when given (one of the account's
      * call4me numbers, or one of the user's own verified numbers: `own`), else one in the callee's
-     * country, else call4me's shared number there, else (calling Europe) a European one, else (calling a +1 number or a FROM_HOME
-     * country) its US number, buying the free one on the first call. An own number is picked
-     * unrequested only for a country nothing else reaches: the user's own number there.
+     * country, else call4me's shared number there, else (calling Europe) a European one, else its US
+     * number, buying the free one on the first call. An own number is picked unrequested only outside
+     * FROM_HOME: the user's own number in the country called, ahead of the US number (unless `ownFirst`
+     * is false, for a call the carrier refused from it).
      */
-    async callerId(account: Account, to: Extract<PhoneCheck, { ok: true }>, requested?: string | null): Promise<{ number: string; own: boolean }> {
+    async callerId(account: Account, to: Extract<PhoneCheck, { ok: true }>, requested?: string | null, ownFirst = true): Promise<{ number: string; own: boolean }> {
       const owned = await active(account.id);
       if (requested) {
         const p = checkDialable(requested);
@@ -797,11 +785,12 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
         const european = (EEA.has(to.country) && owned.find((n) => EEA.has(n.country))) || owned.find((n) => EUROPE.has(n.country));
         if (european) return { number: european.phone_number, own: false };
       }
-      if (to.home || FROM_HOME.has(to.country)) return { number: owned.find((n) => isHome(n.phone_number))?.phone_number ?? (await this.ensureIncluded(account, to.e164)), own: false };
-      // Where no call4me number reaches, the user's own verified number there does (heldIn).
-      const ownThere = (await own(account.id)).find((n) => n.status === 'verified' && n.country === to.country);
+      const home = async () => ({ number: owned.find((n) => isHome(n.phone_number))?.phone_number ?? (await this.ensureIncluded(account, to.e164)), own: false });
+      if (to.home || FROM_HOME.has(to.country)) return home();
+      // A Ukrainian customer was told calls to Ukraine go out from their own Ukrainian number (Dec 27).
+      const ownThere = ownFirst && (await own(account.id)).find((n) => n.status === 'verified' && n.country === to.country);
       if (ownThere) return { number: ownThere.phone_number, own: true };
-      throw new NumberError(`calling ${COUNTRIES[to.country]?.name ?? to.country} needs a number there; buy one with call4me_buy_number`, 422);
+      return home();
     },
 
     /**
@@ -815,7 +804,8 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
     async ensureIncluded(account: Account, nearE164: string, exclude: string | null = null): Promise<string> {
       const held = await includedNumber(account.id);
       if (held) return held;
-      const found = await provider.availableNumber({ country: 'US', type: 'local', areaCode: isHome(nearE164) ? nearE164.slice(2, 5) : null, exclude });
+      const near = checkDialable(nearE164);
+      const found = await provider.availableNumber({ country: 'US', type: 'local', areaCode: near.ok && near.home ? near.e164.slice(2, 5) : null, exclude });
       if (!found) throw new NumberError('no US numbers are for sale right now; try again shortly', 503);
       const id = newId();
       const r = await db

@@ -140,7 +140,7 @@ export const AiCallAssistantPage: FC<{ signedIn: boolean; pricePerMinuteCents: n
           </thead>
           <tbody>
             <tr><td>a call, from pickup by a person or automated system</td><td>{perMinute}, rounded up to the minute. phone menus cost the same; hold time is half price.</td></tr>
-            <tr><td>higher-rate destinations</td><td>{pricierDestinations()}</td></tr>
+            <tr><td>other countries</td><td>{pricierDestinations()}: every rate is on the <a href="/pricing#countries">pricing page</a></td></tr>
             <tr><td>zero data retention (optional, per account or per call)</td><td>1.5x ({dollars(zdrPrice(pricePerMinuteCents, 1))}/min at standard rate)</td></tr>
             <tr><td>unanswered, busy and failed calls</td><td>free</td></tr>
             <tr><td>your call4me US number</td><td>free</td></tr>

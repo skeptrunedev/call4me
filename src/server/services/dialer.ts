@@ -2,7 +2,7 @@ import { newId, now } from '../lib/ids';
 import type { Idempotency } from '../lib/idempotency';
 import { hmacHex } from '../lib/keys';
 import { callingCode, checkDialable, type PhoneCheck } from '../lib/phone';
-import { DESTINATION_PRICE_CENTS, zdrPrice } from '../lib/rates';
+import { DESTINATION_PRICE_CENTS, MEASURED_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { callEnded, telnyx, TelnyxError } from '../lib/telnyx';
 import { backOfficeInstructions, callInstructions, inboundBackOfficeInstructions, inboundInstructions } from '../voice/prompt';
 import { numbersToRead } from '../voice/number-guard';
@@ -11,7 +11,7 @@ import type { SessionSetup } from '../voice/session';
 import { sessionFor } from '../voice/stub';
 import type { Voice } from '../voice/voices';
 import { accounts, fundsOf, type Account } from './accounts';
-import { answeringAccountId, NumberError, numbers, ringablePhone } from './numbers';
+import { answeringAccountId, COUNTRIES, NumberError, numbers, ringablePhone } from './numbers';
 import { EEA } from '../lib/coverage';
 import { profileOf, profiles } from './profiles';
 import { accentOf, answeringInstructionsOf, assistantNameOf, namePronunciationOf, voiceOf, type Profile, type Surface } from './intake';
@@ -50,6 +50,9 @@ export function pricePerMinuteTo(env: Env, to: string, from?: string | null): nu
   if (!p.ok) return pricePerMinute(env);
   const origin = from ? checkDialable(from) : null;
   if (EEA.has(p.country) && origin?.ok && EEA.has(origin.country)) return pricePerMinute(env);
+  // Calls from a number in a country whose numbers were sold before every country was opened (Dec 27)
+  // cost what they did then; the price list's price there (lib/carrier-prices.ts) is for a US caller ID.
+  if (origin?.ok && origin.country === p.country && p.country in COUNTRIES) return MEASURED_PRICE_CENTS[p.country] || pricePerMinute(env);
   return DESTINATION_PRICE_CENTS[p.country] || pricePerMinute(env);
 }
 
@@ -279,7 +282,7 @@ export async function placeCall(
     let requested = await n.callerId(account, to, input.from);
     if (requested.own && droppedFromAbroad(requested.number, to)) {
       console.warn('own number would be dropped from abroad; calling from a call4me number', call.id, to.country);
-      requested = await n.callerId(account, to);
+      requested = await n.callerId(account, to, null, false);
     }
     try {
       controlId = await dialFrom(requested);
@@ -289,11 +292,8 @@ export async function placeCall(
       // effort (Tassos's Greek and Leonardo's Belgian numbers, calling in their own countries,
       // got PE5). Place the call from a call4me number instead of failing it.
       if (!(requested.own && ownNumberRefused(err))) throw err;
-      // Where only the user's own number reaches (numbers.ts heldIn), there's no call4me number to fall back on.
-      const fallback = await n.callerId(account, to);
-      if (fallback.own) throw err;
       console.warn('own number refused as caller ID; calling from a call4me number', call.id, requested.number, String(err));
-      controlId = await dialFrom(fallback);
+      controlId = await dialFrom(await n.callerId(account, to, null, false));
     }
   } catch (err) {
     // The full carrier error stays on the call row for debugging; the agent gets the short version.
