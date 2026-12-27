@@ -142,6 +142,13 @@ const PHONE_QUIET_MS = 2_000;
 const MARK_REPLY_MS = 3_000;
 /** After end_call, let the goodbye finish playing before hanging up. */
 const HANGUP_GRACE_MS = 700;
+/**
+ * An update from the user this recent is one the caller may not have said yet: the next end_call
+ * waits for it once (updateUnsaid). Jainil's card number correction came in 6s before the back
+ * office's end_call, while the caller was mid-goodbye, and the hang-up went ahead with it unsaid
+ * (call_goxumv6bf88oxd9z, Dec 25).
+ */
+const UPDATE_UNSAID_MS = 30_000;
 /** How often a person who picked up a ring to join is checked on while the caller says who's joining (joinDelay). */
 const JOIN_CHECK_MS = 250;
 /** Quiet time after the last words before checking for a hand-off the voice model skipped. */
@@ -464,6 +471,8 @@ export class VoiceSession extends DurableObject<Env> {
   private endingCall = false;
   /** The hang-up end_call scheduled once the goodbye has played, while an update from the user may still call it off (steer). */
   private endCallTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When the user's latest update came in, until an end_call has waited for it (updateUnsaid). */
+  private updateAt = 0;
   /** Back-office bookkeeping for starting it ourselves when the voice model skips a hand-off (handoff.ts). */
   private backOfficeBusy = false;
   /** Delegations the voice model started that haven't finished, by id, with when each started: one finishing clears backOfficeBusy while another runs. */
@@ -2351,7 +2360,8 @@ export class VoiceSession extends DurableObject<Env> {
     // The action is still recorded, but its old function call ID belongs only to that socket.
     if (this.live !== live || this.ended) return;
     this.sendLive({ type: 'response.item.create', item: { type: 'function_call_output', call_id: item.call_id, output } });
-    if (item.name !== 'end_call') {
+    // An end_call that didn't hang up (updateUnsaid) gets the caller talking again, like any other result.
+    if (item.name !== 'end_call' || !this.endingCall) {
       // The tool result starts another backend response. Recovery must wait for it too.
       this.backOfficeBusy = true;
       this.lastHandoffAt = Date.now();
@@ -2413,6 +2423,8 @@ export class VoiceSession extends DurableObject<Env> {
 
   private async endCall(s: Stored, args: Record<string, unknown>): Promise<string> {
     if (this.endingCall) return 'already hanging up';
+    const unsaid = args.do_not_call === true ? null : this.updateUnsaid(s);
+    if (unsaid) return unsaid;
     this.endingCall = true;
     if (args.do_not_call === true) {
       const db = callStore(this.env.DB);
@@ -2518,6 +2530,7 @@ export class VoiceSession extends DurableObject<Env> {
     const when = this.personOn ? ` ${owner} is on the call now, so act on it once they hand the call back to you.` : '';
     this.sendLive({ type: 'session.instructions.append', delegation_id: null, content: `${line}${when}` });
     if (this.keepUpForUpdate(owner)) return { sent: true, message: 'sent; the caller was saying goodbye, so the call stays up for the caller to pass this on before hanging up' };
+    this.updateAt = Date.now();
     return { sent: true, message: this.personOn ? `sent; the caller acts on it once ${owner} hands the call back` : 'sent; the caller follows it from now on' };
   }
 
@@ -2540,6 +2553,20 @@ export class VoiceSession extends DurableObject<Env> {
       content: `Don't hang up yet: ${owner} just sent the update above. If they're still on the line, tell them now ("sorry, one more thing"), answer anything they asked that it covers, then say goodbye and hand off to hang up (end_call) again.`,
     });
     return true;
+  }
+
+  /**
+   * An end_call right after an update from the user, before the hang-up was scheduled, which
+   * keepUpForUpdate catches: the update may have come in over a goodbye already being spoken, and
+   * the caller says it first. Once per update, so the next end_call hangs up.
+   */
+  private updateUnsaid(s: Stored): string | null {
+    const ago = Date.now() - this.updateAt;
+    if (!this.updateAt || ago >= UPDATE_UNSAID_MS) return null;
+    this.updateAt = 0;
+    const owner = s.person?.name ?? 'the person you work for';
+    this.mark(`end_call ${Math.round(ago / 1000)}s after an update from the user: the caller passes it on before hanging up`);
+    return `Not hanging up yet: ${owner} sent the update above ${Math.round(ago / 1000)} seconds ago. If you haven't told them and they're still on the line, tell them now ("sorry, one more thing"), answer anything they ask that it covers, then say goodbye and hand off to hang up (end_call) again. If you already told them, hand off to hang up (end_call) again now.`;
   }
 
   private hangup(reason: string): Promise<void> {
