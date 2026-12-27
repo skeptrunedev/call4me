@@ -249,12 +249,15 @@ export function telnyx(env: TelnyxEnv) {
       }
     },
 
-    async hangup(callControlId: string): Promise<void> {
+    /** Hang up the call: false when it had already ended. */
+    async hangup(callControlId: string): Promise<boolean> {
       try {
         await call(env, 'POST', `/calls/${encodeURIComponent(callControlId)}/actions/hangup`, {});
+        return true;
       } catch (err) {
         // 422 means the call already ended, which is the state we wanted.
         if (!(err instanceof TelnyxError && err.status === 422)) throw err;
+        return false;
       }
     },
 
