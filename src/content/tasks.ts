@@ -432,7 +432,7 @@ export const TASKS: Task[] = [
       'living abroad as an expat in Europe or the UAE: calling Spanish, French, German, Italian, Dutch or UK utilities, clinics, banks, landlords, auto shops and municipal offices in the local language when online portals fail or require a phone call.',
       'international travel hiccups: calling foreign airport baggage offices, local hotel front desks, European VAT refund lines like Global Blue, or overseas airline contact centers across time zones (you can also schedule calls for local business hours).',
       'how caller ID and local numbers work: every account gets a free US number that can dial the US, Canada, the UK, Europe and the other destinations listed above right away (the business sees a US caller ID). if you call one country often or want a local caller ID, you can add a local call4me number in supported countries at our phone carrier\'s exact cost with no markup, or verify your own phone number as caller ID.',
-      'unlike Google Gemini\'s Call for Me (which requires a Pixel 11, a US SIM and only calls US numbers), call4me works from any phone or computer inside ChatGPT (including the UK, EU, Switzerland and UAE), Claude, Codex and other MCP clients.',
+      'unlike Google Gemini\'s Call for Me (which requires a Pixel 11, a US SIM and only calls US numbers), call4me works from any phone or computer inside ChatGPT (wherever OpenAI offers plugins), Claude, Codex and other MCP clients.',
     ],
     examples: examples('lai-wah-heen-private-dining', 'etihad-complaint-follow-up'),
     holds: [],
@@ -447,7 +447,7 @@ export const TASKS: Task[] = [
     faq: [
       {
         q: 'is there an AI that makes phone calls in the UK, Europe or the UAE?',
-        a: 'yes. call4me calls businesses across the UK, all EU and EEA countries and Switzerland from your free US number, at $0.25/min to landlines in most of them and more to mobiles (the pricing page lists each country), and calls the UAE and Japan for $0.40/min, with no US-only phone or SIM requirement. the ChatGPT plugin is also listed in the UK, EU, Switzerland and UAE, and MCP works worldwide in Claude and Codex.',
+        a: 'yes. call4me calls businesses across the UK, all EU and EEA countries and Switzerland from your free US number, at $0.25/min to landlines in most of them and more to mobiles (the pricing page lists each country), and calls the UAE and Japan for $0.40/min, with no US-only phone or SIM requirement. the ChatGPT plugin is listed wherever OpenAI offers plugins, which depends on your ChatGPT plan and country, and MCP works worldwide in Claude and Codex.',
       },
       {
         q: 'can an AI make a phone call in Japanese, Spanish or French for me?',

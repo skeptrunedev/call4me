@@ -95,6 +95,23 @@ const badId = (c: AppContext) => c.json({ error: 'invalid id' }, 400);
 const waitQuery = z.object({ wait_seconds: waitSecondsInput });
 const body = (c: AppContext) => c.req.json().catch(() => null);
 
+/**
+ * Other names REST clients send for a category, answered as the category they mean. Soma
+ * Insurance's client asks for "doctor" first and, until Dec 28, 2026, got a 404 before retrying
+ * "medical". Kept here rather than in services/intake.ts: the voice worker bundles that file, so a
+ * change there redeploys voice and holds new calls for minutes.
+ */
+const CATEGORY_ALIASES: Readonly<Record<string, string>> = { doctor: 'medical' };
+const canonicalCategory = (slug: string) => CATEGORY_ALIASES[slug] ?? slug;
+
+/** A call's body with its category under the slug it names, so an alias ("doctor") places that kind of call. */
+async function callBody(c: AppContext): Promise<unknown> {
+  const raw: unknown = await body(c);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const { category } = raw as { category?: unknown };
+  return typeof category === 'string' ? { ...raw, category: canonicalCategory(category) } : raw;
+}
+
 callRoutes.get(balancePath, async (c) => {
   const account = await signedIn(c);
   if (!account) return unauthorized(c);
@@ -113,7 +130,7 @@ callRoutes.get(route(categoryRequirementsPath), async (c) => {
   const category = c.req.param('category');
   if (!category) return badId(c);
   try {
-    return c.json(await requirementsView(c.env, intake, account.id, category));
+    return c.json(await requirementsView(c.env, intake, account.id, canonicalCategory(category)));
   } catch (err) {
     return failure(c, err);
   }
@@ -158,7 +175,7 @@ callRoutes.post(callsPath, async (c) => {
   if (!account) return unauthorized(c);
   const key = idempotencyKeyOf(c.req.header('idempotency-key'));
   if ('error' in key) return c.json({ error: key.error }, 400);
-  const raw = await body(c);
+  const raw = await callBody(c);
   const input = placeInput.safeParse(raw);
   if (!input.success) return invalid(c, input.error, raw, placeInput);
   try {
@@ -246,7 +263,7 @@ callRoutes.post(scheduledCallsPath, async (c) => {
   if (!account) return unauthorized(c);
   const key = idempotencyKeyOf(c.req.header('idempotency-key'));
   if ('error' in key) return c.json({ error: key.error }, 400);
-  const raw = await body(c);
+  const raw = await callBody(c);
   const input = scheduleInput.safeParse(raw);
   if (!input.success) return invalid(c, input.error, raw, scheduleInput);
   const { call_at, ...call } = input.data;

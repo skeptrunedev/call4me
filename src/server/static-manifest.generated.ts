@@ -83,7 +83,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/international-ai-calls": {
     "html": "/__pages/374fdd3da061eeb2.html",
     "markdown": "/__pages/374fdd3da061eeb2.md",
-    "tokens": 3036
+    "tokens": 3043
   },
   "/call-airline-or-hotel": {
     "html": "/__pages/8eebd929ab83bcd1.html",
@@ -138,7 +138,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/pricing": {
     "html": "/__pages/7394a2bb766646ca.html",
     "markdown": "/__pages/7394a2bb766646ca.md",
-    "tokens": 2311
+    "tokens": 2393
   },
   "/support": {
     "html": "/__pages/0b9f34c92865bdd1.html",
