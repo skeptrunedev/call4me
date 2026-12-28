@@ -6,7 +6,7 @@ import { accounts, dollars, type Account } from '../services/accounts';
 import { CallError, LIMITS } from '../services/calls';
 import { answerQuestion, balanceView, usageView, categoriesView, connectPerson, followCall, followedView, hangUp, listCalls, profileView, requirementsView, saveProfile, steerCall, callView, type CallView } from '../services/call-ops';
 import { callPrice, placeCall, pricePerMinute } from '../services/dialer';
-import { DESTINATION_PRICE_CENTS, heldPrices, LISTED_PRICE_CENTS, zdrPrice } from '../lib/rates';
+import { DESTINATION_PRICE_CENTS, heldPrices, landlinesOnly, LISTED_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { CALLING_COVERAGE } from '../lib/coverage';
 import { parseAmountCents, topups, TopupError } from '../services/topups';
 import { autoTopupOf, autoTopups, checkoutOffer, DEFAULT_TERMS, parseBelowCents, termsText } from '../services/auto-topups';
@@ -704,7 +704,7 @@ function registerPurchaseTools(server: McpServer, deps: McpDeps, guard: (fn: () 
           ...(account.answer_calls === 0 ? [INCOMING_OFF] : []),
           ...(pending.length ? [`paid for, waiting on the carrier's approval (they activate by themselves and can't place calls until then):\n${pending.map((v) => `- ${pendingText(v)}`).join('\n')}`] : []),
           ...(own.length ? [`the user's own numbers (calls use one only when from names it):\n${own.map((v) => `- ${ownNumberText(v)}`).join('\n')}`] : []),
-          `calling rates from the free US number: ${rate(pricePerMinute(env))} unless noted; ${Object.entries(LISTED_PRICE_CENTS).map(([country, p]) => `${country} ${prices(p)}`).join(', ')}. VoIP and other numbers that are neither a landline nor a mobile can cost more, up to ${rate(Math.max(...Object.values(DESTINATION_PRICE_CENTS)))}. Calls from a number the account holds in the country called, or from a European number to Europe, often cost less: each call's price is in its place_call result.${account.zdr === 1 ? ' Zero data retention is on, so these are already 1.5x, and each call\'s brief, transcript, outcome and recording are deleted an hour after it ends.' : ''}`,
+          `calling rates from the free US number: ${rate(pricePerMinute(env))} unless noted; ${Object.entries(LISTED_PRICE_CENTS).map(([country, p]) => `${country} ${prices(p)}${landlinesOnly(country) ? ' (landlines only)' : ''}`).join(', ')}. VoIP and other numbers that are neither a landline nor a mobile can cost more, up to ${rate(Math.max(...Object.values(DESTINATION_PRICE_CENTS)))}. Calls from a number the account holds in the country called, or from a European number to Europe, often cost less: each call's price is in its place_call result.${account.zdr === 1 ? ' Zero data retention is on, so these are already 1.5x, and each call\'s brief, transcript, outcome and recording are deleted an hour after it ends.' : ''}`,
           `countries (number price today, then monthly; calls from the number to its country cost ${rate(pricePerMinute(env))} unless noted):\n${countries.map((c) => `- ${c.country} ${c.name} (${c.type}): ${c.available ? `${c.price}, then ${c.monthly}/month${heldPrices(c.country) ? `; calls ${prices(heldPrices(c.country)!)}` : ''}` : c.reason}`).join('\n')}`,
         ].join('\n\n');
         // Without own or pending numbers, exactly the shape clients cached before either existed.

@@ -2,6 +2,7 @@ import { newId, now } from '../lib/ids';
 import { replayOf, type Idempotency } from '../lib/idempotency';
 import { EMBARGOED } from '../lib/coverage';
 import { checkDialable, type PhoneCheck } from '../lib/phone';
+import { outOfReach } from '../lib/rates';
 import { accounts, fundsOf, type Account } from './accounts';
 import { catalog, missingMessage, normalizeAccent, normalizeName, PROFILE_FIELDS, resolveIntake, savedContext, type Surface } from './intake';
 import { joinRefusal, placesCallsTo, ringablePhone } from './numbers';
@@ -100,6 +101,10 @@ export function calls(db: D1Database) {
       // account holds one, else its US number (numbers.ts callerId). An account had to hold a number
       // in a country to call it, until a customer's agent was refused Russia (Dec 27).
       if (!placesCallsTo(to.country)) throw new CallError(`call4me doesn't place calls to ${to.country} numbers: ${EMBARGOED.has(to.country) ? 'the country is under a US embargo' : "the phone carrier doesn't connect calls there"}`, 422);
+      // Or to the landlines or mobiles there the carrier rates only above our cap, which it refuses
+      // from every caller ID: a Moroccan mobile was refused after dialing (D24, Dec 28) while listed.
+      const unreachable = outOfReach(to);
+      if (unreachable) throw new CallError(`call4me doesn't place calls to ${to.country} ${unreachable} numbers: the phone carrier doesn't connect calls to them. nothing was charged; call the business's ${unreachable === 'mobile' ? 'landline' : 'mobile'} instead.`, 422);
       const from = input.from ? checkDialable(input.from) : null;
       if (from) {
         const ours = from.ok && (await db.prepare(`SELECT 1 FROM numbers WHERE account_id = ? AND phone_number = ? AND status = 'active'`).bind(account.id, from.e164).first());

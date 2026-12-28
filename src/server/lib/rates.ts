@@ -1,4 +1,4 @@
-import { CARRIER_PRICES, type Deck } from './carrier-prices';
+import { CARRIER_PRICES, OUT_OF_REACH, type Deck } from './carrier-prices';
 import { getCountryCallingCode, type CountryCode } from 'libphonenumber-js/max';
 import { numberKind } from './phone';
 
@@ -76,6 +76,18 @@ function deckPrice(country: string, kind: Kind, from: { digits: string; country:
 export function destinationPrice(to: { e164: string; country: string }, from: { e164: string; country: string } | null): number | null {
   return deckPrice(to.country, numberKind(to.e164), from && { digits: from.e164.replace(/\D/g, ''), country: from.country });
 }
+
+/**
+ * The kind of number `to` is when the carrier connects no call to that kind in its country from any
+ * caller ID (lib/carrier-prices.ts OUT_OF_REACH), else null: a Samoan mobile is 'mobile'.
+ */
+export function outOfReach(to: { e164: string; country: string }): 'landline' | 'mobile' | null {
+  const kind = numberKind(to.e164);
+  return kind !== 'other' && OUT_OF_REACH[to.country]?.includes(kind) ? kind : null;
+}
+
+/** Whether call4me calls only `country`'s landlines: its mobiles are out of reach. */
+export const landlinesOnly = (country: string) => OUT_OF_REACH[country]?.includes('mobile') ?? false;
 
 /**
  * What calls to `country`'s landlines and mobiles cost a minute from a number the account holds

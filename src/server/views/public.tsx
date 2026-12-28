@@ -6,7 +6,7 @@ import { MAX_TOPUP_CENTS, MIN_TOPUP_CENTS } from '../services/topups';
 import { DEFAULT_TERMS, MAX_PER_DAY, termsText, type AutoTopupTerms } from '../services/auto-topups';
 import { AutoTopupNote, FoundViaForm, MonthlyBox } from './account';
 import { accountPath, CHATGPT_PLUGIN_URL, PAGES, SITE, SITE_PITCH } from '../lib/pages';
-import { DESTINATION_PRICE_CENTS, LISTED_PRICE_CENTS, zdrPrice } from '../lib/rates';
+import { DESTINATION_PRICE_CENTS, landlinesOnly, LISTED_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { EMBARGOED } from '../lib/coverage';
 import { CopyBlock, Layout } from './layout';
 import { STUDENT_CREDIT_DOLLARS } from './students';
@@ -44,18 +44,19 @@ export const pricierDestinations = () => `calls to some countries cost more, up 
 
 /**
  * Every destination whose mobiles are billed above the standard rate from the free US number,
- * grouped by that price, cheapest first, each with its landline price where that's lower.
+ * grouped by that price, cheapest first, each with its landline price where that's lower, or marked
+ * landlines only where the carrier connects no call to its mobiles (lib/rates.ts landlinesOnly).
  */
 const destinationRates = () => {
-  const byPrice = new Map<number, { place: string; landline: number }[]>();
-  for (const [country, p] of Object.entries(LISTED_PRICE_CENTS)) byPrice.set(p.mobile, [...(byPrice.get(p.mobile) ?? []), { place: placeName(country), landline: p.landline }]);
+  const byPrice = new Map<number, { place: string; landline: number; only: boolean }[]>();
+  for (const [country, p] of Object.entries(LISTED_PRICE_CENTS)) byPrice.set(p.mobile, [...(byPrice.get(p.mobile) ?? []), { place: placeName(country), landline: p.landline, only: landlinesOnly(country) }]);
   return [...byPrice]
     .sort(([a], [b]) => a - b)
     .map(([cents, places]) => ({
       price: `${dollars(cents)}/min`,
       places: places
         .sort((a, b) => a.place.localeCompare(b.place))
-        .map((p) => (p.landline < cents ? `${p.place} (landlines ${dollars(p.landline)})` : p.place))
+        .map((p) => (p.only ? `${p.place} (landlines only)` : p.landline < cents ? `${p.place} (landlines ${dollars(p.landline)})` : p.place))
         .join(', '),
     }));
 };
