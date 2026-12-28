@@ -481,7 +481,7 @@
             "mode": "dynamic",
             "currency": "USD",
             "min": "0.25",
-            "max": "78.00"
+            "max": "96.00"
           },
           "protocols": [
             {
