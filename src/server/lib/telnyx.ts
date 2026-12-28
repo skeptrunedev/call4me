@@ -131,9 +131,12 @@ export const readClientState = (s: string | undefined | null): { callId: string;
  * The highest carrier rate per minute (USD) our outbound profile accepts. Destinations above the
  * standard price are billed at their own higher price (lib/rates.ts), set from the dearest rate
  * under this cap (scripts/destination-prices.ts), so the cap opens nothing billed at a loss from a
- * US caller ID; premium-rate numbers are refused before dialing (lib/phone.ts).
+ * US caller ID; premium-rate numbers are refused before dialing (lib/phone.ts). $1.00 since Dec 28,
+ * 2026: every Moroccan, Algerian and Tunisian mobile rate is $0.95 to $1.00, so under the old $0.80
+ * cap the carrier refused every call to them (D24, soufiane.khalil's call_2i12lfhlf2a4r9ef) while
+ * they were listed at landline prices.
  */
-export const MAX_DESTINATION_RATE = 0.8;
+export const MAX_DESTINATION_RATE = 1;
 
 export function telnyx(env: TelnyxEnv) {
   return {
