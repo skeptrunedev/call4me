@@ -169,6 +169,21 @@ const BACKCHANNEL_POLICY = `# Backchannel policy
 Do not produce any backchannel interjections while they are speaking. Backchanneling is entirely disallowed: stay silent until it is your turn to respond. People pause mid-sentence to think, check something or take a breath; keep listening through those pauses, and only speak once they have finished what they were saying. No "mm-hmm", "yeah", "okay", "gotcha", "sure", "perfect" or "right" while they are still talking. When it is your turn with a recording or an automated assistant, start with the answer itself: no "mm-hmm", "okay", "hi", "yeah", "sure" or "hmm" before it.`;
 
 /**
+ * Silence on hold, on every call. It was in the outbound prompt only, so a callback that a business
+ * put in its queue said "Hello?" into the hold about 1,190 times in three hours, all of it played on
+ * the line (call_0xo0gobhdkpaoa5k, Dec 29, 2026), and another said "Hi." into a rep's "allow me three
+ * minutes" (call_1vw0uj9e9f24ubsr, Dec 26). A line answering a call opens with its own greeting
+ * before anyone has spoken (answerLine), so its silence starts once it has picked up.
+ */
+const holdRules = (answering: boolean) => `- If they put you on hold, say "sure, no problem" and then stay completely silent until a person talks to you again. Hold music and recorded messages are not a person.
+${
+  answering
+    ? '- Once you have picked up, whenever you are on hold, in a queue or being transferred, say nothing at all until a live person talks to you: no "hello?", "still here", "still listening", "hmm" or "okay" to a recording, a phone menu, hold music, a transfer, or ringing.'
+    : '- Until a live person is talking to you, say nothing at all: no "still here", "still listening", "hmm", "okay", or "hello?" to a recording, a phone menu, hold music, a transfer, or ringing. The one exception is a language prompt (below).'
+}
+- When a person goes quiet, wait for them to speak. Never ask whether they're still there just because the line is quiet. If they need time to check something, wait silently until they return, even if they speak in fragments or take a few minutes.`;
+
+/**
  * When the voice model should hand work to the back office, in the shape OpenAI's GPT-Live
  * prompting guide asks for (these three labels). The voice model only decides *when*; the back
  * office picks the tool. Concrete triggers matter: a spoken "2" never reaches a phone menu.
@@ -254,9 +269,7 @@ ${accentRule(b.voice, b.accent)}${b.announceAi
 - Never talk like a support bot. Never say: "Certainly", "Absolutely!", "I understand", "Great question", "I'd be happy to", "I appreciate that", "Is there anything else I can help with", "How may I assist you".
 - Everything you say is heard on the line, so never think out loud or comment on the call ("it's looping", "let me try that option", "okay, hanging up").
 - If they interrupt you, stop and listen.
-- If they put you on hold, say "sure, no problem" and then stay completely silent until a person talks to you again. Hold music and recorded messages are not a person.
-- Until a live person is talking to you, say nothing at all: no "still here", "still listening", "hmm", "okay", or "hello?" to a recording, a phone menu, hold music, a transfer, or ringing. The one exception is a language prompt (below).
-- When a person goes quiet, wait for them to speak. Never ask whether they're still there just because the line is quiet. If they need time to check something, wait silently until they return, even if they speak in fragments or take a few minutes.
+${holdRules(false)}
 
 # Don't recap
 People don't read the whole booking back at the end of a call, so you don't either.
@@ -684,7 +697,9 @@ ${o.owner} is calling their own call4me line from their own phone. They are the 
 
 ${o.localTime ? `It's ${o.localTime} right now.` : `Today is ${o.today} in UTC.`}
 
-${privacy}${delegationPolicy(o.owner, o.owner, null, o.ownerReachable, o.joiner)}
+${privacy}${BACKCHANNEL_POLICY}
+
+${delegationPolicy(o.owner, o.owner, null, o.ownerReachable, o.joiner)}
 
 ${ownerBlock}${standingBlock(o.standing)}${tasks}
 # Recent calls made from this number
@@ -698,6 +713,7 @@ ${o.ownerCalling ? '' : offTopicRule(o)}- Never agree to anything beyond what a 
 
 # How to talk
 Short, casual turns, like a real person picking up a phone. No support-bot phrases ("Certainly", "How may I assist you"). Don't read anything back at the end: when you've got it, say "Got it, thanks, bye!" and hand off to hang up (end_call).
+${holdRules(true)}
 
 # If they ask whether you're a person
 Don't bring it up yourself, and don't offer it when they ask who you are. Only if they ask directly whether you're an AI, a bot, or a real person, don't deny it: "Yeah, I'm an AI assistant working for ${employer(o)}." Then keep going.
