@@ -19,7 +19,12 @@ async function texting() {
   });
   return { ...client, api };
 }
-const sms = { inbox_id: 'one', to: '+12025550111', text: 'Please confirm our reservation.', recipient_consented: true };
+const sms = { inbox_id: 'one', to: '+12025550111', text: 'Please confirm our reservation.' };
+// The business texted the line first, so it may reply.
+const hello = (env: Env) => textEvent(env, { event_type: 'message.received', occurred_at: new Date(500).toISOString(), payload: {
+  id: 'hello', messaging_profile_id: 'p1', type: 'SMS', direction: 'inbound', text: 'Your table is ready.',
+  from: { phone_number: sms.to }, to: [{ phone_number: '+14155550123' }],
+} });
 const send = { ...sms, idempotency_key: 'request-1' };
 
 test('REST and MCP share a single SMS submission, delivery status and a cursor for delayed replies', async (t) => {
@@ -37,9 +42,10 @@ test('REST and MCP share a single SMS submission, delivery status and a cursor f
   assert.equal((await api('/inboxes', undefined, '')).status, 401);
   assert.equal((await api('', sms, bob)).status, 404);
   assert.equal((await api('', { ...sms, from: '+14155550124' })).status, 400);
-  assert.equal((await rpc(key, 'send_text', { ...send, recipient_consented: false })).isError, true);
+  assert.match((await rpc(key, 'send_text', send)).content[0].text, /replies only/);
   assert.equal((await rpc(key, 'send_text', { ...send, inbox_id: 'two' })).isError, true);
   assert.equal(carrier.mock.callCount(), 0);
+  await hello(env);
   const created = await api('', sms);
   assert.equal(created.status, 201);
   const message = await created.json();
@@ -73,7 +79,7 @@ test('REST and MCP share a single SMS submission, delivery status and a cursor f
 });
 
 test('a text grant is specific to the OAuth app, inbox and action, and revokes immediately', async (t) => {
-  const { db, request, rpc, api } = await texting();
+  const { db, request, rpc, api, env } = await texting();
   const { connect, cookie, settings } = await signedIn(t, request);
   const { token, client_id } = await connect();
   const other = await connect();
@@ -98,6 +104,7 @@ test('a text grant is specific to the OAuth app, inbox and action, and revokes i
   assert.equal((await rpc(token, 'send_text', send)).isError, true);
   assert.equal(carrier.mock.callCount(), 0);
   assert.equal((await grant('send')).status, 303);
+  await hello(env);
   assert.equal((await rpc(token, 'send_text', send)).structuredContent.status, 'queued');
   assert.equal((await grant('revoke')).status, 303);
   assert.equal((await list()).isError, true);

@@ -1,7 +1,7 @@
 import type { FC } from 'hono/jsx';
 import { newToken } from '../lib/ids';
 import { formatPhone } from '../lib/phone';
-import { TEXT_LIMIT, TEXT_PERMISSION } from '../lib/text-schema';
+import { OWN_TEXTS_PATH, TEXT_LIMIT } from '../lib/text-schema';
 import { textable, type TextDraft, type TextPage } from '../services/texts';
 import type { TextApp } from '../services/text-access';
 import { Layout } from './layout';
@@ -15,24 +15,24 @@ const when = (at: number) => {
   return <time datetime={iso}>{iso.slice(0, 16).replace('T', ' ')} UTC</time>;
 };
 
-export const TextsPage: FC<TextPage & { apps: TextApp[]; earlier: boolean; error?: string; draft?: TextDraft }> = ({
-  apps, inboxes, inbox, thread, recent, history, older, earlier, error, draft,
+/** ownPhone: the owner's verified phone while it is opted in to call4me texts, the one number a line may text first. */
+export const TextsPage: FC<TextPage & { apps: TextApp[]; ownPhone: string | null; earlier: boolean; error?: string; draft?: TextDraft }> = ({
+  apps, inboxes, inbox, thread, ownPhone, recent, history, older, earlier, error, draft,
 }) => {
   const list = `/account/texts?inbox=${inbox?.id}`;
   const current = thread ? list + '&thread=' + thread.id : list;
   const cannotSend = !inbox?.sending ? 'this number can only receive texts.'
     : thread?.blocked ? 'this recipient opted out. they can text START to allow replies.'
-    : thread && !textable(thread.peer) ? 'replies are only available for US phone numbers.' : null;
+    : thread && !textable(thread.peer) ? 'replies are only available for US phone numbers.'
+    : thread && !thread.replied && thread.peer !== ownPhone ? 'texts are replies only. you can text this number again once it texts yours.' : null;
+  const to = thread?.peer ?? ownPhone;
   const compose = <form method="post" action={current + '#compose'} id="compose">
     <input type="hidden" name="nonce" value={newToken()} />
     {error && <p role="alert" class="err">{error}</p>}
-    {thread ? <input type="hidden" name="to" value={thread.peer} /> : <>
-      <label for="to">to</label>
-      <input id="to" name="to" type="tel" required maxlength={40} placeholder="US phone number" value={draft?.to ?? ''} />
-    </>}
+    <input type="hidden" name="to" value={to ?? ''} />
+    {!thread && to && <p class="small">to your phone · {formatPhone(to)}</p>}
     <label for="text">{thread ? 'reply' : 'message'}</label>
     <textarea id="text" name="text" rows={3} maxlength={TEXT_LIMIT} required placeholder={`up to ${TEXT_LIMIT} characters`}>{draft?.text}</textarea>
-    <label class="check"><input type="checkbox" name="permission" required /> {TEXT_PERMISSION}</label>
     <button type="submit">send text</button>
   </form>;
 
@@ -48,8 +48,11 @@ export const TextsPage: FC<TextPage & { apps: TextApp[]; earlier: boolean; error
         </div>
         {!thread && inboxes.length > 1 && <p class="small">switch to {inboxes.filter((i) => i.id !== inbox.id).map((i) =>
           <a href={`/account/texts?inbox=${i.id}`}>{formatPhone(i.phone_number)} </a>)}</p>}
-        {!thread && !cannotSend && <details class="new-text" open={!!error || !recent.length}>
-          <summary>new text</summary>
+        {!thread && !cannotSend && <p class="small">texts are replies only: open a conversation to reply to someone who texted this number. {ownPhone
+          ? 'you can also text your own phone.'
+          : <>to get texts on your own phone, <a href={OWN_TEXTS_PATH}>opt in here</a>.</>}</p>}
+        {!thread && !cannotSend && ownPhone && <details class="new-text" open={!!error || !recent.length}>
+          <summary>text my phone</summary>
           {compose}
         </details>}
         {older && thread && <p class="small"><a href={current + '&before=' + older}>older messages</a> · <a href="#latest">jump to bottom</a></p>}

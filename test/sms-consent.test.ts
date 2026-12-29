@@ -10,7 +10,7 @@ async function verified(db: D1Database, id = 'v1', account = 'acct_alice', count
 
 test('SMS consent records exact disclosure and retains history through withdrawal and renewed consent', async () => {
   const db = d1();
-  const consent = smsConsent(db);
+  const consent = smsConsent(db, 'alerts');
   await verified(db);
   await consent.subscribe('acct_alice', '+12025550123');
   assert.equal((await consent.current('acct_alice'))?.active, true);

@@ -482,7 +482,7 @@ export const RulesPage: FC<{ signedIn: boolean; pricePerMinuteCents: number; cou
 export const PrivacyPage: FC<{ signedIn: boolean; agentPrompt: string }> = ({ signedIn, agentPrompt }) => (
   <Layout title="privacy" page="privacy" signedIn={signedIn}>
     <h1>privacy policy</h1>
-    <p>updated December 27, 2026</p>
+    <p>updated December 29, 2026</p>
     <p>This policy covers call4me at call4.me, our phone-calling service, and our connected tools, including the call4me plugin in ChatGPT. Contact <a href="mailto:me@call4.me">me@call4.me</a> with privacy questions or requests.</p>
 
     <h2 id="data">What we collect and why</h2>
@@ -508,6 +508,7 @@ export const PrivacyPage: FC<{ signedIn: boolean; agentPrompt: string }> = ({ si
       <li><strong>Stripe</strong> processes payments. <strong>Google or X</strong> handles the sign-in method you choose. Our email service, normally <strong>Fastmail</strong>, processes message addresses and content to deliver account, support, and newsletter emails.</li>
       <li><strong>Your connected client</strong> receives tool results as described above. Our service providers may process information outside your country. Their separate retention and legal obligations can apply to information they receive.</li>
     </ul>
+    <p>All the above categories exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties.</p>
 
     <h2 id="analytics">Analytics, advertising measurement, and cookies</h2>
     <p>We use Google Analytics and Ahrefs Web Analytics to understand site visits, and Meta and Reddit to measure our ads. Website scripts receive visit and browser information. Some account events are also sent from our servers, including when a connected agent uses call4me without an open browser.</p>
@@ -521,6 +522,7 @@ export const PrivacyPage: FC<{ signedIn: boolean; agentPrompt: string }> = ({ si
     <h2 id="texts">Private text messages</h2>
     <p>If you enable a text inbox, Telnyx and mobile carriers process your messages. We store encrypted message bodies, phone numbers, timestamps, delivery status and permission records. We remove the inbox and its history when you give up the number, transfer it, share it with other accounts or have the inbox removed. This does not erase copies held by recipients, apps or carriers.</p>
     <p>Your account API key can read and send texts. For apps connected through OAuth, you choose which apps can read texts or send them for you in <a href="/account/texts">your inbox</a>. Revoking access stops future requests. Turning on zero data retention pauses texting and keeps earlier messages.</p>
+    <p>If you opt in to call4me texts on your own phone, we store your verified number, the consent wording you accepted, the time of your choice, and any later withdrawal. We also record STOP, START and HELP replies and other requests to stop texting, so we can honor them.</p>
 
     <h2 id="sms">Text alerts</h2>
     <p>call4me alerts is operated by Skeptrune LLC. If you choose optional SMS alerts, we store your verified phone number, the consent wording you accepted, the time of your choice, and any later withdrawal. We use these records to manage call attention and phone number renewal notifications and honor your preferences.</p>
@@ -736,6 +738,7 @@ export const SupportPage: FC<{ signedIn: boolean; agentPrompt: string }> = ({ si
 export const TermsPage: FC<{ signedIn: boolean; agentPrompt: string }> = ({ signedIn, agentPrompt }) => (
   <Layout title="terms" page="terms" signedIn={signedIn}>
     <h1>terms</h1>
+    <p>updated December 29, 2026</p>
     <CopyBlock id="agent-prompt" text={agentPrompt} rows={10} hidden />
     <ul>
       <li>credits are prepaid and don't expire. a call holds its maximum cost from your balance before it dials and settles when it ends: time from pickup by a person or automated system, including phone menus, with hold time at half price, rounded up to the minute. the rest of the hold comes back.</li>
@@ -746,7 +749,10 @@ export const TermsPage: FC<{ signedIn: boolean; agentPrompt: string }> = ({ sign
       <li>the service is provided as is. a call can fail, get something wrong, or end without a result; check anything important.</li>
     </ul>
     <h2 id="texts">Private text messages</h2>
-    <p>Texting is available on selected US numbers. Only text someone who agreed to receive your message. Keep proof of permission and honor any request to stop. No unsolicited messages, bulk messaging, or use as a service for receiving verification codes. Recipients can reply STOP to block messages or START to resume. Carrier rates may apply. Delivery is not guaranteed.</p>
+    <p>call4me texts is a texting program operated by Skeptrune LLC on selected US numbers. Texts are written and sent for you by your AI agent, or by you from your inbox, from your call4me number. Message frequency varies. Message and data rates may apply.</p>
+    <p>Texts are replies only. Your number can text someone only after they text it first. It can also text your own verified phone after you opt in on the <a href="/sms/me">texts to my phone</a> page. Only send texts you approve, and honor any request to stop.</p>
+    <p>call4me texts is for your own personal tasks. No business use, marketing, or bulk messaging: don't use it to text a business's own customers, send promotions, or contact people who did not text you first. No use as a service for receiving verification codes.</p>
+    <p>Anyone can reply STOP to opt out, or START to opt back in. Reply HELP for help, or email <a href="mailto:me@call4.me">me@call4.me</a>. Carriers are not liable for delayed or undelivered messages. Delivery is not guaranteed.</p>
     <p>Releasing or transferring a number deletes its text history. See <a href="/privacy#texts">how we handle texts</a>.</p>
 
     <h2 id="sms">call4me alerts SMS terms</h2>

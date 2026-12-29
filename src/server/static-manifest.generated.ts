@@ -123,12 +123,12 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/privacy": {
     "html": "/__pages/0ece7f7c306b4cf6.html",
     "markdown": "/__pages/0ece7f7c306b4cf6.md",
-    "tokens": 3462
+    "tokens": 3566
   },
   "/terms": {
     "html": "/__pages/2dda5c6b8eee51aa.html",
     "markdown": "/__pages/2dda5c6b8eee51aa.md",
-    "tokens": 693
+    "tokens": 854
   },
   "/about": {
     "html": "/__pages/979bddc4a8caafdd.html",

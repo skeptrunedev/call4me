@@ -17,6 +17,7 @@ import { analytics } from '../services/analytics';
 import { decodeFirstTouch } from '../lib/first-touch';
 import { redditConversions } from '../lib/reddit';
 import { errorText } from '../lib/errors';
+import { outlive } from '../lib/outlive';
 import { deliverCallWebhooks } from '../services/call-webhooks';
 
 /** Played to the user's own phone when it picks up to join a call (public/static/audio). */
@@ -207,7 +208,8 @@ webhooks.on('POST', ['/telnyx', '/telnyx/messages'], async (c) => {
   if (c.req.path.endsWith('/messages')) {
     let event;
     try { event = JSON.parse(body); } catch { return c.text('invalid JSON', 400); }
-    await textEvent(c.env, event?.data);
+    // A HELP or opt out reply goes to the carrier after the text is stored. Finish it if Telnyx stops waiting.
+    await outlive(c.executionCtx, textEvent(c.env, event?.data));
     return c.text('ok');
   }
   const hook = JSON.parse(body) as TelnyxWebhook;

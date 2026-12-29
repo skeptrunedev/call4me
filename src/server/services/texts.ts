@@ -4,8 +4,11 @@ import { now } from '../lib/ids';
 import { sealKey, sha256Hex, unsealKey } from '../lib/keys';
 import { checkDialable } from '../lib/phone';
 import { telnyx, TelnyxError } from '../lib/telnyx';
-import { DAILY_LIMIT, RECIPIENT_LIMIT, TEXT_LIMIT, TEXT_PERMISSION, type listTextsInput, type textOutput } from '../lib/text-schema';
+import { DAILY_LIMIT, OWN_TEXTS_PATH, RECIPIENT_LIMIT, TEXT_LIMIT, type listTextsInput, type textOutput } from '../lib/text-schema';
 import { IDEMPOTENCY_KEY_MAX } from '../lib/idempotency';
+import { normalizeName } from './intake';
+import { profiles } from './profiles';
+import { CONSENT_ACTIVE, latestConsent } from './sms-consent';
 
 const PAGE_SIZE = 30;
 
@@ -25,7 +28,8 @@ export type TextDraft = { to: string; text: string };
 export type TextPage = {
   inboxes: Inbox[];
   inbox?: Inbox;
-  thread?: Thread;
+  /** replied: the number has texted this line, so the line may text it. */
+  thread?: Thread & { replied: number };
   recent: (Thread & Message)[];
   history: Message[];
   older?: string;
@@ -66,8 +70,9 @@ export async function textPage(env: Env, accountId: string, id?: string, convers
   const seq = cursor ? Number(cursor[2]) : Number.MAX_SAFE_INTEGER;
   const page = (rows: Stored[]) => rows.length > PAGE_SIZE ? `${rows[PAGE_SIZE - 1].created_at}.${rows[PAGE_SIZE - 1].seq}` : undefined;
   if (conversation) {
-    const thread = await db.prepare('SELECT id, peer, blocked FROM sms_threads WHERE inbox_id = ? AND id = ?')
-      .bind(inbox.id, conversation).first<Thread>();
+    const thread = await db.prepare(`SELECT t.id, t.peer, t.blocked, ${replied('t.peer', 't.inbox_id')} AS replied
+      FROM sms_threads t WHERE t.inbox_id = ? AND t.id = ?`)
+      .bind(inbox.id, conversation).first<Thread & { replied: number }>();
     if (!thread) throw missing();
     const { results } = await db.prepare(`SELECT seq, created_at, status, body_sealed FROM sms_messages
       WHERE inbox_id = ? AND peer = ? AND (created_at, seq) < (?, ?) ORDER BY created_at DESC, seq DESC LIMIT ?`)
@@ -101,37 +106,66 @@ function delivery(status?: string): Status | null {
   }
 }
 
-export async function sendText(env: Env, accountId: string, inboxId: string, draft: TextDraft, consent: boolean, nonce: string) {
+// Texts are replies only. A line may text a number that has texted it, or the owner's own
+// verified phone while it is opted in to call4me texts. Each text stores which one allowed it.
+const replied = (peer: string, inbox: string) => `EXISTS (SELECT 1 FROM sms_messages WHERE inbox_id = ${inbox} AND peer = ${peer} AND status = 'received')`;
+const ownPhone = (peer: string, account: string) => `EXISTS (SELECT 1 FROM ${latestConsent('texts', account)} AND ${CONSENT_ACTIVE} AND e.phone_number = ${peer})`;
+export const TEXT_BASIS = {
+  reply: 'reply to their text', owner: "owner's opted in phone", help: 'automatic HELP reply', optOut: 'automatic opt out confirmation',
+} as const;
+
+const repliesOnly = (env: Env) => new TextError(`call4me texts are replies only. you can text a number that has texted this call4me number, or your own phone once you opt in at https://${env.CANONICAL_HOST}${OWN_TEXTS_PATH}. you can't start a conversation with anyone else.`, 403);
+
+/** The first text in a conversation says it comes from call4me and who for: the saved full name, else the sign in name. */
+export function senderLine(fullName?: string | null, displayName?: string | null) {
+  const name = [fullName, displayName].map((n) => normalizeName(n ?? '').slice(0, 30).trim()).find(Boolean) ?? 'a call4me user';
+  return `call4me for ${name}: `;
+}
+/** A retry may compute no sender line once the first attempt is stored, so compare the agent's own words. */
+const sameText = (sent: string, text: string) => sent === text || (sent.endsWith(text) && /^call4me for [^:]+: $/.test(sent.slice(0, -text.length)));
+
+export async function sendText(env: Env, accountId: string, inboxId: string, draft: TextDraft, nonce: string) {
   const db = env.DB;
   const peer = textable(draft.to);
   if (!peer) throw new TextError('enter a US phone number with its area code.');
   if (!draft.text.trim() || draft.text.length > TEXT_LIMIT) throw new TextError(`enter a message of up to ${TEXT_LIMIT} characters.`);
-  if (!consent) throw new TextError('confirm that the recipient agreed to receive this text.');
   if (!nonce.trim() || nonce.length > IDEMPOTENCY_KEY_MAX) throw new TextError('use a unique request key for this text.');
-  const sender = await db.prepare(`SELECT i.id, i.profile_id, n.phone_number, i.sending ${ACTIVE} AND n.account_id = ? AND i.id = ?`)
-    .bind(accountId, inboxId).first<Sender>();
+  // The first text in a thread is the first one sent by the user's agent that may have gone out.
+  const [sender, profile] = await Promise.all([
+    db.prepare(`SELECT i.id, i.profile_id, n.phone_number, i.sending, a.display_name,
+      NOT EXISTS (SELECT 1 FROM sms_messages WHERE inbox_id = i.id AND peer = ? AND request_id IS NOT NULL
+        AND status <> 'failed' AND permission NOT IN (?, ?)) AS first
+      ${ACTIVE} AND n.account_id = ? AND i.id = ?`)
+      .bind(peer, TEXT_BASIS.help, TEXT_BASIS.optOut, accountId, inboxId).first<Sender & { display_name: string | null; first: number }>(),
+    profiles(db).get(accountId),
+  ]);
   if (!sender) throw missing();
   if (!sender.sending) throw new TextError('this number can only receive texts.', 403);
   if (sender.phone_number === peer) throw new TextError('choose a different number to text.');
+  const line = sender.first ? senderLine(profile.full_name, sender.display_name) : '';
+  if (line.length + draft.text.length > TEXT_LIMIT) {
+    throw new TextError(`the first text in a conversation starts with "${line}", so it has room for ${TEXT_LIMIT - line.length} characters of your own.`);
+  }
 
-  // Commit the unique submission before the network request. Permission, ownership,
+  // Commit the unique submission before the network request. Reply permission, ownership,
   // STOP and the rolling pilot limit are checked in the same write, including on double clicks.
   const request = 'sms_' + await sha256Hex(inboxId + ':' + nonce);
-  const sealed = await sealKey(env.BETTER_AUTH_SECRET, draft.text);
+  const sealed = await sealKey(env.BETTER_AUTH_SECRET, line + draft.text);
   const at = now();
   const claimed = await db.prepare(`INSERT INTO sms_messages(inbox_id, peer, request_id, body_sealed, status, created_at, permission)
-    SELECT i.id, ?1, ?2, ?3, 'submitting', ?4, ?5 ${ACTIVE}
-    AND i.id = ?6 AND n.account_id = ?7 AND i.sending = 1 AND i.profile_id = ?8
-    AND NOT EXISTS(SELECT 1 FROM sms_threads WHERE inbox_id = ?6 AND peer = ?1 AND blocked = 1)
-    AND (SELECT COUNT(*) FROM sms_messages WHERE inbox_id = ?6 AND request_id IS NOT NULL AND created_at > ?9) < ?10
-    AND (SELECT COUNT(*) FROM sms_messages WHERE inbox_id = ?6 AND request_id IS NOT NULL AND created_at > ?9 AND peer = ?1) < ?11
+    SELECT i.id, ?1, ?2, ?3, 'submitting', ?4, CASE WHEN ${replied('?1', '?5')} THEN ?11 ELSE ?12 END ${ACTIVE}
+    AND i.id = ?5 AND n.account_id = ?6 AND i.sending = 1 AND i.profile_id = ?7
+    AND (${replied('?1', '?5')} OR ${ownPhone('?1', '?6')})
+    AND NOT EXISTS(SELECT 1 FROM sms_threads WHERE inbox_id = ?5 AND peer = ?1 AND blocked = 1)
+    AND (SELECT COUNT(*) FROM sms_messages WHERE inbox_id = ?5 AND request_id IS NOT NULL AND created_at > ?8) < ?9
+    AND (SELECT COUNT(*) FROM sms_messages WHERE inbox_id = ?5 AND request_id IS NOT NULL AND created_at > ?8 AND peer = ?1) < ?10
     ON CONFLICT(request_id) DO NOTHING`)
-    .bind(peer, request, sealed, at, TEXT_PERMISSION, inboxId, accountId, sender.profile_id, at - 86_400_000, DAILY_LIMIT, RECIPIENT_LIMIT).run();
+    .bind(peer, request, sealed, at, inboxId, accountId, sender.profile_id, at - 86_400_000, DAILY_LIMIT, RECIPIENT_LIMIT, TEXT_BASIS.reply, TEXT_BASIS.owner).run();
   if (!claimed.meta.changes) {
     const previous = await db.prepare('SELECT peer, body_sealed FROM sms_messages WHERE request_id = ? AND inbox_id = ?')
       .bind(request, inboxId).first<Pick<Stored, 'body_sealed'> & { peer: string }>();
     if (previous) {
-      if (previous.peer !== peer || await unsealKey(env.BETTER_AUTH_SECRET, previous.body_sealed) !== draft.text) {
+      if (previous.peer !== peer || !sameText(await unsealKey(env.BETTER_AUTH_SECRET, previous.body_sealed) ?? '', draft.text)) {
         throw new TextError('this request key already belongs to a different text. review the recipient and message.', 409);
       }
     } else {
@@ -139,27 +173,34 @@ export async function sendText(env: Env, accountId: string, inboxId: string, dra
       if (blocked) throw new TextError('this recipient has opted out of texts.', 403);
       const active = await db.prepare(`SELECT 1 ${ACTIVE} AND i.id = ? AND n.account_id = ? AND i.sending = 1`).bind(inboxId, accountId).first();
       if (!active) throw missing();
+      const allowed = await db.prepare(`SELECT ${replied('?1', '?2')} OR ${ownPhone('?1', '?3')} AS ok`).bind(peer, inboxId, accountId).first<{ ok: number }>();
+      if (!allowed?.ok) throw repliesOnly(env);
       throw new TextError(`text limit reached. in 24 hours you can send ${DAILY_LIMIT} texts from this number and ${RECIPIENT_LIMIT} to one recipient.`, 429);
     }
   } else {
-    let carrierId: string | null = null;
-    let status: Status;
-    try {
-      const result = await telnyx(env).sendText(sender.phone_number, peer, draft.text, sender.profile_id, request);
-      carrierId = result.id;
-      status = delivery(result.status) ?? 'queued';
-    } catch (error) {
-      // A timeout or an idempotency key still processing is not a rejection. Do not send again or log carrier
-      // details that may contain the text. A signed receipt can still settle it.
-      status = error instanceof TelnyxError && error.status >= 400 && error.status < 500 && ![408, 409].includes(error.status) ? 'failed' : 'unconfirmed';
-      console.warn('text submission', status, error instanceof TelnyxError ? error.status : 'network or response error');
-    }
-    await db.prepare(`UPDATE sms_messages SET provider_id = ?, status = ? WHERE request_id = ? AND status = 'submitting'`)
-      .bind(carrierId, status, request).run();
+    await submit(env, sender, peer, line + draft.text, request);
   }
   const row = await db.prepare(`${MESSAGE_SELECT} WHERE m.inbox_id = ? AND m.request_id = ?`).bind(inboxId, request).first<Arrival>();
   if (!row) throw missing();
   return { message: await messageView(env, sender, row), replayed: !claimed.meta.changes };
+}
+
+/** Send a claimed text once, then record what the carrier said. */
+async function submit(env: Env, sender: Sender, peer: string, text: string, request: string) {
+  let carrierId: string | null = null;
+  let status: Status;
+  try {
+    const result = await telnyx(env).sendText(sender.phone_number, peer, text, sender.profile_id, request);
+    carrierId = result.id;
+    status = delivery(result.status) ?? 'queued';
+  } catch (error) {
+    // A timeout or an idempotency key still processing is not a rejection. Do not send again or log carrier
+    // details that may contain the text. A signed receipt can still settle it.
+    status = error instanceof TelnyxError && error.status >= 400 && error.status < 500 && ![408, 409].includes(error.status) ? 'failed' : 'unconfirmed';
+    console.warn('text submission', status, error instanceof TelnyxError ? error.status : 'network or response error');
+  }
+  await env.DB.prepare(`UPDATE sms_messages SET provider_id = ?, status = ? WHERE request_id = ? AND status = 'submitting'`)
+    .bind(carrierId, status, request).run();
 }
 
 const address = z.object({ phone_number: z.string().min(1).max(32), status: z.string().nullish() });
@@ -174,13 +215,67 @@ const event = z.object({
   }),
 });
 
-// Telnyx enforces opt outs at the profile level too. Respect its keyword decision
-// as well as standard exact keywords in messages that arrive without one.
-function preference(body: string, auto?: string | null) {
-  const keyword = (auto || body).trim().toUpperCase();
-  if (/^(STOP|STOP ?ALL|UNSUBSCRIBE|CANCEL|END|QUIT|REVOKE|OPT[ -]?OUT)$/.test(keyword)) return 1;
-  if (/^(START|UNSTOP)$/.test(keyword)) return 0;
-  return null;
+// Telnyx blocks these exact keywords for the whole messaging profile and confirms the opt out itself,
+// marking the webhook with autoresponse_type. Its defaults can't be turned off. Our profile has no other
+// autoresponse rules (a read of its autoresp_configs on Dec 29, 2026 was empty), so Telnyx sends no HELP
+// reply and call4me answers HELP itself. Adding an info rule in Telnyx would send HELP two replies.
+const TELNYX_STOP = /^(STOP|STOP ?ALL|UNSUBSCRIBE|CANCEL|END|QUIT|REVOKE|OPT[ -]?OUT)$/;
+// Any other reply a reasonable person would read as "stop texting me" also opts out (47 CFR 64.1200(a)(10)
+// and (11), CTIA). A notice telling the reader how to opt out, which automated business texts carry, is not a request.
+const OPT_OUT_NOTICE = /\b(reply|text|txt|respond|send)( with)? (stop|end|quit|cancel|unsubscribe|optout|opt out)\b/;
+const OPT_OUT_ALONE = /^(please )?(stop|stop all|stopall|unsubscribe|cancel|end|quit|revoke|opt out|optout)( (it|now|please|thanks|thank you))*$/;
+const OPT_OUT_PHRASES = [
+  /\b(unsubscribe|opt (me )?out|optout)\b/,
+  /\bstop (texting|messaging|txting|contacting)\b(?! you)/,
+  /\bstop sending (me |us )?(these |any |more )?(texts|messages|txts)\b/,
+  /\b(do not|don't|dont|never) (text|message|txt|contact) (me|us)\b/,
+  /\bno more (texts|messages|txts)\b/,
+  /\b(remove|take) (me|my number|this number) (off|from)\b/,
+  /\brevoke (my )?(consent|permission)\b/,
+  /\bleave me alone\b/,
+];
+
+type Reply = 'help' | 'opt out';
+/** What an inbound text asks: opt_out 1 to stop, 0 to resume, and any reply call4me owes it. */
+function keyword(body: string, auto?: string | null): { opt_out: 0 | 1 | null; reply?: Reply } {
+  const exact = (auto || body).trim().toUpperCase();
+  if (TELNYX_STOP.test(exact)) return { opt_out: 1 };
+  if (/^(START|UNSTOP)$/.test(exact)) return { opt_out: 0 };
+  const words = body.toLowerCase().replace(/[‘’`]/g, "'").replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (exact === 'HELP' || /^(help|info)$/.test(words)) return { opt_out: null, reply: 'help' };
+  if (OPT_OUT_ALONE.test(words) || (!OPT_OUT_NOTICE.test(words) && OPT_OUT_PHRASES.some((phrase) => phrase.test(words)))) {
+    return { opt_out: 1, reply: 'opt out' };
+  }
+  return { opt_out: null };
+}
+
+const AUTO_REPLIES: Record<Reply, { basis: string; text: string }> = {
+  help: { basis: TEXT_BASIS.help, text: 'call4me: an AI assistant sends texts from this number for a call4me user. For support, email me@call4.me. Reply STOP to opt out.' },
+  'opt out': { basis: TEXT_BASIS.optOut, text: "call4me: you're opted out and won't get more texts from this number. Reply START to opt back in." },
+};
+
+/** Answer one stored inbound text, once even when its webhook is retried, from a line that may send.
+ * Skip a sender who had already opted out. Each counts toward the cap for that recipient. */
+async function autoReply(env: Env, inbound: string, kind: Reply) {
+  const db = env.DB;
+  const arrival = await db.prepare(`SELECT inbox_id, peer, seq, created_at FROM sms_messages WHERE provider_id = ? AND status = 'received'`)
+    .bind(inbound).first<{ inbox_id: string; peer: string; seq: number; created_at: number }>();
+  if (!arrival || !textable(arrival.peer)) return;
+  const sender = await db.prepare(`SELECT i.id, i.profile_id, n.phone_number, i.sending ${ACTIVE} AND i.id = ? AND i.sending = 1`)
+    .bind(arrival.inbox_id).first<Sender>();
+  if (!sender) return;
+  const { basis, text } = AUTO_REPLIES[kind];
+  const request = 'sms_' + await sha256Hex(`${sender.id}:${kind}:${inbound}`);
+  const at = now();
+  const claimed = await db.prepare(`INSERT INTO sms_messages(inbox_id, peer, request_id, body_sealed, status, created_at, permission)
+    SELECT i.id, ?1, ?2, ?3, 'submitting', ?4, ?5 ${ACTIVE} AND i.id = ?6 AND i.sending = 1 AND i.profile_id = ?7
+    AND COALESCE((SELECT opt_out FROM sms_messages WHERE inbox_id = ?6 AND peer = ?1 AND opt_out IS NOT NULL
+      AND (created_at, seq) < (?8, ?9) ORDER BY created_at DESC, seq DESC LIMIT 1), 0) = 0
+    AND (SELECT COUNT(*) FROM sms_messages WHERE inbox_id = ?6 AND request_id IS NOT NULL AND created_at > ?10 AND peer = ?1) < ?11
+    ON CONFLICT(request_id) DO NOTHING`)
+    .bind(arrival.peer, request, await sealKey(env.BETTER_AUTH_SECRET, text), at, basis, sender.id, sender.profile_id,
+      arrival.created_at, arrival.seq, at - 86_400_000, RECIPIENT_LIMIT).run();
+  if (claimed.meta.changes) await submit(env, sender, arrival.peer, text, request);
 }
 
 /** Called only after verifying the signature on the raw request. Ignore unrelated profiles and channels. */
@@ -197,11 +292,13 @@ export async function textEvent(env: Env, data: unknown) {
     // A delayed retry must not cross a provisioning boundary. Use the time the
     // carrier accepted the text, not the time we happened to receive this POST.
     const at = Date.parse(p.received_at ?? occurred);
+    const asked = keyword(p.text, p.autoresponse_type);
     await env.DB.prepare(`INSERT INTO sms_messages(inbox_id, peer, provider_id, body_sealed, status, created_at, opt_out)
       SELECT i.id, ?, ?, ?, 'received', ?, ? ${ACTIVE} AND i.profile_id = ? AND n.phone_number = ? AND i.enabled_at <= ?
       ON CONFLICT(provider_id) DO NOTHING`)
-      .bind(from, p.id, await sealKey(env.BETTER_AUTH_SECRET, p.text), at, preference(p.text, p.autoresponse_type),
+      .bind(from, p.id, await sealKey(env.BETTER_AUTH_SECRET, p.text), at, asked.opt_out,
         p.messaging_profile_id, to, at).run();
+    if (asked.reply) await autoReply(env, p.id, asked.reply);
     return;
   }
   if (p.direction !== 'outbound') return;

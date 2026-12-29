@@ -1,8 +1,10 @@
 import { Hono } from 'hono';
 import { field, sameOrigin, type AppContext, type AppEnv } from '../lib/context';
+import { OWN_TEXTS_PATH } from '../lib/text-schema';
 import { numbers } from '../services/numbers';
 import { smsConsent, SmsConsentError } from '../services/sms-consent';
-import { SmsPage } from '../views/sms';
+import { textInboxes } from '../services/texts';
+import { OwnTextsPage, SmsPage } from '../views/sms';
 
 export const sms = new Hono<AppEnv>();
 
@@ -18,7 +20,7 @@ sms.use('/sms/*', async (c, next) => {
 async function page(c: AppContext, error?: string) {
   const account = c.get('account');
   const [ownNumbers, consent] = account
-    ? await Promise.all([numbers(c.env).ownViews(account.id), smsConsent(c.env.DB).current(account.id)])
+    ? await Promise.all([numbers(c.env).ownViews(account.id), smsConsent(c.env.DB, 'alerts').current(account.id)])
     : [[], null];
   return c.html(<SmsPage signedIn={Boolean(account)} ownNumbers={ownNumbers} consent={consent} error={error} saved={c.req.query('saved') === '1'} />, error ? 400 : 200);
 }
@@ -31,7 +33,7 @@ sms.post('/sms', async (c) => {
   const form = await c.req.formData();
   if (form.get('consent') !== 'on') return page(c, 'check the consent box to sign up for text alerts.');
   try {
-    await smsConsent(c.env.DB).subscribe(account.id, field(form, 'phone_number', 40));
+    await smsConsent(c.env.DB, 'alerts').subscribe(account.id, field(form, 'phone_number', 40));
     return c.redirect('/sms?saved=1', 303);
   } catch (err) {
     if (err instanceof SmsConsentError) return page(c, err.message);
@@ -42,6 +44,38 @@ sms.post('/sms/stop', async (c) => {
   if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
   const account = c.get('account');
   if (!account) return c.redirect('/login?next=/sms', 303);
-  await smsConsent(c.env.DB).revoke(account.id);
+  await smsConsent(c.env.DB, 'alerts').revoke(account.id);
   return c.redirect('/sms', 303);
+});
+
+// call4me texts on the owner's own phone: a separate program and consent from alerts.
+async function ownPage(c: AppContext, error?: string) {
+  const account = c.get('account');
+  const [ownNumbers, consent, inboxes] = account
+    ? await Promise.all([numbers(c.env).ownViews(account.id), smsConsent(c.env.DB, 'texts').current(account.id), textInboxes(c.env.DB, account.id)])
+    : [[], null, []];
+  return c.html(<OwnTextsPage signedIn={Boolean(account)} ownNumbers={ownNumbers} consent={consent} inboxes={inboxes} error={error} saved={c.req.query('saved') === '1'} />, error ? 400 : 200);
+}
+
+sms.get(OWN_TEXTS_PATH, (c) => ownPage(c));
+sms.post(OWN_TEXTS_PATH, async (c) => {
+  if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
+  const account = c.get('account');
+  if (!account) return c.redirect('/login?next=' + OWN_TEXTS_PATH, 303);
+  const form = await c.req.formData();
+  if (form.get('consent') !== 'on') return ownPage(c, 'check the consent box to get texts on your phone.');
+  try {
+    await smsConsent(c.env.DB, 'texts').subscribe(account.id, field(form, 'phone_number', 40));
+    return c.redirect(OWN_TEXTS_PATH + '?saved=1', 303);
+  } catch (err) {
+    if (err instanceof SmsConsentError) return ownPage(c, err.message);
+    throw err;
+  }
+});
+sms.post(OWN_TEXTS_PATH + '/stop', async (c) => {
+  if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
+  const account = c.get('account');
+  if (!account) return c.redirect('/login?next=' + OWN_TEXTS_PATH, 303);
+  await smsConsent(c.env.DB, 'texts').revoke(account.id);
+  return c.redirect(OWN_TEXTS_PATH, 303);
 });

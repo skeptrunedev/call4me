@@ -1272,7 +1272,7 @@
       },
       "post": {
         "operationId": "sendText",
-        "description": "Send one real SMS from an enabled number. Confirm the recipient, their permission and exact wording with the user before sending. No bulk or unsolicited messages. Up to 25 submissions per number and 10 per recipient in 24 hours. Only delivered confirms receipt. If unconfirmed, check status before considering another send.",
+        "description": "Send one real SMS from an enabled number. Texts are replies only: send to a number that already texted this inbox (see call4me_list_texts), or to the user's own phone once they opt in at https://call4.me/sms/me. Never start a conversation with anyone else. Confirm the recipient and exact wording with the user before sending. The first text in each conversation starts with \"call4me for <the user's saved full_name>: \", counted in the 320 characters. No marketing, bulk or business messaging. Up to 25 submissions per number and 10 per recipient in 24 hours. Only delivered confirms receipt. If unconfirmed, check status before considering another send.",
         "security": [
           {
             "accountKey": []
@@ -1311,25 +1311,19 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 40,
-                    "description": "One US phone number with its area code."
+                    "description": "One US phone number with its area code: a number that already texted this inbox, or the user's own phone once they opt in."
                   },
                   "text": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 320,
-                    "description": "Exact wording the user approved."
-                  },
-                  "recipient_consented": {
-                    "type": "boolean",
-                    "const": true,
-                    "description": "Set only when the user confirms the recipient agreed to receive this text and can provide proof."
+                    "description": "Exact wording the user approved. The first text in a conversation starts with \"call4me for <saved name>: \", which counts toward the limit."
                   }
                 },
                 "required": [
                   "inbox_id",
                   "to",
-                  "text",
-                  "recipient_consented"
+                  "text"
                 ],
                 "additionalProperties": false
               }
