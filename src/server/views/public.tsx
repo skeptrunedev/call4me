@@ -751,7 +751,7 @@ export const TermsPage: FC<{ signedIn: boolean; agentPrompt: string }> = ({ sign
     <h2 id="texts">Private text messages</h2>
     <p>call4me texts is a texting program operated by Skeptrune LLC on selected US numbers. Texts are written and sent for you by your AI agent, or by you from your inbox, from your call4me number. Message frequency varies. Message and data rates may apply.</p>
     <p>Texts are replies only. Your number can text someone only after they text it first. It can also text your own verified phone after you opt in on the <a href="/sms/me">texts to my phone</a> page. Only send texts you approve, and honor any request to stop.</p>
-    <p>call4me texts is for your own personal tasks. No business use, marketing, or bulk messaging: don't use it to text a business's own customers, send promotions, or contact people who did not text you first. No use as a service for receiving verification codes.</p>
+    <p>call4me texts is for your own personal tasks. No business use, marketing, or bulk messaging: don't use it to text a business's own customers, send promotions, or contact people who did not text you first.</p>
     <p>Anyone can reply STOP to opt out, or START to opt back in. Reply HELP for help, or email <a href="mailto:me@call4.me">me@call4.me</a>. Carriers are not liable for delayed or undelivered messages. Delivery is not guaranteed.</p>
     <p>Releasing or transferring a number deletes its text history. See <a href="/privacy#texts">how we handle texts</a>.</p>
 

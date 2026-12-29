@@ -1318,6 +1318,10 @@
                     "minLength": 1,
                     "maxLength": 320,
                     "description": "Exact wording the user approved. The first text in a conversation starts with \"call4me for <saved name>: \", which counts toward the limit."
+                  },
+                  "recipient_consented": {
+                    "description": "Ignored. Texts are replies only, so no attestation is needed.",
+                    "type": "boolean"
                   }
                 },
                 "required": [

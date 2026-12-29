@@ -28,6 +28,8 @@ export const sendTextInput = z.strictObject({
   inbox_id: inboxId,
   to: z.string().trim().min(1).max(40).describe("One US phone number with its area code: a number that already texted this inbox, or the user's own phone once they opt in."),
   text: z.string().min(1).max(TEXT_LIMIT).describe('Exact wording the user approved. The first text in a conversation starts with "call4me for <saved name>: ", which counts toward the limit.'),
+  // Required until texts became replies only (Dec 29, 2026); clients built then still send it, so it's accepted and ignored.
+  recipient_consented: z.boolean().optional().describe('Ignored. Texts are replies only, so no attestation is needed.'),
 });
 export const textKey = z.string().trim().min(1).max(IDEMPOTENCY_KEY_MAX).describe('Choose a unique value per intended send. Reuse it on retries with the exact same text and recipient.');
 export const sendTextToolInput = sendTextInput.extend({ idempotency_key: textKey });
