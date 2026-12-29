@@ -13,7 +13,9 @@
  * Qualification also returns current monthly, quarterly and annual fees.
  * npm run messaging:registration -- campaign create campaign.json [--submit]
  * npm run messaging:registration -- campaign show <id>
- * npm run messaging:registration -- profile create profile.json [--submit]
+ * npm run messaging:registration -- profile create profile.json [--submit]   (with --submit, also adds the stop reply below)
+ * npm run messaging:registration -- autoresp list <profile-id>
+ * npm run messaging:registration -- autoresp stop <profile-id> [--submit]
  * npm run messaging:registration -- enums <name>
  *
  * Official contracts:
@@ -25,14 +27,23 @@
  * https://developers.telnyx.com/api-reference/campaign/submit-campaign
  * https://developers.telnyx.com/api-reference/campaign/qualify-by-usecase
  * https://developers.telnyx.com/api-reference/profiles/create-a-messaging-profile
+ * https://developers.telnyx.com/api-reference/opt-out-management/create-auto-response-setting
+ * https://developers.telnyx.com/docs/messaging/messages/advanced-opt-in-out
  * https://support.telnyx.com/en/articles/9940291-10dlc-campaign-compliance-requirements
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const usage = 'usage: npm run messaging:registration -- status | enums <name> | brand show <id> | brand feedback <id> | brand vettings <id> | brand create <file.json> [--submit] | campaign show <id> | campaign qualify <brand-id> <usecase> (includes fees) | campaign create <file.json> [--submit] | profile create <file.json> [--submit]';
+const usage = 'usage: npm run messaging:registration -- status | enums <name> | brand show <id> | brand feedback <id> | brand vettings <id> | brand create <file.json> [--submit] | campaign show <id> | campaign qualify <brand-id> <usecase> (includes fees) | campaign create <file.json> [--submit] | profile create <file.json> [--submit] | autoresp list <profile-id> | autoresp stop <profile-id> [--submit]';
 const encode = encodeURIComponent;
+
+// Telnyx's own opt out keywords, as its opt in and out guide listed them on Dec 29, 2026. A stop rule
+// replaces them for its country, so the rule repeats every one; services/texts.ts TELNYX_STOP matches this list.
+const STOP_KEYWORDS = ['STOP', 'STOPALL', 'STOP ALL', 'END', 'CANCEL', 'UNSUBSCRIBE', 'QUIT', 'REVOKE', 'OPT OUT', 'OPTOUT', 'OPT-OUT'];
+// Telnyx's default confirmation doesn't name the program, which CTIA expects. services/texts.ts sends the
+// same words when someone opts out in their own words.
+const STOP_REPLY = "call4me: you're opted out and won't get more texts from this number. Reply START to opt back in.";
 const normalized = value => String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 
 function redactRegistration(value) {
@@ -144,8 +155,21 @@ function messagingRegistrationClient(apiKey, fetchApi = fetch) {
     return payload.data ?? payload;
   };
 
+  const autoresps = async profileId => (await request(`/messaging_profiles/${encode(profileId)}/autoresp_configs`)).data ?? [];
+
+  /** The call4me stop reply on a messaging profile: Telnyx still blocks the sender, and confirms in these words. */
+  async function stopReply(profileId, submit = false) {
+    const path = `/messaging_profiles/${encode(profileId)}/autoresp_configs`;
+    const body = { op: 'stop', keywords: STOP_KEYWORDS, resp_text: STOP_REPLY, country_code: 'US' };
+    if (!submit) return { dryRun: true, method: 'POST', path, body, note: 'No provider request made. Use --submit to add it.' };
+    const existing = (await autoresps(profileId)).find(rule => rule.op === 'stop' && rule.country_code === 'US');
+    if (existing) throw new Error(`This profile already has a US stop rule: ${existing.id}. Inspect it before adding another`);
+    const payload = await request(path, 'POST', body);
+    return payload.data ?? payload;
+  }
+
   return {
-    brands, campaigns, profiles, show,
+    brands, campaigns, profiles, show, autoresps, stopReply,
     feedback: brandId => request(`/10dlc/brand/feedback/${encode(brandId)}`),
     vettings: brandId => request(`/10dlc/brand/${encode(brandId)}/externalVetting`),
     enums: name => request(`/10dlc/enum/${encode(name)}`),
@@ -182,6 +206,10 @@ function messagingRegistrationClient(apiKey, fetchApi = fetch) {
       const created = payload.data ?? payload;
       const id = created[{ brand: 'brandId', campaign: 'campaignId', profile: 'id' }[kind]];
       if (!id) throw new Error(`Telnyx accepted ${kind} creation without returning its ID. Inspect status before another submit`);
+      if (kind === 'profile') {
+        try { await stopReply(id, true); }
+        catch (error) { throw new Error(`Profile ${id} was created, but its stop reply wasn't added (${error.message}). Run: autoresp stop ${id} --submit`); }
+      }
       return created;
     },
   };
@@ -195,6 +223,8 @@ async function runMessagingRegistration(args, apiKey = process.env.TELNYX_API_KE
   if (['brand', 'campaign'].includes(kind) && action === 'show' && value && args.length === 3) return redactRegistration(await client.show(kind, value));
   if (kind === 'brand' && ['feedback', 'vettings'].includes(action) && value && args.length === 3) return redactRegistration(await client[action](value));
   if (kind === 'campaign' && action === 'qualify' && value && extra && args.length === 4) return client.qualify(value, extra);
+  if (kind === 'autoresp' && action === 'list' && value && args.length === 3) return client.autoresps(value);
+  if (kind === 'autoresp' && action === 'stop' && value && (args.length === 3 || (args.length === 4 && extra === '--submit'))) return client.stopReply(value, extra === '--submit');
   if (kind === 'campaign' && action === 'fee') throw new Error('Telnyx campaign cost reference endpoint currently returns 404. Use campaign qualify <brand-id> <usecase> to retrieve live monthlyFee, quarterlyFee and annualFee instead.');
   if (['brand', 'campaign', 'profile'].includes(kind) && action === 'create' && value && !flag && (args.length === 3 || (args.length === 4 && extra === '--submit'))) {
     const body = JSON.parse(await readFile(value, 'utf8'));

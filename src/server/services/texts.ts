@@ -216,9 +216,9 @@ const event = z.object({
 });
 
 // Telnyx blocks these exact keywords for the whole messaging profile and confirms the opt out itself,
-// marking the webhook with autoresponse_type. Its defaults can't be turned off. Our profile has no other
-// autoresponse rules (a read of its autoresp_configs on Dec 29, 2026 was empty), so Telnyx sends no HELP
-// reply and call4me answers HELP itself. Adding an info rule in Telnyx would send HELP two replies.
+// marking the webhook with autoresponse_type. Each profile carries a call4me stop rule with this same list,
+// so the confirmation names call4me (npm run messaging:registration -- autoresp stop). There is no info rule,
+// so Telnyx sends no HELP reply and call4me answers HELP itself. Adding one would send HELP two replies.
 const TELNYX_STOP = /^(STOP|STOP ?ALL|UNSUBSCRIBE|CANCEL|END|QUIT|REVOKE|OPT[ -]?OUT)$/;
 // Any other reply a reasonable person would read as "stop texting me" also opts out (47 CFR 64.1200(a)(10)
 // and (11), CTIA). A notice telling the reader how to opt out, which automated business texts carry, is not a request.
