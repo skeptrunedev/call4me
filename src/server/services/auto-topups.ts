@@ -22,7 +22,8 @@ import { realEmail } from '../lib/auth-options';
 import { isRecipientRejected, makeMessenger, type Messenger } from '../lib/messaging';
 import { accounts, type Account } from './accounts';
 import { unusedHoldCents, type CallRow } from './call-store';
-import { lifetimePromotion, makeStripe, MAX_TOPUP_CENTS, MIN_TOPUP_CENTS, STATEMENT_SUFFIX, TopupError } from './topups';
+import { lifetimePromotion, makeStripe, MAX_TOPUP_CENTS, MIN_TOPUP_CENTS, reloadOf, STATEMENT_SUFFIX, TopupError } from './topups';
+import { supporters } from './supporters';
 
 /** The threshold's least: below $1 an agent is refused a call before it fires. At most the largest top-up. */
 export const MIN_BELOW_CENTS = 100;
@@ -283,6 +284,37 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
     },
 
     off,
+
+    /**
+     * Remove every payment method the account's Stripe customer keeps (cards and Link alike) and
+     * turn auto top-up off with them, for a customer who asks us to forget their card. Refused
+     * while something still charges one: auto top-up, a monthly reload or a supporter subscription.
+     * Returns what it removed, as "visa 4242" or "link".
+     */
+    async forgetCards(accountId: string): Promise<string[]> {
+      const row = await db
+        .prepare(`SELECT stripe_customer_id AS customer, auto_topup_customer_id AS cardCustomer, auto_topup_payment_method AS pm, ${ON} AS autoOn FROM accounts WHERE id = ?`)
+        .bind(accountId)
+        .first<{ customer: string | null; cardCustomer: string | null; pm: string | null; autoOn: number }>();
+      if (!row) throw new TopupError('no such account');
+      if (row.autoOn) throw new TopupError('auto top-up is on: turn it off first');
+      if (await reloadOf(db, accountId)) throw new TopupError('a monthly reload is live: cancel it first');
+      if (await supporters(db, stripe, {}).isSupporter(accountId)) throw new TopupError('a supporter subscription is live: cancel it first');
+      // One page holds them all (a customer keeps a handful), and it's read before detaching so the
+      // list isn't paged while it shrinks.
+      const kept = row.customer ? (await stripe.customers.listPaymentMethods(row.customer, { limit: 100 })).data : [];
+      // Auto top-up's card can sit on another customer: the one of a checkout this account claimed.
+      if (row.pm && row.cardCustomer && row.cardCustomer !== row.customer) {
+        const pm = await stripe.paymentMethods.retrieve(row.pm);
+        if (pm.customer) kept.push(pm);
+      }
+      for (const pm of kept) await stripe.paymentMethods.detach(pm.id);
+      await db
+        .prepare(`UPDATE accounts SET auto_topup_cents = NULL, auto_topup_payment_method = NULL, auto_topup_card = NULL, auto_topup_customer_id = NULL WHERE id = ?`)
+        .bind(accountId)
+        .run();
+      return kept.map(cardName);
+    },
 
     /**
      * A credits checkout went through (session expanded with its payment method): turn auto top-up

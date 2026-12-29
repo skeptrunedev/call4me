@@ -587,6 +587,25 @@ pub.get('/ops/add-link/:account', async (c) => {
   return c.json({ url: `https://${c.env.CANONICAL_HOST}${await addCreditsPath(c.env.BETTER_AUTH_SECRET, account.id)}` });
 });
 
+/**
+ * Remove an account's saved cards (and Link) from Stripe when its owner asks us to forget them
+ * (npm run forget-cards). Production alone holds the live Stripe key, so this lives here, for
+ * OPS_SECRET bearers only, like /ops/add-link.
+ */
+pub.post('/ops/forget-cards/:account', async (c) => {
+  if (!c.env.OPS_SECRET) return c.notFound();
+  if (!safeEqual(c.req.header('authorization') ?? '', `Bearer ${c.env.OPS_SECRET}`)) return c.text('forbidden', 403);
+  const account = await accounts(c.env.DB).byId(c.req.param('account'));
+  if (!account) return c.text('no such account', 404);
+  c.header('cache-control', 'private, no-store');
+  try {
+    return c.json({ removed: await autoTopups(c.env.DB, stripeFor(c)).forgetCards(account.id) });
+  } catch (err) {
+    if (err instanceof TopupError) return c.text(err.message, 409);
+    throw err;
+  }
+});
+
 // Email unsubscribe. GET only shows a confirm button: mail scanners open every link in an
 // email, so the opt-out itself is a POST.
 pub.get('/unsubscribe', async (c) => {
