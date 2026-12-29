@@ -75,7 +75,11 @@
     // US cents per started minute of talk time.
     "PRICE_PER_MINUTE_CENTS": "25",
     "VOICE_MODEL": "gpt-live-1.1",
-    "BACK_OFFICE_MODEL": "gpt-5.5"
+    "BACK_OFFICE_MODEL": "gpt-5.5",
+    // First Orion Business Registration sync (services/first-orion.ts). The API key and secret are Worker secrets.
+    "FIRST_ORION_BUSINESS_ID": "4684370f-9819-4d3d-b183-faa84c4a8404",
+    // Active Skeptrune LLC numbers that aren't in D1: 3 callbay-staging Telnyx numbers and Nick's 737 business line.
+    "FIRST_ORION_EXTRA_NUMBERS": "+13204168684,+16015310843,+16603763915,+17379832612"
   },
   "observability": { "enabled": true }
 }

@@ -41,6 +41,7 @@ import { notifySignups } from './services/signups';
 import { notifyPayments } from './services/payments';
 import { grantTopupBonuses } from './services/topup-bonuses';
 import { submitIndexNow } from './services/indexnow';
+import { syncFirstOrionNumbers } from './services/first-orion';
 import { sitemapEntries } from './lib/discovery';
 import { blog, posts } from './routes/blog';
 import { admin } from './routes/admin';
@@ -208,8 +209,8 @@ export default {
   // for them (services/incoming-emails.ts). Every 15 minutes, number
   // renewals, free numbers on idle accounts and numbers waiting on the carrier (services/numbers.ts), calls that never dialed
   // or whose hangup was lost (services/dialer.ts), signup notices, IndexNow pings for new or changed pages
-  // (services/indexnow.ts), and the signup drip (services/drip.ts), which is off while DRIP_START
-  // is empty.
+  // (services/indexnow.ts), First Orion Business Registration sync (services/first-orion.ts), and the
+  // signup drip (services/drip.ts), which is off while DRIP_START is empty.
   async scheduled(event, env, ctx) {
     if (event.cron === EVERY_MINUTE) {
       ctx.waitUntil(deliverCallWebhooks(env));
@@ -242,6 +243,19 @@ export default {
     ctx.waitUntil(notifySignups({ db: env.DB, messenger, to: adminEmails(env), origin }).then((r) => console.log('signup notices', JSON.stringify(r))));
     if (env.INDEXNOW_KEY) {
       ctx.waitUntil(submitIndexNow({ db: env.DB, site: origin, key: env.INDEXNOW_KEY, entries: sitemapEntries(origin, posts()) }).then((r) => console.log('indexnow', JSON.stringify(r))));
+    }
+    if (env.FIRST_ORION_API_KEY && env.FIRST_ORION_SECRET_KEY && env.FIRST_ORION_BUSINESS_ID) {
+      ctx.waitUntil(
+        syncFirstOrionNumbers({
+          db: env.DB,
+          apiKey: env.FIRST_ORION_API_KEY,
+          secretKey: env.FIRST_ORION_SECRET_KEY,
+          businessId: env.FIRST_ORION_BUSINESS_ID,
+          extraNumbers: env.FIRST_ORION_EXTRA_NUMBERS,
+        })
+          .then((r) => (r.added || r.removed || r.rejected) && console.log('first orion numbers', JSON.stringify(r)))
+          .catch((err) => console.error('first orion sync failed', errorText(err))),
+      );
     }
     const start = Number(env.DRIP_START);
     if (!env.DRIP_START || !Number.isFinite(start)) return;

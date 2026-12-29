@@ -60,4 +60,11 @@ interface Env {
   SUPPORTER_PRICE_CENTS?: string;
   /** Comma-separated emails of call4me accounts that may use /admin/blog (newsletter sends, comment moderation) and read paid posts. Unset: nobody. */
   ADMIN_EMAILS?: string;
+  /** First Orion Business Registration API credentials (services/first-orion.ts). Unset skips the 15-minute sync. */
+  FIRST_ORION_API_KEY?: string;
+  FIRST_ORION_SECRET_KEY?: string;
+  /** First Orion business id (Skeptrune LLC); set in wrangler.jsonc vars. */
+  FIRST_ORION_BUSINESS_ID?: string;
+  /** Comma-separated extra E.164 numbers that are ours but not in D1 numbers (staging numbers and the 737 business line). */
+  FIRST_ORION_EXTRA_NUMBERS?: string;
 }
