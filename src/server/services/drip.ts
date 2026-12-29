@@ -70,7 +70,7 @@ Here's my cell # for imessage or whatsapp - 7379832612 .
 in chatgpt: open https://chatgpt.com/plugins/plugin_asdk_app_6abdec89d46c81919cda058ca9f62cb8, add call4me, and sign in with this email.
 in claude, codex or anything else: paste the prompt from {host}/#install-prompt.
 
-then just say: "use call4me to call my phone and tell me what you can do." you'll hear it in about 30 seconds. after that, try something real you've been putting off, like a refund, a reservation or a quote.
+then, in claude or codex, just say: "use call4me to call my phone and tell me what you can do." you'll hear it in about 30 seconds. in chatgpt, ask it to call a business instead, since the chatgpt version only calls businesses. after that, try something real you've been putting off, like a refund, a reservation or a quote.
 
 stuck on any of that? reply and i'll help.
 
@@ -86,7 +86,7 @@ stuck on any of that? reply and i'll help.
       subject: 'did you get to try call4me?',
       body: `hey, nick here. I noticed you signed up for call4me but haven't made a call yet.
 
-the easiest way to try it: in chatgpt, add the call4me plugin at https://chatgpt.com/plugins/plugin_asdk_app_6abdec89d46c81919cda058ca9f62cb8 and sign in with this email. in claude, codex or another agent, paste the prompt from {host}/#install-prompt. then ask it to call somewhere you've been putting off, like canceling a subscription, checking a store's hours, or getting a quote. you can even have it call your own phone first to hear what it sounds like.
+the easiest way to try it: in chatgpt, add the call4me plugin at https://chatgpt.com/plugins/plugin_asdk_app_6abdec89d46c81919cda058ca9f62cb8 and sign in with this email. in claude, codex or another agent, paste the prompt from {host}/#install-prompt. then ask it to call somewhere you've been putting off, like canceling a subscription, checking a store's hours, or getting a quote. outside chatgpt, you can even have it call your own phone first to hear what it sounds like.
 
 if something got in the way or it wasn't clear how to start, just reply and tell me. I read every one.
 
