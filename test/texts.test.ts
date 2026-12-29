@@ -5,10 +5,11 @@ import { Hono } from 'hono';
 import { contextStorage } from 'hono/context-storage';
 import type { AppEnv } from '../src/server/lib/context';
 import { DAILY_LIMIT, RECIPIENT_LIMIT, TEXT_LIMIT } from '../src/server/lib/text-schema';
+import { sms } from '../src/server/routes/sms';
 import { texts } from '../src/server/routes/texts';
 import { webhooks } from '../src/server/routes/webhooks';
 import { accounts } from '../src/server/services/accounts';
-import { senderLine, TEXT_BASIS } from '../src/server/services/texts';
+import { OPT_IN_TEXT, senderLine, TEXT_BASIS } from '../src/server/services/texts';
 import { profiles } from '../src/server/services/profiles';
 import { smsConsent } from '../src/server/services/sms-consent';
 import { executionCtx, installEdgeCache } from './edge-cache';
@@ -44,6 +45,7 @@ async function setup(t: TestContext) {
     await next();
   });
   app.route('/', texts);
+  app.route('/', sms);
   const browser = (url = path, fields?: Record<string, string>, cookie = 'acct_alice', source = origin) => app.request(origin + url, {
     method: fields ? 'POST' : 'GET', headers: { cookie, origin: source }, body: fields && new URLSearchParams(fields),
   }, env, executionCtx);
@@ -220,7 +222,7 @@ test('a carrier operation still in progress can be settled by a later receipt', 
   assert.equal((await outbox())[0].status, 'delivered');
 });
 
-test('texts are replies only, apart from the owner\'s phone while it opts in. The first text in a thread names who it is for', async (t) => {
+test('texts are replies only, apart from the owner\'s phone while it opts in, which a line confirms once. The first text in a thread names who it is for', async (t) => {
   const { browser, carrier, db, receive } = await setup(t);
   const own = '+12025550144';
   carrier.mock.mockImplementation(async () => Response.json({ data: { id: 'out' + carrier.mock.callCount(), to: [{ status: 'queued' }] } }));
@@ -230,16 +232,23 @@ test('texts are replies only, apart from the owner\'s phone while it opts in. Th
     VALUES ('v1', 'acct_alice', '${own}', 'US', 'call', 'verified', 1, 2)`);
   await smsConsent(db, 'alerts').subscribe('acct_alice', own);
   assert.equal((await browser(path, { ...form, to: own })).status, 403);
-  await smsConsent(db, 'texts').subscribe('acct_alice', own);
+  // Sending the form again confirms nothing more. Bob has no line that can send, so his opt in succeeds and texts nothing.
+  const optIn = (cookie: string, phone_number: string) => browser('/sms/me', { phone_number, consent: 'on' }, cookie);
+  assert.equal((await optIn('acct_alice', own)).headers.get('location'), '/sms/me?saved=texted');
+  assert.equal((await optIn('acct_alice', own)).headers.get('location'), '/sms/me?saved=1');
+  await db.exec(`INSERT INTO verified_numbers (id, account_id, phone_number, country, method, status, created_at, verified_at)
+    VALUES ('v2', 'acct_bob', '+12025550145', 'US', 'call', 'verified', 1, 2)`);
+  assert.equal((await optIn('acct_bob', '+12025550145')).headers.get('location'), '/sms/me?saved=1');
+  assert.equal(JSON.parse(String(carrier.mock.calls[0].arguments[1]!.body)).to, own);
   await profiles(db).update('acct_alice', { full_name: 'Alice Smith' });
   assert.equal((await browser(path, { ...form, to: own })).status, 303);
   assert.equal((await browser(path, { ...form, to: own, nonce: 'b'.repeat(32) })).status, 303);
-  assert.deepEqual(sent(), ['call4me for Alice Smith: ' + form.text, form.text]);
+  assert.deepEqual(sent(), [OPT_IN_TEXT, 'call4me for Alice Smith: ' + form.text, form.text]);
   await smsConsent(db, 'texts').revoke('acct_alice');
   assert.equal((await browser(path, { ...form, to: own, nonce: 'c'.repeat(32) })).status, 403);
   await receive('hello', 'Your table is ready.');
   assert.equal((await browser(path, { ...form, nonce: 'd'.repeat(32) })).status, 303);
-  assert.equal(sent()[2], 'call4me for Alice Smith: ' + form.text);
+  assert.equal(sent()[3], 'call4me for Alice Smith: ' + form.text);
 });
 
 test('call4me answers HELP and confirms a plain language opt out once. Telnyx confirms its own keywords', async (t) => {

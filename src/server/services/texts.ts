@@ -8,7 +8,7 @@ import { DAILY_LIMIT, OWN_TEXTS_PATH, RECIPIENT_LIMIT, TEXT_LIMIT, type listText
 import { IDEMPOTENCY_KEY_MAX } from '../lib/idempotency';
 import { normalizeName } from './intake';
 import { profiles } from './profiles';
-import { CONSENT_ACTIVE, latestConsent } from './sms-consent';
+import { CONSENT_ACTIVE, latestConsent, OPT_IN_START } from './sms-consent';
 
 const PAGE_SIZE = 30;
 
@@ -112,6 +112,7 @@ const replied = (peer: string, inbox: string) => `EXISTS (SELECT 1 FROM sms_mess
 const ownPhone = (peer: string, account: string) => `EXISTS (SELECT 1 FROM ${latestConsent('texts', account)} AND ${CONSENT_ACTIVE} AND e.phone_number = ${peer})`;
 export const TEXT_BASIS = {
   reply: 'reply to their text', owner: "owner's opted in phone", help: 'automatic HELP reply', optOut: 'automatic opt out confirmation',
+  optIn: 'opt in confirmation',
 } as const;
 
 const repliesOnly = (env: Env) => new TextError(`call4me texts are replies only. you can text a number that has texted this call4me number, or your own phone once you opt in at https://${env.CANONICAL_HOST}${OWN_TEXTS_PATH}. you can't start a conversation with anyone else.`, 403);
@@ -134,9 +135,9 @@ export async function sendText(env: Env, accountId: string, inboxId: string, dra
   const [sender, profile] = await Promise.all([
     db.prepare(`SELECT i.id, i.profile_id, n.phone_number, i.sending, a.display_name,
       NOT EXISTS (SELECT 1 FROM sms_messages WHERE inbox_id = i.id AND peer = ? AND request_id IS NOT NULL
-        AND status <> 'failed' AND permission NOT IN (?, ?)) AS first
+        AND status <> 'failed' AND permission NOT IN (?, ?, ?)) AS first
       ${ACTIVE} AND n.account_id = ? AND i.id = ?`)
-      .bind(peer, TEXT_BASIS.help, TEXT_BASIS.optOut, accountId, inboxId).first<Sender & { display_name: string | null; first: number }>(),
+      .bind(peer, TEXT_BASIS.help, TEXT_BASIS.optOut, TEXT_BASIS.optIn, accountId, inboxId).first<Sender & { display_name: string | null; first: number }>(),
     profiles(db).get(accountId),
   ]);
   if (!sender) throw missing();
@@ -185,8 +186,8 @@ export async function sendText(env: Env, accountId: string, inboxId: string, dra
   return { message: await messageView(env, sender, row), replayed: !claimed.meta.changes };
 }
 
-/** Send a claimed text once, then record what the carrier said. */
-async function submit(env: Env, sender: Sender, peer: string, text: string, request: string) {
+/** Send a claimed text once, then record and return what the carrier said. */
+async function submit(env: Env, sender: Sender, peer: string, text: string, request: string): Promise<Status> {
   let carrierId: string | null = null;
   let status: Status;
   try {
@@ -201,6 +202,35 @@ async function submit(env: Env, sender: Sender, peer: string, text: string, requ
   }
   await env.DB.prepare(`UPDATE sms_messages SET provider_id = ?, status = ? WHERE request_id = ? AND status = 'submitting'`)
     .bind(carrierId, status, request).run();
+  return status;
+}
+
+export const OPT_IN_TEXT = "call4me: you're signed up for texts from your call4me number. Message frequency varies. Message and data rates may apply. Reply HELP for help, STOP to opt out.";
+
+/** Confirm the owner's opt in by text, once however often the form was sent, from their first line that can send.
+ * True when the carrier took it. Sends nothing while no line can send or the phone opted out of that line. */
+export async function confirmOptIn(env: Env, accountId: string): Promise<boolean> {
+  const db = env.DB;
+  const [optIn, sender] = await Promise.all([
+    db.prepare(`SELECT e.phone_number, ${OPT_IN_START} AS start FROM ${latestConsent('texts')} AND ${CONSENT_ACTIVE}`)
+      .bind(accountId).first<{ phone_number: string; start: number }>(),
+    db.prepare(`SELECT i.id, i.profile_id, n.phone_number, i.sending ${ACTIVE} AND n.account_id = ? AND i.sending = 1 ORDER BY i.enabled_at, i.id LIMIT 1`)
+      .bind(accountId).first<Sender>(),
+  ]);
+  const peer = optIn && textable(optIn.phone_number);
+  if (!peer || !sender || sender.phone_number === peer) return false;
+  const request = 'sms_' + await sha256Hex(`opt in:${optIn.start}`);
+  const at = now();
+  // Consent, STOP and the recipient cap are checked in the same write, as for any other text.
+  const claimed = await db.prepare(`INSERT INTO sms_messages(inbox_id, peer, request_id, body_sealed, status, created_at, permission)
+    SELECT i.id, ?1, ?2, ?3, 'submitting', ?4, ?5 ${ACTIVE} AND i.id = ?6 AND n.account_id = ?7 AND i.sending = 1 AND i.profile_id = ?8
+    AND ${ownPhone('?1', '?7')}
+    AND NOT EXISTS(SELECT 1 FROM sms_threads WHERE inbox_id = ?6 AND peer = ?1 AND blocked = 1)
+    AND (SELECT COUNT(*) FROM sms_messages WHERE inbox_id = ?6 AND request_id IS NOT NULL AND created_at > ?9 AND peer = ?1) < ?10
+    ON CONFLICT(request_id) DO NOTHING`)
+    .bind(peer, request, await sealKey(env.BETTER_AUTH_SECRET, OPT_IN_TEXT), at, TEXT_BASIS.optIn, sender.id, accountId, sender.profile_id,
+      at - 86_400_000, RECIPIENT_LIMIT).run();
+  return !!claimed.meta.changes && await submit(env, sender, peer, OPT_IN_TEXT, request) !== 'failed';
 }
 
 const address = z.object({ phone_number: z.string().min(1).max(32), status: z.string().nullish() });

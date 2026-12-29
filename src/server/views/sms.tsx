@@ -58,7 +58,8 @@ export const OwnTextsPage: FC<{
   inboxes: Inbox[];
   error?: string;
   saved?: boolean;
-}> = ({ signedIn, ownNumbers, consent, inboxes, error, saved }) => {
+  texted?: boolean;
+}> = ({ signedIn, ownNumbers, consent, inboxes, error, saved, texted }) => {
   const choices = ownNumbers.filter(n => n.status === 'verified' && n.country === 'US');
   return (
     <Layout title="texts to my phone" page="smsMe" signedIn={signedIn}>
@@ -69,7 +70,7 @@ export const OwnTextsPage: FC<{
         ? <>Your call4me texting {inboxes.length > 1 ? 'numbers' : 'number'}: {inboxes.map(i => formatPhone(i.phone_number)).join(', ')}.</>
         : 'You have no call4me texting number yet. Texting is available on selected US numbers.'}</p>}
       {error && <p class="err" role="alert">{error}</p>}
-      {saved && <p role="status">Your preference has been saved.</p>}
+      {saved && <p role="status">Your preference has been saved.{texted && ' A confirmation text is on its way to your phone.'}</p>}
       {consent?.active && (
         <div class="box">
           <p>Texts to {formatPhone(consent.phone_number)} are on. If you replied STOP to your call4me number, text START to it to get texts again.</p>
