@@ -22,6 +22,11 @@ import { asksForMessage, asksUsToWait, isPhoneMenu, JA_KEYPAD, JA_WAIT, KEY_TRAN
 // going nowhere 15 more minutes past its time limit.
 const QUEUE_RECORDING = /\b(?:please hold|continue to hold|on (?:a )?(?:(?:brief|short|quick|little|small) )?hold|(?:put|putting|place|placing) you on (?:a )?(?:\w+ )?hold|(?:let me|i'?ll|i will|i'?m going to|i'?m gonna|while i|as i|i'?m|i am) (?:connect|transfer)(?:ing)? you|(?<!(?:i|we)(?:'?ll| will| can) )(?:stay|remain) on the line|(?:all )?(?:of )?our (?:agents|representatives|reps|operators|associates|team members)(?: are)? (?:currently )?(?:busy|assisting|helping)|all (?:agents|representatives|reps|operators|associates|lines) are (?:currently )?(?:busy|in use)|your call is (?:very )?important|(?:answered|taken) in the order (?:it was|they were) received|(?:estimated|expected|approximate) wait(?: time)?|next available|(?:in|on) (?:the |our )?(?:call )?queue|being transferred|transferring (?:you|your call)|connecting you|being connected|call volumes?|(?:i'?ll )?be right back|be right with you|(?:have|need|got) to (?:check|ask)|check with (?:the|my|our) (?:manager|supervisor|team|kitchen|doctor)|(?:keep|hold) me (?:one|a) (?:sec(?:ond)?|moment|minute)|por favor espere|permanezca en (?:la )?l[ií]nea|todos nuestros (?:representantes|agentes|operadores|asociados|asesores|gestores) (?:est[aá]n )?(?:ocupados|atendiendo|ayudando)|su llamada es (?:muy )?importante|en el orden (?:en )?(?:que|en que) (?:fue|fueron) recibidas?|tiempo (?:estimado |aproximado )?de espera|siendo transferida|le (?:estamos )?transfiriendo)\b/i;
 /**
+ * A wait as speech to text writes it in digits: "1 or 2 minutes", "2-3 minutes", "5 mins". Counted
+ * only when they ask for it (WAIT_REQUEST): a bare "20 minutes" is as often how long something takes.
+ */
+const DIGIT_WAIT = String.raw`\d+(?:\s*(?:-|–|to|or)\s*\d+)? (?:more |extra )?(?:sec(?:ond)?s?|minutes?|mins?)`;
+/**
  * Someone asking us to wait, said any of the ways real reps say it on our calls ("allow me a minute
  * to pull this up", "lemme see what I can find real quick", "do you mind holding for a second",
  * "you are number 1"). Deliberately liberal: a false start only bills some talk at half price and
@@ -36,6 +41,11 @@ const WAIT_REQUEST = new RegExp(
       String.raw`(?:let me|lemme|let's|let us|allow me(?: to)?|i'?ll|i will|i'?m going to|i'?m gonna|gonna|i need to|i have to|i'?d have to|i want to) (?:just |quickly |real quick |go ahead and |quickly go ahead and |double )?(?:check|see|look|find|pull|search|verify|confirm|double[- ]check|get (?:you|someone|somebody|that)|grab|ask|talk to|speak (?:to|with)|consult|review|transfer|connect|put you|escalate|reach out)`,
       String.raw`(?:i'?m|i am) (?:just |still )?(?:checking|looking|searching|pulling|trying to find|verifying|confirming|transferring|connecting|waiting on)`,
       String.raw`give me (?:just |one )?(?:a|one|two|a couple|a few|some|a sec)|allow me a`,
+      // Card services' rep said "Allow me 1 or 2 minutes" and went to find the right department: with
+      // no number word in it, no hold started, and 9.6 minutes of waiting were billed at full price
+      // (call_0xo0gobhdkpaoa5k, Dec 29). "I've been waiting 20 minutes" and "it takes 5 minutes to get
+      // there" ask nothing, so digits count only after words asking for the time.
+      String.raw`(?:(?:give|allow|grant) (?:me|us)|i (?:just |only )?need|(?:can|could|would|will) you (?:please )?(?:wait|hold|hang on)|(?:hold|hang) on|bear with (?:me|us)|(?:i'?ll|i will|we'?ll|we will) be (?:right )?back (?:in|within))(?: (?:just|only|about|around|like|maybe|another|for|a good))* ${DIGIT_WAIT}|${DIGIT_WAIT},? please`,
       String.raw`you are (?:caller )?number (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)|your (?:current )?position`,
       String.raw`all (?:of )?(?:our )?(?:agents|representatives|reps|operators|associates|team members|lines|staff|specialists|advisors) (?:are )?(?:currently )?(?:busy|assisting|helping|occupied|with other|on other)`,
       String.raw`(?:current|estimated|expected|approximate|average) (?:hold|wait) time`,

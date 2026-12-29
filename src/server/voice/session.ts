@@ -2264,7 +2264,7 @@ export class VoiceSession extends DurableObject<Env> {
     if (!row || (row.zdr === 1 && !s.zdr)) return `task ${n} is no longer available; take a message instead`;
     const task = openTaskOf(row, '');
     const block = taskBlock(task, n - 1);
-    const numbers = numbersToRead([task.goal, task.facts, task.flexibility], []);
+    const numbers = numbersToRead([task.goal, task.facts, task.flexibility, ...task.updates], []);
     s.instructions = `${s.instructions}\n\n${block}`;
     s.backOffice = `${s.backOffice}\nBrought up on this call: ${backOfficeTaskLine(task, n)}`;
     s.numbers = [...(s.numbers ?? []), ...numbers];
@@ -2408,8 +2408,18 @@ export class VoiceSession extends DurableObject<Env> {
     // With the person on, the caller is silent until they hand the call back: nothing it says reaches the line meanwhile.
     const when = this.personOn ? ` ${owner} is on the call now, so act on it once they hand the call back to you.` : '';
     this.sendLive({ type: 'session.instructions.append', delegation_id: null, content: `${line}${when}` });
-    if (this.keepUpForUpdate(owner)) return { sent: true, message: 'sent; the caller was saying goodbye, so the call stays up for the caller to pass this on before hanging up' };
-    this.updateAt = Date.now();
+    // Settled before the write below, which a goodbye's hang-up or an end_call could otherwise slip past.
+    const keptUp = this.keepUpForUpdate(owner);
+    if (!keptUp) this.updateAt = Date.now();
+    // Kept on the call's row too, masked as its transcript is, so a callback about its task follows
+    // it (call-store.ts openTaskOf): the business calling back about call_te0h1w0cd9m2mv19 was asked
+    // to cancel all three cards, never told the user's "send the cards now if possible, cancel only
+    // if not" (call_0xo0gobhdkpaoa5k, Dec 29). The call has it already, so a failed write only costs
+    // a callback the update, and doesn't refuse it here.
+    await callStore(this.env.DB)
+      .addUpdate(s.callId, redact(message, s.redact ?? []))
+      .catch((err) => console.error('update not kept for a callback', s.callId, String(err)));
+    if (keptUp) return { sent: true, message: 'sent; the caller was saying goodbye, so the call stays up for the caller to pass this on before hanging up' };
     return { sent: true, message: this.personOn ? `sent; the caller acts on it once ${owner} hands the call back` : 'sent; the caller follows it from now on' };
   }
 

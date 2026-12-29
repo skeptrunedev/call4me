@@ -526,6 +526,8 @@ export interface OpenTask {
   onBehalfOf: string;
   facts: string;
   flexibility: string;
+  /** What the user sent the caller during that call (call4me_steer_call), oldest first: their latest word on the task. */
+  updates: string[];
   /** "2026-09-28" */
   when: string;
   /** What happened last time, e.g. the voicemail that was left. */
@@ -570,11 +572,24 @@ ${standing}
 /** Marks a call or task placed to the number now calling in. */
 const THEIRS = ', to the number calling you now';
 
+/**
+ * The updates the user sent during the task's call, which change the task itself. A business calling
+ * back about call_te0h1w0cd9m2mv19 was asked to cancel all three cards, the brief's goal, though the
+ * user had said during that call to "send the cards now if possible, cancel only if not"
+ * (call_0xo0gobhdkpaoa5k, Dec 29).
+ */
+const taskUpdates = (t: OpenTask) =>
+  t.updates.length
+    ? `Updates from ${t.onBehalfOf}, sent during that call, newest last. They are ${t.onBehalfOf}'s latest word on this task: wherever they differ from the task or anything below, follow them.
+${t.updates.map((u) => `- ${readableNumbers(u)}`).join('\n')}
+`
+    : '';
+
 /** A task as the line is told it in full: the first few up front, any other once brought up (open_task). */
 export function taskBlock(t: OpenTask, i: number): string {
   return `## Task ${i + 1}: ${t.business}, for ${t.onBehalfOf} (called ${t.when}${t.theirs ? THEIRS : ''})
 Task: ${readableNumbers(t.goal)}
-${t.lastResult ? `Last time: ${t.lastResult}\n` : ''}What you can share if it comes up:
+${taskUpdates(t)}${t.lastResult ? `Last time: ${t.lastResult}\n` : ''}What you can share if it comes up:
 ${readableNumbers(t.facts.trim()) || '(nothing beyond the task itself)'}
 What you can agree to without checking:
 ${readableNumbers(t.flexibility.trim()) || '(only exactly what the task says)'}`;
@@ -744,7 +759,8 @@ export function inboundBackOfficeInstructions(owner: string, tasks: OpenTask[] =
 
 /** A task the back office knows the assistant may be finishing: up front, or brought up mid-call (open_task). */
 export function backOfficeTaskLine(t: OpenTask, n: number): string {
-  return `${n}. ${t.business} for ${t.onBehalfOf}: ${t.goal} Allowed without asking: ${t.flexibility.trim() || '(only exactly the task)'}`;
+  const updates = t.updates.length ? ` Updates from ${t.onBehalfOf} sent during that call, newest last, which override the rest: ${t.updates.map((u, i) => `(${i + 1}) ${u}`).join(' ')}` : '';
+  return `${n}. ${t.business} for ${t.onBehalfOf}: ${t.goal} Allowed without asking: ${t.flexibility.trim() || '(only exactly the task)'}${updates}`;
 }
 
 /**

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { callStore } from '../src/server/services/call-store';
 import { answerInbound } from '../src/server/services/dialer';
 import { d1 } from './sqlite-d1';
 
@@ -96,6 +97,18 @@ test("a callback hears only the calls it has shown are its own: the ones placed 
   const stranger = await harness();
   await stranger.answer('+14155550199');
   assert.doesNotMatch(String(stranger.setup()!.instructions), /, to the number calling you now/);
+});
+
+test("a callback follows the user's updates from the call it returns, in order, over that call's brief", async () => {
+  // The business calling back about call_te0h1w0cd9m2mv19 was asked to cancel all three cards, never
+  // told the user's "send the cards now if possible, cancel only if not" (call_0xo0gobhdkpaoa5k).
+  const h = await harness();
+  await callStore(h.db).addUpdate('call_task', 'make it three people, not two');
+  await callStore(h.db).addUpdate('call_task', 'only Friday works now');
+  await h.answer();
+  const setup = h.setup()!;
+  assert.match(String(setup.instructions), /Task: book a table for two\nUpdates from Alice, sent during that call, newest last\.[^\n]*\n- make it three people, not two\n- only Friday works now\nLast time: left a voicemail/);
+  assert.match(String(setup.backOffice), /Updates from Alice [^\n]*: \(1\) make it three people, not two \(2\) only Friday works now/);
 });
 
 test("a callback without zero data retention hears nothing of a call made with it: not its summary, not its business's name", async () => {

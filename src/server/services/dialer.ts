@@ -551,7 +551,7 @@ export async function answerInbound(env: Env, origin: string, opts: { controlId:
       unattended: true,
       streamUrl: await streamUrl(env, id),
       zdr: zdr === 1,
-      numbers: numbersToRead(open.flatMap((t) => [t.goal, t.facts, t.flexibility]), [callbackNumber]),
+      numbers: numbersToRead(open.flatMap((t) => [t.goal, t.facts, t.flexibility, ...t.updates]), [callbackNumber]),
     };
     // The dial is under way before the setup reaches the session.
     await preconnect;

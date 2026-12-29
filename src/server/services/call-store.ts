@@ -50,6 +50,11 @@ export interface Brief {
   callback_number?: string | null;
   /** The caller opens by saying it's an AI and the call is recorded (announce_ai). */
   announce_ai?: boolean;
+  /**
+   * What the user sent the caller during the call (call4me_steer_call), oldest first, masked as its
+   * transcript is (callStore.addUpdate). A callback about the task follows them over the rest (openTaskOf).
+   */
+  updates?: string[];
 }
 
 export interface TranscriptLine {
@@ -151,6 +156,21 @@ export type OfferedTask = Pick<CallRow, 'id' | 'to_number' | 'business' | 'goal'
 /** A task the line is told in full: what it may share and agree to, and how it went last time. */
 export type TaskInFull = OfferedTask & { brief: string };
 
+/**
+ * How much of a task's updates a callback is told, the newest first: as much as its facts may run to
+ * (lib/call-schema.ts). Three tasks told in full, each with the most updates a call takes
+ * (session.ts MAX_STEERS), would otherwise pass GPT-Live's limit on startup instructions.
+ */
+const TASK_UPDATE_CHARS = 3_000;
+
+/** The newest updates that fit in TASK_UPDATE_CHARS together, oldest first as they were sent. */
+function latestUpdates(updates: string[]): string[] {
+  let left = TASK_UPDATE_CHARS;
+  let from = updates.length;
+  while (from > 0 && updates[from - 1].length <= left) left -= updates[--from].length;
+  return updates.slice(from);
+}
+
 /** A task as the line is told it (voice/prompt.ts taskBlock); `caller` is the number calling in. */
 export function openTaskOf(t: TaskInFull, caller: string): OpenTask {
   const b = JSON.parse(t.brief) as Brief;
@@ -160,6 +180,7 @@ export function openTaskOf(t: TaskInFull, caller: string): OpenTask {
     onBehalfOf: b.on_behalf_of,
     facts: b.facts,
     flexibility: b.flexibility,
+    updates: latestUpdates(b.updates ?? []),
     when: new Date(t.created_at).toISOString().slice(0, 10),
     lastResult: t.outcome ? (JSON.parse(t.outcome) as Outcome).summary : null,
     theirs: t.to_number === caller,
@@ -486,6 +507,19 @@ export function callStore(db: D1Database) {
 
     async saveTranscript(id: string, lines: TranscriptLine[]): Promise<void> {
       await db.prepare(`UPDATE calls SET transcript = ? WHERE id = ?`).bind(JSON.stringify(lines), id).run();
+    },
+
+    /**
+     * An update the user sent mid-call (voice/session.ts steer), kept after any earlier ones in the
+     * call's brief so a callback about its task follows it too (openTaskOf). In the brief it is
+     * deleted with the rest of a zero data retention call's content, and never written onto one
+     * already deleted.
+     */
+    async addUpdate(id: string, update: string): Promise<void> {
+      await db
+        .prepare(`UPDATE calls SET brief = json_set(brief, '$.updates', json_insert(COALESCE(json_extract(brief, '$.updates'), '[]'), '$[#]', ?1)) WHERE id = ?2 AND purged_at IS NULL`)
+        .bind(update, id)
+        .run();
     },
 
     /**
