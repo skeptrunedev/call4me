@@ -17,11 +17,12 @@
     { "pattern": "www.call4.me", "custom_domain": true },
     { "pattern": "callbay.skeptrune.com", "custom_domain": true }
   ],
-  // Run every request in Los Angeles, next to D1's primary (LAX), rather than in the data center
-  // nearest the user. Telnyx's firewall refuses API calls from some locations (Almaty, Dec 30, 2026:
-  // a Kazakh user's number search and dial got Cloudflare 403 pages), and most requests read D1.
-  // Only fetch() is placed: scheduled() crons still run anywhere.
-  "placement": { "region": "gcp:us-west2" },
+  // Run fetch requests near the PlanetScale Postgres origin (AWS us-west-2) through Hyperdrive,
+  // rather than in the data center nearest the user or in LA next to the retired D1 primary.
+  // Telnyx's firewall refuses API calls from some locations (Almaty, Dec 30, 2026: a Kazakh user's
+  // number search and dial got Cloudflare 403 pages), so keep placement in the US. Only fetch() is
+  // placed: scheduled() crons still run anywhere.
+  "placement": { "region": "aws:us-west-2" },
   // wrangler dev hands the Worker https://call4.me/... as in production; plain http would be
   // redirected to https (lib/context.ts canonicalRedirect).
   "dev": { "upstream_protocol": "https" },

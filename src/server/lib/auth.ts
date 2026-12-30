@@ -6,7 +6,7 @@ import { newId, now } from './ids';
 import { authOptions, DIRECTORY_SERVERS, mcpResource, mcpResourceAt as resourceAt, realEmail, siteResource, type McpPath } from './auth-options';
 import { origin, type AppContext, type AppEnv } from './context';
 import { messengerFor } from './messaging';
-import { ACCOUNT_COLUMNS, accounts, type Account } from '../services/accounts';
+import { ACCOUNT_COLUMNS, ACCOUNT_FIELDS, accounts, type Account } from '../services/accounts';
 import { cutoverMode, databaseForAuth } from './db';
 
 /**
@@ -169,15 +169,35 @@ export function unavailable(rpc: boolean): Response {
   return new Response(JSON.stringify(body), { status: 503, headers: { 'content-type': 'application/json', 'retry-after': '5', 'cache-control': 'no-store' } });
 }
 
+type Jwks = Awaited<ReturnType<Auth['api']['getJwks']>>;
+const JWKS_TTL_MS = 5 * 60_000;
+const jwksCache = new Map<string, { at: number; keys: Jwks }>();
+
+async function jwksFor(c: AppContext): Promise<Jwks> {
+  const key = origin(c);
+  const hit = jwksCache.get(key);
+  if (hit && Date.now() - hit.at < JWKS_TTL_MS) return hit.keys;
+  const keys = await createAuth(c).api.getJwks();
+  jwksCache.set(key, { at: Date.now(), keys });
+  return keys;
+}
+
 /**
  * Verify an access token from our own provider for one of the given resources. Verified locally
  * against the keys in our database: the plugin's helper would fetch our JWKS over HTTP, and a
- * Worker cannot fetch itself.
+ * Worker cannot fetch itself. The public keys change only on rotation, so cache the set per
+ * origin and refetch once if a token names a new kid.
  */
 export async function verifyAccessToken(c: AppContext, token: string, audience: string | string[]): Promise<JWTPayload> {
-  const jwks = await createAuth(c).api.getJwks();
-  const { payload } = await jwtVerify(token, createLocalJWKSet(jwks), { issuer: `${origin(c)}/api/auth`, audience, typ: 'at+jwt' });
-  return payload;
+  const issuer = `${origin(c)}/api/auth`;
+  const verify = (keys: Jwks) => jwtVerify(token, createLocalJWKSet(keys), { issuer, audience, typ: 'at+jwt' });
+  try {
+    return (await verify(await jwksFor(c))).payload;
+  } catch (err) {
+    if ((err as { code?: string }).code !== 'ERR_JWKS_NO_MATCHING_KEY') throw err;
+    jwksCache.delete(origin(c));
+    return (await verify(await jwksFor(c))).payload;
+  }
 }
 
 /** An MCP endpoint's resource identifier, by the path it is served at. */
@@ -194,8 +214,22 @@ export type BearerIdentity = { account: Account; claims: JWTPayload | null };
 
 export async function tokenIdentity(c: AppContext, claims: JWTPayload): Promise<BearerIdentity | null> {
   if (typeof claims.sub !== 'string') return null;
-  const u = await c.env.DB.prepare(`SELECT id, email, name FROM "user" WHERE id = ?`).bind(claims.sub).first<{ id: string; email: string | null; name: string | null }>();
-  return u ? { account: await accountForUser(c.env.DB, u), claims } : null;
+  const row = await c.env.DB
+    .prepare(
+      `SELECT u.id AS auth_user_id, u.email AS auth_email, u.name AS auth_name, ${ACCOUNT_FIELDS.map((field) => `a.${field}`).join(', ')}
+       FROM "user" u LEFT JOIN accounts a ON a.user_id = u.id WHERE u.id = ?`,
+    )
+    .bind(claims.sub)
+    .first<Account & { auth_user_id: string; auth_email: string | null; auth_name: string | null }>();
+  if (!row) return null;
+  if (!row.id) {
+    return { account: await accountForUser(c.env.DB, { id: row.auth_user_id, email: row.auth_email, name: row.auth_name }), claims };
+  }
+  const account = { ...row } as Account & Record<string, unknown>;
+  delete account.auth_user_id;
+  delete account.auth_email;
+  delete account.auth_name;
+  return { account: account as Account, claims };
 }
 
 /**

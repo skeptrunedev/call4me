@@ -175,11 +175,14 @@ function makeStatement(backend: DbBackend, sql: string, args: unknown[] = []) {
 export function postgresDatabase(source: string | Pool): D1Database {
   const isPool = source instanceof Pool;
   const connectionString = isPool ? '' : source;
-  let client: Client | null = null;
-  let queue: Promise<void> = Promise.resolve();
+  type Slot = { client: Client | null; queue: Promise<void>; active: number };
+  const slots: Slot[] = [];
+  // Promise.all groups in the services (call list + schedules, account page, balance) expect
+  // parallel reads. A single pg Client serializes them, so keep a few lazy clients per request.
+  const MAX_SLOTS = 3;
 
-  async function ensureClient(): Promise<Client> {
-    if (!client) {
+  async function ensureClient(slot: Slot): Promise<Client> {
+    if (!slot.client) {
       const next = new Client({ connectionString });
       // A client whose connection broke ("Client has encountered a connection error and is not
       // queryable") never recovers. When the database restarted at 10:37 on Dec 30, 2026, a voice
@@ -187,21 +190,39 @@ export function postgresDatabase(source: string | Pool): D1Database {
       next.on('error', (err) => {
         // A client already ended (closeClient) can still report its socket closing ("This socket
         // has been closed"); that is its own close, not a lost connection.
-        if (client !== next) return;
+        if (slot.client !== next) return;
         console.error('postgres connection lost', err.message);
-        client = null;
+        slot.client = null;
         void next.end().catch(() => {});
       });
-      await next.connect();
-      client = next;
+      try {
+        await next.connect();
+      } catch (err) {
+        void next.end().catch(() => {});
+        throw err;
+      }
+      slot.client = next;
     }
-    return client;
+    return slot.client;
   }
 
-  async function endClientNow(): Promise<void> {
-    const old = client;
-    client = null;
+  async function endSlot(slot: Slot): Promise<void> {
+    const old = slot.client;
+    slot.client = null;
     if (old) await old.end().catch(() => {});
+  }
+
+  function newSlot(): Slot {
+    const slot: Slot = { client: null, queue: Promise.resolve(), active: 0 };
+    slots.push(slot);
+    return slot;
+  }
+
+  function pickSlot(): Slot {
+    const idle = slots.find((s) => s.active === 0);
+    if (idle) return idle;
+    if (slots.length < MAX_SLOTS) return newSlot();
+    return slots.reduce((a, b) => (b.active < a.active ? b : a));
   }
 
   async function closeClient(): Promise<void> {
@@ -209,28 +230,37 @@ export function postgresDatabase(source: string | Pool): D1Database {
     // running (ctx.waitUntil, like the recap at hangup) queues its next query as its last returns,
     // and ending the client under it failed call_txko9b4nf7ccqgvf's recap with "Client was closed
     // and is not queryable" (Dec 30, 2026). A query queued after this opens a new client.
-    for (let idle = queue; ; idle = queue) {
-      await idle;
-      if (idle === queue) break;
+    for (;;) {
+      const current = [...slots];
+      const tails = current.map((s) => s.queue);
+      await Promise.all(tails);
+      if (current.length === slots.length && current.every((s, i) => s.active === 0 && s.queue === tails[i])) break;
     }
-    await endClientNow();
+    const closing = slots.splice(0, slots.length);
+    await Promise.all(closing.map((s) => endSlot(s)));
   }
 
   function run<T>(fn: (client: QueryClient) => Promise<T>): Promise<T> {
     if (isPool) return fn(source);
-    const runNext = queue.then(async () => {
-      const c = await ensureClient();
-      try {
-        return await fn(c);
-      } catch (err) {
-        const code = (err as { code?: string }).code;
-        if (code === 'ECONNRESET' || code === 'EPIPE' || code === '57P01' || /terminat|not queryable|connection error/i.test(String((err as Error).message))) {
-          await endClientNow();
+    const slot = pickSlot();
+    slot.active++;
+    const runNext = slot.queue
+      .then(async () => {
+        const c = await ensureClient(slot);
+        try {
+          return await fn(c);
+        } catch (err) {
+          const code = (err as { code?: string }).code;
+          if (code === 'ECONNRESET' || code === 'EPIPE' || code === '57P01' || /terminat|not queryable|connection error/i.test(String((err as Error).message))) {
+            await endSlot(slot);
+          }
+          throw err;
         }
-        throw err;
-      }
-    });
-    queue = runNext.then(() => undefined, () => undefined);
+      })
+      .finally(() => {
+        slot.active--;
+      });
+    slot.queue = runNext.then(() => undefined, () => undefined);
     return runNext;
   }
 

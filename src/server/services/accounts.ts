@@ -34,7 +34,11 @@ export interface Account {
 }
 
 /** The columns every Account is read with. */
-export const ACCOUNT_COLUMNS = `id, email, display_name, key_prefix, created_at, ga_client_id, ga_signup_at, meta_fbp, meta_fbc, first_touch, reddit_first_visit_id, reddit_last_visit_id, sales_calls, found_via, zdr, unmetered, answer_calls, incoming_call_emails_since`;
+export const ACCOUNT_FIELDS = [
+  'id', 'email', 'display_name', 'key_prefix', 'created_at', 'ga_client_id', 'ga_signup_at', 'meta_fbp', 'meta_fbc',
+  'first_touch', 'reddit_first_visit_id', 'reddit_last_visit_id', 'sales_calls', 'found_via', 'zdr', 'unmetered', 'answer_calls', 'incoming_call_emails_since',
+] as const;
+export const ACCOUNT_COLUMNS = ACCOUNT_FIELDS.join(', ');
 
 /**
  * What the account can spend: its balance, or without limit when it is unmetered. Call lengths and

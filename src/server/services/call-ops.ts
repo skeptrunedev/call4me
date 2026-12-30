@@ -179,18 +179,20 @@ export function followedView({ scheduled, call }: Awaited<ReturnType<typeof foll
  */
 export async function listCalls(env: Env, accountId: string, limit: number, before?: string) {
   const store = calls(env.DB);
-  const olderThan = before === undefined ? undefined : await store.forAccount(accountId, before);
+  const olderThan = before === undefined ? undefined : await store.beforeOf(accountId, before);
   const [rows, upcoming] = await Promise.all([store.list(accountId, limit + 1, olderThan), olderThan ? [] : scheduledCalls(env.DB).upcoming(accountId)]);
   const page = rows.slice(0, limit);
   return { calls: page.map((r) => callView(r, [])), scheduled: upcoming.map(scheduledView), next_before: rows.length > limit ? page[page.length - 1].id : null };
 }
 
 export async function balanceView(env: Env, account: Account) {
-  const balance = await accounts(env.DB).balanceCents(account.id);
+  const [balance, reload, owned, auto] = await Promise.all([
+    accounts(env.DB).balanceCents(account.id),
+    reloadOf(env.DB, account.id),
+    numbers(env).views(account.id),
+    autoTopupOf(env.DB, account.id),
+  ]);
   const price = zdrPrice(pricePerMinute(env), account.zdr);
-  const reload = await reloadOf(env.DB, account.id);
-  const owned = await numbers(env).views(account.id);
-  const auto = await autoTopupOf(env.DB, account.id);
   return {
     balance: dollars(balance),
     balance_cents: balance,

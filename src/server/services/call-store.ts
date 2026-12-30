@@ -407,6 +407,13 @@ export function callStore(db: D1Database) {
       return row;
     },
 
+    /** The cursor for paginating before a call, without loading the call's row. */
+    async beforeOf(accountId: string, id: string): Promise<Pick<CallRow, 'id' | 'created_at'>> {
+      const row = await db.prepare(`SELECT id, created_at FROM calls WHERE id = ? AND account_id = ?`).bind(id, accountId).first<Pick<CallRow, 'id' | 'created_at'>>();
+      if (!row) throw new CallError('no such call', 404);
+      return row;
+    },
+
     /** forAccount and questions in one round trip: both callers read them together. */
     async forAccountWithQuestions(accountId: string, id: string): Promise<{ row: CallRow; questions: Question[] }> {
       const { results } = await db
