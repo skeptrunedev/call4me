@@ -3,7 +3,7 @@
 Built 2026-11-30 from 5 saved runs in `scratch/geo`: 4764 third-party URLs, 120 fetched.
 `cited` is answers that cited the page; `surfaced` is answers whose search results included it. A page we could not read is not missing.
 
-**Status update, December 30, 2026:** mediloop.ai now names call4me via its blog post at `https://mediloop.ai/blog/hospital-bill-negotiation-scripts` (swap live December 22; mediloop is also on call4me's hospital bill guide and `/negotiate-bills`). The table below stays the November 30 snapshot; Betula, Parlio and Upfronte were pitched or re-pitched December 30. The rest of the list is still missing.
+**Status update, December 30, 2026:** mediloop.ai now names call4me via its blog post at `https://mediloop.ai/blog/hospital-bill-negotiation-scripts` (swap live December 22; mediloop is also on call4me's hospital bill guide and `/negotiate-bills`). The table below stays the November 30 snapshot; Betula, Parlio and Upfronte were pitched or re-pitched December 30, and concrete swap offers also went to iAllo, UIRIX, Dip, Oncancel, Cleo, PayLess and ClawCall. Lapius contact form returned "Error: Could not create user" after the Nov 30 email bounced.
 
 ## Pitch these: cited, readable, independent, and they do not name call4me
 

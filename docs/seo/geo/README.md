@@ -70,8 +70,8 @@ Being findable by an agent that is told "you can make phone calls" is half of th
 | monid-ai/monid | PR #147 open, MERGEABLE, blocked on review (`connectors/ids.lock.json` includes the three call4me ids). |
 | superdesigndev/treg | PR #1049 open, MERGEABLE, waiting on review (`phone` capability, `minute` unit, `CALL4ME` provider). |
 | Smithery | **not listed.** Checked December 30: `smithery.ai/servers/skeptrune/call4me` returns 404 and search shows 0 servers. Smithery shut down its proxy October 31 and is now a public registry powered by Arcade; re-list or claim it there. |
-| PulseMCP | **not listed.** Checked December 30: site search for call4me returns 0 servers. They crawl GitHub, so the awesome-list PR is the route in. |
-| There's An AI For That | **not listed.** Checked December 30: `/ai/call4me/` returns 404. |
+| PulseMCP | **submitted December 30.** Catalog `https://call4.me/.well-known/ai-catalog.json` submitted via `/submit`; confirmation says "We've got it" and new servers appear after processing. Search still returned 0 servers right after submission; not live yet. |
+| There's An AI For That | **paid MCP launch submitted December 30, in editorial review.** Paid $24.50 early bird (order #20754). Dashboard: Payment received, Preparing listing, "could not prepare your MCP listing automatically; editorial team will review and contact if needed". Not live yet; asked Mara to help get it in front of reviewers. |
 | wong2/awesome-mcp-servers, appcypher/awesome-mcp-servers | **do not accept pull requests.** Both report `has_pull_requests: false` from the API, so a branch can be pushed and no PR can be opened; the `/pulls` page still answers 200 in a browser, which is what makes this look like a bug. Don't retry them. |
 | AITeamGuide | live at `aiteamguide.com/agents/call4me/`, checked December 30, still a **Basic listing · details being verified**. Verified details were sent to `hello@aiteamguide.com` on November 30; the listing is in `sameAs` on every page. |
 | AllMCPs | live and corrected: Claude custom-connector setup and ChatGPT plugin instructions are separated, and the plugin limitations are listed. |
@@ -121,7 +121,7 @@ From `knowledge/playbooks/common-findings-checklist.md` (29 companies). The ones
 | 4 | Most answers to buyer-words questions name no product at all | **Yes**, 6 of 56, mostly "can an AI call" questions |
 | 6 | Missing from the third-party pages AI cites | **Yes**, the biggest single gap: `scratch/geo/third-party-targets.md` |
 | 7 | Cited but not named: engines read your page and leave your name out | **Yes**, 4 AEO answers and all 8 local answers |
-| 12 | Not listed in the directories or registries your category uses | Partly: official MCP registry, Glama, mcp.so, Claude's directory, ChatGPT Plugins and Product Hunt are live; PulseMCP, Smithery and There's An AI For That are not; consumer "best AI calling app" roundups are missing |
+| 12 | Not listed in the directories or registries your category uses | Partly: official MCP registry, Glama, mcp.so, Claude's directory, ChatGPT Plugins and Product Hunt are live; PulseMCP and There's An AI For That are submitted and pending; Smithery is not; consumer "best AI calling app" roundups are missing |
 
 ## Reports
 
