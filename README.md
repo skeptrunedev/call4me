@@ -66,8 +66,11 @@ import { call4meTools } from 'call4me-ai-sdk';
 ## Private text messages
 
 Texting is available on every active, unshared US local call4me number, including the
-free one. Each eligible number is assigned its own Telnyx messaging profile and added
-to our 10DLC campaign automatically. Accounts with zero data retention pause texting.
+free one. Each eligible number gets its own Telnyx messaging profile and can receive
+texts. Sending is enabled only for accounts that have actually made a payment
+(`topup` or `reload` ledger entries; internal unmetered accounts included), not for
+accounts running only on signup credits. Paid numbers are added to our 10DLC campaign
+automatically. Accounts with zero data retention pause texting.
 Start with `call4me_list_text_inboxes` on [the general MCP server](https://call4.me/mcp).
 You can also read and reply in [your private inbox](https://call4.me/account/texts).
 For each inbox, choose which connected OAuth apps can read or read and send.

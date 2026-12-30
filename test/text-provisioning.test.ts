@@ -75,6 +75,8 @@ test('provisioning creates one dedicated profile, STOP/START replies, campaign a
   const db = d1();
   await db.prepare(`INSERT INTO numbers (id, account_id, phone_number, country, number_type, included, monthly_cents, status, created_at)
     VALUES ('n1', 'acct_alice', ?, 'US', 'local', 1, 0, 'active', 0)`).bind(number).run();
+  await db.prepare(`INSERT INTO ledger (id, account_id, amount_cents, kind, ref, created_at)
+    VALUES ('paid', 'acct_alice', 1000, 'topup', 'stripe:test', 0)`).run();
   const fake = fakeTelnyx();
   t.mock.method(globalThis, 'fetch', fake.fetchApi);
   const env = { DB: db, TELNYX_API_KEY: 'key', CANONICAL_HOST: 'call4.me', TEXT_CAMPAIGN_ID: campaign } as unknown as Env;
@@ -99,6 +101,8 @@ test('provisioning keeps an inbox receive-only while the campaign is pending, th
   const db = d1();
   await db.prepare(`INSERT INTO numbers (id, account_id, phone_number, country, number_type, included, monthly_cents, status, created_at)
     VALUES ('n1', 'acct_alice', ?, 'US', 'local', 1, 0, 'active', 0)`).bind(number).run();
+  await db.prepare(`INSERT INTO ledger (id, account_id, amount_cents, kind, ref, created_at)
+    VALUES ('paid', 'acct_alice', 1000, 'topup', 'stripe:test', 0)`).run();
   const fake = fakeTelnyx({ pending: true });
   t.mock.method(globalThis, 'fetch', fake.fetchApi);
   const env = { DB: db, TELNYX_API_KEY: 'key', CANONICAL_HOST: 'call4.me', TEXT_CAMPAIGN_ID: campaign } as unknown as Env;
@@ -112,4 +116,19 @@ test('provisioning keeps an inbox receive-only while the campaign is pending, th
   assert.equal(second.sending, true);
   assert.equal(fake.profiles.size, 1);
   assert.equal((await db.prepare('SELECT sending FROM sms_inboxes WHERE number_id = ?').bind('n1').first<{ sending: number }>())?.sending, 1);
+});
+
+test('a free account gets a receive-only inbox and no campaign assignment', async (t) => {
+  const db = d1();
+  await db.prepare(`INSERT INTO numbers (id, account_id, phone_number, country, number_type, included, monthly_cents, status, created_at)
+    VALUES ('n2', 'acct_bob', ?, 'US', 'local', 1, 0, 'active', 0)`).bind(number).run();
+  const fake = fakeTelnyx();
+  t.mock.method(globalThis, 'fetch', fake.fetchApi);
+  const env = { DB: db, TELNYX_API_KEY: 'key', CANONICAL_HOST: 'call4.me', TEXT_CAMPAIGN_ID: campaign } as unknown as Env;
+  const result = await provisionTextNumber(env, { id: 'n2', phone_number: number });
+  assert.equal(result.paid, false);
+  assert.equal(result.sending, false);
+  assert.equal(result.campaignStatus, 'no payment');
+  assert.equal(fake.assignments.size, 0);
+  assert.equal((await db.prepare('SELECT sending FROM sms_inboxes WHERE number_id = ?').bind('n2').first<{ sending: number }>())?.sending, 0);
 });

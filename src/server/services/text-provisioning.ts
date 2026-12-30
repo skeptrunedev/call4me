@@ -1,5 +1,5 @@
 import { newId, now } from '../lib/ids';
-import { TEXT_NUMBER_ELIGIBLE } from '../lib/text-eligibility';
+import { ACCOUNT_PAID_FOR_TEXTS, TEXT_NUMBER_ELIGIBLE } from '../lib/text-eligibility';
 
 const API = 'https://api.telnyx.com/v2';
 
@@ -209,6 +209,7 @@ export interface ProvisionResult {
   profileId: string;
   inboxId: string;
   sending: boolean;
+  paid: boolean;
   campaignStatus?: string;
   error?: string;
 }
@@ -216,10 +217,15 @@ export interface ProvisionResult {
 /** Provision one eligible number: dedicated profile, opt-out confirmations, campaign assignment, and inbox. */
 export async function provisionTextNumber(env: ProvisionEnv, row: { id: string; phone_number: string }, campaignId = env.TEXT_CAMPAIGN_ID): Promise<ProvisionResult> {
   const profileId = await ensureTextProfile(env, row.phone_number);
+  const payment = await env.DB.prepare(`SELECT ${ACCOUNT_PAID_FOR_TEXTS} AS paid
+    FROM numbers n JOIN accounts a ON a.id = n.account_id WHERE n.id = ?`).bind(row.id).first<{ paid: number }>();
+  const paid = Boolean(payment?.paid);
   let assigned = false;
   let campaignStatus: string | undefined;
   let error: string | undefined;
-  if (campaignId) {
+  if (!paid) {
+    campaignStatus = 'no payment';
+  } else if (campaignId) {
     try {
       const result = await ensureCampaignAssignment(env, row.phone_number, campaignId);
       assigned = true;
@@ -235,7 +241,7 @@ export async function provisionTextNumber(env: ProvisionEnv, row: { id: string; 
     campaignStatus = 'no campaign configured';
   }
   const inbox = await upsertInbox(env.DB, row.id, profileId, assigned);
-  return { number: row.phone_number, numberId: row.id, profileId, inboxId: inbox.id, sending: !!inbox.sending, campaignStatus, error };
+  return { number: row.phone_number, numberId: row.id, profileId, inboxId: inbox.id, sending: !!inbox.sending, paid, campaignStatus, error };
 }
 
 async function campaignReady(env: ProvisionEnv, campaignId: string): Promise<boolean> {
@@ -255,7 +261,7 @@ export async function reconcileTextNumbers(env: ProvisionEnv, limit = 25): Promi
   const { results } = await env.DB.prepare(`SELECT n.id, n.phone_number
     FROM numbers n JOIN accounts a ON a.id = n.account_id
     LEFT JOIN sms_inboxes i ON i.number_id = n.id
-    WHERE ${TEXT_NUMBER_ELIGIBLE} AND (i.id IS NULL${ready ? ' OR i.sending = 0' : ''})
+    WHERE ${TEXT_NUMBER_ELIGIBLE} AND (i.id IS NULL${ready ? ` OR (i.sending = 0 AND ${ACCOUNT_PAID_FOR_TEXTS})` : ''})
     ORDER BY CASE WHEN i.id IS NULL THEN 0 ELSE 1 END, n.created_at ASC LIMIT ?`).bind(limit).all<{ id: string; phone_number: string }>();
   let enabled = 0;
   let failed = 0;
