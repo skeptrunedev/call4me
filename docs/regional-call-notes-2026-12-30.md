@@ -19,6 +19,13 @@ Thirteen pages built from recorded calls and official-source checks. Audio revie
 | `/blog/private-dining-san-francisco` | `call_9v00g20wqu2ca8up` | 3:14 | 4 | 2026-11-30 |
 | `/blog/emergency-dentist-south-florida` | `call_x5mxpueuz2c526qu` | 4:04 | 3 | 2026-12-22 |
 | `/blog/iberia-telefono-atencion-al-cliente` | `call_1cxp6whhplsji11m` | 3:13 excerpt | 6 | 2026-12-24 |
+| `/blog/emergency-dentist-nyc` | `call_qh090mmz94tj6pik` | 2:50 | 0 | 2026-12-30 |
+| `/blog/urgent-care-houston` | `call_2utlyodh5zv29ehu` | 2:23 | 0 | 2026-12-30 |
+| `/blog/emergency-dentist-houston` | `call_0nsas8z8j4pr03te` | 1:54 | 1 | 2026-12-30 |
+| `/blog/urgent-care-miami` | `call_uk3i4vlsdwuad1fh` | 1:33 | 0 | 2026-12-30 |
+| `/blog/tmj-specialist-nj` | `call_239wdjb5e55sb0lf` | 3:14 | 2 | 2026-12-30 |
+| `/blog/dentist-bergen-county` | `call_fsq0vgwgt6vb3kn8` | 2:32 | 0 | 2026-12-30 |
+| `/blog/emergency-dentist-manchester` | `call_gjsgd0acwv1c86d4` | 4:37 | 0 | 2026-12-30 |
 
 ## Audio review
 
@@ -26,6 +33,10 @@ Each recording was fetched through `scripts/review-call-audio.ts`, transcribed w
 
 Private identifiers muted in the public MP3s include customer names and company names, staff first names and extensions, card last four digits, emails, and refund case references. Public business names and prices remain audible. No human listening review is claimed.
 
+The seven pages added later on 2026-12-30 use fresh calls placed from the internal test account with a general-inquiry brief, at most two at a time, with `max_minutes` set to 240, no booking or purchase, and the call4me line as callback. Each selected recording was fetched, transcribed with Whisper and GPT audio, manually muted where needed, exported, and verified with decoded-mute silence checks and two export transcriptions. Staff first names were muted on the Texas Dental Center call (`call_0nsas8z8j4pr03te`) and the Bergen TMJ call (`call_239wdjb5e55sb0lf`). Calls that reached voicemail or ended before useful answers were not published.
+
 ## Official facts checked
 
 Official store, garage, clinic, venue and airline pages were checked 2026-12-30 and linked in the pages: Walmart Rosemère and Blainville store pages, Best Buy Express Rosemère, Costco Saint-Jérôme, SFMTA Sutter-Stockton Garage, UCSF Health-GoHealth location and pricing pages, Gramercy Tavern private dining, Boisdale Canary Wharf private dining, Le Jardinier Houston private events, Kokkari Estiatorio private dining and event brochure, The Dental Care Group Aventura contact and emergency pages, and Iberia contact and refund pages. Call-specific quotes, availability and staff estimates are labeled with their call dates and not presented as current rates.
+
+For the second batch, official pages checked and linked include 172 NYC Dental's emergency dentistry page, OnPoint Urgent Care's location and services pages, Texas Dental Center's homepage, Miami Urgent Care Center's contact and hours pages, Bergen TMJ & Dental Sleep Care's homepage and contact page, Advanced Dental Care of Ridgewood's contact page, and City Centre Dental & Implant Clinic's emergency, contact and home pages. Prices, hours and availability quoted on the calls are labeled with their December 30, 2026 call date and kept separate from published rates and holiday schedules.
