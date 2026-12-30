@@ -32,7 +32,7 @@ The calls also have to be transparent. The assistant introduces itself as Rodrig
 
 ## Listen to the Jericho Sandwich Cafe call
 
-The December 13 recording runs 1 minute 25 seconds. The customer's name and assistant introduction are muted. The restaurant name, address, date, and dish count remain audible. The restaurant's staff member was not named on the call.
+The December 13 recording runs 1 minute 25 seconds. The customer's name is muted. The assistant's name, restaurant name, address, date, and dish count remain audible. The restaurant's staff member was not named on the call.
 
 <audio controls preload="metadata" src="/static/examples/rodrigo-photo-shoot-coordination.mp3" style="width:100%"><a href="/static/examples/rodrigo-photo-shoot-coordination.mp3">listen to the Jericho Sandwich Cafe shoot confirmation call</a></audio>
 

@@ -39,7 +39,7 @@ Other calls show why a round needs many attempts. Gramercy Tavern's automated li
 
 ## Listen to the ENZO Steakhouse call
 
-The complete recording runs 1 minute and preserves the original timing. The staff greeting and name are muted. The restaurant name, CharacterQuilt's name, and the room details remain audible.
+The complete recording runs 1 minute and preserves the original timing. The staff greeting and name and CharacterQuilt's name are muted. The restaurant name and room details remain audible.
 
 <audio controls preload="metadata" src="/static/examples/characterquilt-executive-dinner-venues.mp3" style="width:100%"><a href="/static/examples/characterquilt-executive-dinner-venues.mp3">listen to the ENZO Steakhouse private dining call</a></audio>
 

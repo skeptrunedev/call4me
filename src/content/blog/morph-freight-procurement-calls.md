@@ -39,7 +39,7 @@ The same account runs vendor rounds for the build sites:
 
 ## Listen to the World Cord Sets stock check
 
-Before the December 18 shipping callback, a December 1 call checked physical stock and expedited delivery for two cord SKUs to Bend, Oregon. World Cord Sets confirmed enough stock for both items and said the team would calculate the fastest guaranteed shipping and email a quote. The recording runs 4 minutes 38 seconds and includes the full hold music and menu. Staff names and the email address are muted.
+Before the December 18 shipping callback, a December 1 call checked physical stock and expedited delivery for two cord SKUs to Bend, Oregon. World Cord Sets confirmed enough stock for both items and said the team would calculate the fastest guaranteed shipping and email a quote. The recording runs 4 minutes 38 seconds and includes the full hold music and menu. Staff greetings and names and the email address are muted.
 
 <audio controls preload="metadata" src="/static/examples/morph-freight-procurement-calls.mp3" style="width:100%"><a href="/static/examples/morph-freight-procurement-calls.mp3">listen to the World Cord Sets stock check call</a></audio>
 

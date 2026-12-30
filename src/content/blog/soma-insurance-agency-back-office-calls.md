@@ -34,7 +34,7 @@ The calls cover the part of an agency that lives on the phone: carrier underwrit
 
 On a December call, a small business owner answered a payment follow up and asked for a few more days. The assistant checked the cancellation date, noted December 7 at 4 p.m. as the commitment, and confirmed the payment link was in the owner's texts. When the owner asked if the caller was real or AI, the assistant said it was an AI assistant working for Soma Insurance.
 
-The complete recording runs 2 minutes 34 seconds. The owner's first name is muted. Soma Insurance and the representative's name remain audible.
+The complete recording runs 2 minutes 34 seconds. The owner's first name and Soma Insurance's name are muted. The assistant's name remains audible.
 
 <audio controls preload="metadata" src="/static/examples/soma-insurance-agency-back-office-calls.mp3" style="width:100%"><a href="/static/examples/soma-insurance-agency-back-office-calls.mp3">listen to the Soma Insurance payment follow up call</a></audio>
 

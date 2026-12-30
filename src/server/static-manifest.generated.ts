@@ -268,12 +268,12 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/soma-insurance-agency-back-office-calls": {
     "html": "/__pages/551fc9056742bdc9.html",
     "markdown": "/__pages/551fc9056742bdc9.md",
-    "tokens": 2546
+    "tokens": 2547
   },
   "/blog/morph-freight-procurement-calls": {
     "html": "/__pages/250aa27242a5be95.html",
     "markdown": "/__pages/250aa27242a5be95.md",
-    "tokens": 2512
+    "tokens": 2515
   },
   "/blog/acacio-executive-assistant-calls": {
     "html": "/__pages/b88c2860eeed404b.html",
@@ -283,12 +283,12 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/rodrigo-photo-shoot-coordination": {
     "html": "/__pages/9aa6e628e6b2ce4f.html",
     "markdown": "/__pages/9aa6e628e6b2ce4f.md",
-    "tokens": 2239
+    "tokens": 2237
   },
   "/blog/richard-dumelle-lease-amendment-calls": {
     "html": "/__pages/9e0c0f07cb18d2ad.html",
     "markdown": "/__pages/9e0c0f07cb18d2ad.md",
-    "tokens": 1730
+    "tokens": 1728
   },
   "/blog/instinct-google-sheet-custom-integrations": {
     "html": "/__pages/633242c07fca342c.html",

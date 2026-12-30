@@ -25,8 +25,8 @@ High-activity accounts excluded from the paying case study set because they had 
 
 ## Published pages
 
-1. `/blog/characterquilt-executive-dinner-venues`: field marketing and private dining venue sourcing. Paid $770. Call `call_apew3fflpgvc0u2p`, ENZO Steakhouse, 59.98 seconds, 1 mute.
-2. `/blog/soma-insurance-agency-back-office-calls`: commercial insurance brokerage back office. Paid $600. Call `call_lwbh4wq26z49o04d`, policyholder payment follow up, 154.2 seconds, 2 mutes.
+1. `/blog/characterquilt-executive-dinner-venues`: field marketing and private dining venue sourcing. Paid $770. Call `call_apew3fflpgvc0u2p`, ENZO Steakhouse, 59.98 seconds, 2 mutes.
+2. `/blog/soma-insurance-agency-back-office-calls`: commercial insurance brokerage back office. Paid $600. Call `call_lwbh4wq26z49o04d`, policyholder payment follow up, 154.2 seconds, 4 mutes.
 3. `/blog/morph-freight-procurement-calls`: freight, carrier traces, equipment sourcing, and live handoff. Paid $321.83. Call `call_9l1glctclk5vf1lx`, World Cord Sets stock check, 277.54 seconds, 5 mutes.
 4. `/blog/acacio-executive-assistant-calls`: executive assistant and chief of staff calls. Paid $260. Call `call_0ygokbacc96ggqmg`, Greenway service reschedule, 235.42 seconds, 4 mutes.
 5. `/blog/rodrigo-photo-shoot-coordination`: restaurant menu photo shoot scheduling and follow up. Paid $75. Call `call_4a9kg3dybf7em1hj`, Jericho Sandwich Cafe shoot confirmation, 84.6 seconds, 1 mute.
@@ -60,12 +60,12 @@ None of the six slugs overlapped an existing live page before this batch. Severa
 
 Each public MP3 preserves the complete source timeline at normal speed, uses mono MP3 at 96 kbps, loudness normalization at -16 LUFS, true peak limit at -1.5 dB, and stripped metadata. The recording review CLI fetched the exact provider WAV, ran two independent source transcriptions, applied manual mute spans, exported the MP3, verified decoded duration and mute interiors, and ran two fresh export transcriptions. No human listening review is claimed.
 
-Private raw audio, source transcriptions, provider associations, manifests, and verification reports remain outside the repository in `/home/skeptrune/call4me-private/case-studies-2026-12-30/`.
+Customer names and company names, staff names, phone numbers, emails, addresses, and reference numbers are muted. Public venue and vendor names remain audible. AI assistant persona names remain audible in the Soma and Rodrigo recordings. Private raw audio, source transcriptions, provider associations, manifests, and verification reports remain outside the repository in `/home/skeptrune/call4me-private/case-studies-2026-12-30/`.
 
 | Page | Public audio | Source call | Duration | Mutes |
 | --- | --- | --- | ---: | ---: |
-| characterquilt-executive-dinner-venues | `public/static/examples/characterquilt-executive-dinner-venues.mp3` | `call_apew3fflpgvc0u2p` | 59.98 s | 1 |
-| soma-insurance-agency-back-office-calls | `public/static/examples/soma-insurance-agency-back-office-calls.mp3` | `call_lwbh4wq26z49o04d` | 154.20 s | 2 |
+| characterquilt-executive-dinner-venues | `public/static/examples/characterquilt-executive-dinner-venues.mp3` | `call_apew3fflpgvc0u2p` | 59.98 s | 2 |
+| soma-insurance-agency-back-office-calls | `public/static/examples/soma-insurance-agency-back-office-calls.mp3` | `call_lwbh4wq26z49o04d` | 154.20 s | 4 |
 | morph-freight-procurement-calls | `public/static/examples/morph-freight-procurement-calls.mp3` | `call_9l1glctclk5vf1lx` | 277.54 s | 5 |
 | acacio-executive-assistant-calls | `public/static/examples/acacio-executive-assistant-calls.mp3` | `call_0ygokbacc96ggqmg` | 235.42 s | 4 |
 | rodrigo-photo-shoot-coordination | `public/static/examples/rodrigo-photo-shoot-coordination.mp3` | `call_4a9kg3dybf7em1hj` | 84.60 s | 1 |
