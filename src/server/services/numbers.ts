@@ -270,13 +270,16 @@ export const placesCallsTo = (country: string) => CALLABLE.includes(country as C
  * can. That leg isn't billed on top of the call, so outside the US and Canada only where it costs
  * about what a call does: a country without a price of its own, or one the account could ring
  * before every country was opened to calls (Dec 27), where it holds a number or call4me shares one.
+ * Buying a number is only suggested where call4me sells one (COUNTRIES).
  */
 export async function joinRefusal(db: D1Database, accountId: string, phone: Extract<PhoneCheck, { ok: true }>, surface: Surface = 'agents'): Promise<string | null> {
   if (phone.home) return null;
-  if (NO_JOINING.has(phone.country) || !placesCallsTo(phone.country)) return `call4me can't ring ${phone.country} phones to join a call; use a phone in another country`;
+  const cantRing = `call4me can't ring ${phone.country} phones to join a call; use a phone in another country`;
+  if (NO_JOINING.has(phone.country) || !placesCallsTo(phone.country)) return cantRing;
   if (FROM_HOME.has(phone.country) || !(phone.country in LISTED_PRICE_CENTS)) return null;
   const held = await db.prepare(`SELECT 1 FROM numbers WHERE account_id = ? AND country = ? AND status = 'active'`).bind(accountId, phone.country).first();
   if (held || (await sharedNumber(db, phone.country))) return null;
+  if (!(phone.country in COUNTRIES)) return cantRing;
   return `ringing ${phone.country} phones to join a call needs a number in ${phone.country}${surface === 'agents' ? ' (call4me_buy_number)' : ''}`;
 }
 
