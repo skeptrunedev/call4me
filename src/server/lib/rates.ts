@@ -22,7 +22,7 @@ function fromUs(country: string): Omit<Deck, 'from'> | null {
   const floor = MEASURED_PRICE_CENTS[country] ?? 0;
   if (!plain && !floor) return null;
   const at = (kind: keyof Omit<Deck, 'from'>) => Math.max(plain?.[kind] ?? 0, floor);
-  return { landline: at('landline'), mobile: at('mobile'), other: at('other') };
+  return { landline: at('landline'), mobile: at('mobile'), freephone: at('freephone'), uan: at('uan'), other: at('other') };
 }
 
 const PRICED = [...new Set([...Object.keys(CARRIER_PRICES), ...Object.keys(MEASURED_PRICE_CENTS)])].flatMap((c) => {
@@ -47,7 +47,7 @@ export const LISTED_PRICE_CENTS: Readonly<Record<string, { landline: number; mob
   PRICED.filter(([, p]) => p.mobile > STANDARD_CENTS).map(([c, p]) => [c, { landline: p.landline, mobile: p.mobile }]),
 );
 
-type Kind = 'landline' | 'mobile' | 'other';
+type Kind = keyof Omit<Deck, 'from'>;
 
 /**
  * What a call to `country` costs a minute from a caller ID whose digits begin `from.digits`, or null
@@ -71,7 +71,8 @@ function deckPrice(country: string, kind: Kind, from: { digits: string; country:
  * What a call to `to` costs a minute from caller ID `from` (null: the free US number), or null for
  * the standard price, by the kind of number called (lib/phone.ts numberKind). A Belgian landline is
  * the standard price from the free US number and a Belgian mobile $1.00/min, and both are the
- * standard price from a Dutch number.
+ * standard price from a Dutch number. A UK 0800 or 03 number is the standard price from a US or UK
+ * caller ID, though a UK VoIP number is not.
  */
 export function destinationPrice(to: { e164: string; country: string }, from: { e164: string; country: string } | null): number | null {
   return deckPrice(to.country, numberKind(to.e164), from && { digits: from.e164.replace(/\D/g, ''), country: from.country });
@@ -83,7 +84,7 @@ export function destinationPrice(to: { e164: string; country: string }, from: { 
  */
 export function outOfReach(to: { e164: string; country: string }): 'landline' | 'mobile' | null {
   const kind = numberKind(to.e164);
-  return kind !== 'other' && OUT_OF_REACH[to.country]?.includes(kind) ? kind : null;
+  return (kind === 'landline' || kind === 'mobile') && OUT_OF_REACH[to.country]?.includes(kind) ? kind : null;
 }
 
 /** Whether call4me calls only `country`'s landlines: its mobiles are out of reach. */

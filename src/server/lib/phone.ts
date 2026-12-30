@@ -65,11 +65,12 @@ function checkAbroad(plus: string): PhoneCheck {
 
 /**
  * Which of the carrier's prices a number is called at (lib/rates.ts destinationPrice): a landline, a
- * mobile, or anything else (VoIP, a number that could be either, one of unknown kind).
+ * mobile, a freephone number (a UK 0800), a universal access number (a UK 03), or anything else
+ * (VoIP, a number that could be either, one of unknown kind).
  */
-export function numberKind(e164: string): 'landline' | 'mobile' | 'other' {
+export function numberKind(e164: string): 'landline' | 'mobile' | 'freephone' | 'uan' | 'other' {
   const type = parsePhoneNumberFromString(e164)?.getType();
-  return type === 'FIXED_LINE' ? 'landline' : type === 'MOBILE' ? 'mobile' : 'other';
+  return type === 'FIXED_LINE' ? 'landline' : type === 'MOBILE' ? 'mobile' : type === 'TOLL_FREE' ? 'freephone' : type === 'UAN' ? 'uan' : 'other';
 }
 
 /** The digits of a number as someone could read it out: with its country code, and as dialed at home. +442071234567 -> 442071234567, 02071234567 */
