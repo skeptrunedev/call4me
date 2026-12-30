@@ -39,6 +39,23 @@ Patterns that already have live content or need a policy decision before draftin
 - Outbound sales and appointment setting: RankSurge (Tom Wang) paid $130 and has 315 outreach calls, Kamran Rahman paid $20 with 34 discovery-call briefs, and MJ Cargo Trailers paid $35. Review the public `/rules` copy before publishing a cold-call case study, since the rules currently say no telemarketing or sales calls.
 - Small landlord late commercial rent: Antoine Bourget paid $10 and placed one French call to a commercial tenant about a $2,010 balance; the tenant offered a partial schedule. Richard DuMelle's lease amendment page covers the adjacent landlord workflow in more detail.
 
+## Existing content overlap (checked 2026-12-30)
+
+None of the six draft slugs already exist as live pages. Several topics do overlap with existing posts and should link to them rather than repeat generic guidance.
+
+| Draft or pattern | Existing live content | Overlap and recommendation |
+| --- | --- | --- |
+| CharacterQuilt executive dinner venues | `/blog/agent-web-research-phone-calls-sf-private-dining`, `/blog/private-dining-room-cost`, `/blog/capital-grille-wall-street-private-dining`, `/blog/lai-wah-heen-private-dining`, `/blog/m-hansik-durham-private-dining`, `/blog/palmeri-brentwood-private-dining`, `/blog/sassafraz-private-dining`, `/blog/zessan-otemachi-private-room`, `/get-quotes` | There is already a private dining cluster, including a 5 venue company dinner quote round in `private-dining-room-cost`. Keep CharacterQuilt as the named field marketing/executive dinner case study and link to that cluster instead of writing another generic private dining guide. |
+| Soma Insurance agency back office | `/blog/justworks-customer-service`, `/blog/ohio-workers-compensation-insurance`, `/blog/wyoming-registered-agent-consent-form` | No agency or brokerage back office case study. COBRA benefits (Riley Edmunds) and business insurance paperwork already have posts. Keep Soma as the named brokerage workflow page and link to the existing business paperwork posts. |
+| Morph freight and procurement | `/blog/amazon-seller-distributor-calls`, `/blog/meta-muse-supplier-quotes`, `/blog/fix-an-order-or-delivery-by-phone`, `/blog/ai-phone-tree-navigation`, `/get-quotes` | Supplier, distributor, freight forwarder and order/delivery workflows already have coverage. `meta-muse-supplier-quotes` is a draft brief with no completed calls, and `amazon-seller-distributor-calls` is a setup guide. Morph is the first named completed business operations case study with real call outcomes. |
+| Acacio executive assistant | `/blog/ai-personal-assistant-appointment-booking`, `/ai-call-assistant`, `/blog/book-haircut-appointment`, `/blog/reschedule-doctor-appointment` | Appointment booking and personal assistant pages exist, but no named high volume executive assistant case study. Keep Acacio as a case study and link back to the appointment booking guide. |
+| Rodrigo food photographer shoots | None found | No existing page on menu photo shoot scheduling, DoorDash or Uber Eats photo visits, or restaurant access and dish readiness calls. |
+| Richard DuMelle lease amendment | None found | No existing lease amendment or small landlord phone call page. Business paperwork posts exist for Wyoming registered agent and Ohio workers comp, which are adjacent but different. |
+| COBRA and benefits admin | `/blog/justworks-customer-service` | Already live and built from Riley Edmunds's Justworks COBRA call. Do not draft a duplicate COBRA page; link from any future people ops or benefits page. |
+| Local stock and price checks | `/check-store-stock`, `/blog/call-a-store-to-check-stock`, `/blog/ps5-in-stock-near-me`, `/blog/pokemon-30th-anniversary-cards-in-stock`, `/blog/iphone-duo-in-stock`, `/blog/needoh-in-stock`, `/blog/ask-a-store-to-hold-an-item`, `/blog/check-store-stock-in-japan` | Already heavily covered. Use new stock cases as examples or updates, not a new generic page. |
+| Existing named customer stories | `/blog/customer-story-rick-dinner-reservation`, `/blog/customer-story-flight-credit`, `/blog/customer-story-dental-appointments`, `/blog/customer-story-joe-dress-shoes` | All four existing named stories are consumer errands. None are business operations case studies. |
+| Outbound sales and appointment setting | No dedicated live post found | RankSurge, Kamran Rahman and MJ Cargo Trailers have paid outreach usage, but the public rules page currently says no telemarketing or sales calls. Decide on the policy before publishing. |
+
 ## Before publishing
 
 - Get approval from each named customer before publishing. CharacterQuilt, Soma Insurance, Acacio, Rodrigo, and Richard are external customers. Morph is internal.

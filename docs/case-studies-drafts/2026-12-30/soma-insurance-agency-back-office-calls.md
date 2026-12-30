@@ -54,3 +54,5 @@ A workable brief includes:
 This account also runs personal errands on the same login, including medical, pharmacy, and travel calls. The numbers above include the whole account, while this page describes the agency work.
 
 The saved outcomes establish what each desk said on the call date. They do not establish that an endorsement issued, a payment posted, or a policyholder acted on a message. Ask for written confirmation or a follow-up call before treating any of these items as complete.
+
+For one benefits support call, see [Justworks customer service and COBRA](/blog/justworks-customer-service). For another business insurance paperwork call, see [Ohio workers compensation insurance](/blog/ohio-workers-compensation-insurance).

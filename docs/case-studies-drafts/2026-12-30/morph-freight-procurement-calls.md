@@ -58,4 +58,4 @@ A useful brief for this work includes:
 
 ## What the record covers
 
-These calls show the status reported by each carrier or vendor on the call date. They do not prove that every shipment arrived or every quote was accepted. Private contact details and account numbers are omitted here. For the same phone menu and hold workflow, see [AI phone tree navigation](/blog/ai-phone-tree-navigation) and the [quotes use case](/get-quotes).
+These calls show the status reported by each carrier or vendor on the call date. They do not prove that every shipment arrived or every quote was accepted. Private contact details and account numbers are omitted here. For the same phone menu and hold workflow, see [AI phone tree navigation](/blog/ai-phone-tree-navigation) and the [quotes use case](/get-quotes). For related supplier and order workflows, see [Amazon seller distributor calls](/blog/amazon-seller-distributor-calls), [the supplier inquiry brief](/blog/meta-muse-supplier-quotes), and [fixing an order or delivery by phone](/blog/fix-an-order-or-delivery-by-phone).
