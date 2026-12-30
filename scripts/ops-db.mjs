@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 const queryScript = fileURLToPath(new URL('./ops-query.ts', import.meta.url));
 
-/** Run one SQL statement against production (or local D1 with --local), following db_mode. */
+/** Run one SQL statement against production Postgres (or local D1 with --local). */
 export function opsQuery(where, sql) {
   const args = ['tsx', queryScript, ...(where === '--local' ? ['--local'] : [])];
   const out = execFileSync('npx', args, { input: sql, encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] });

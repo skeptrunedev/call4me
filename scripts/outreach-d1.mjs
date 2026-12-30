@@ -12,10 +12,11 @@ const why = (error) => {
 };
 
 /**
- * The outreach tracker's D1, over `wrangler d1 execute`. A write runs once: one that failed in flight
- * may still have landed, and an insert run twice adds the person twice. A read is safe to repeat, so a
- * failed read is tried again after a pause, three times, before it fails: a network blip in the cap
- * check no longer ends a wave halfway through.
+ * The outreach tracker's database through ops-query (Postgres for production, local D1 with
+ * --local). A write runs once: one that failed in flight may still have landed, and an insert run
+ * twice adds the person twice. A read is safe to repeat, so a failed read is tried again after a
+ * pause, three times, before it fails: a network blip in the cap check no longer ends a wave
+ * halfway through.
  */
 export function outreachD1({ where = '--remote', exec = execFileSync, wait = pause, warn = console.error, retryDelays = [5_000, 15_000, 45_000] } = {}) {
   const run = (statement) => opsQuery(where, statement);
@@ -26,7 +27,7 @@ export function outreachD1({ where = '--remote', exec = execFileSync, wait = pau
         try {
           return run(statement);
         } catch (error) {
-          warn(`D1 read failed (${why(error)}); trying again in ${delay / 1000}s`);
+          warn(`database read failed (${why(error)}); trying again in ${delay / 1000}s`);
           wait(delay);
         }
       }

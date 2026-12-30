@@ -1,9 +1,11 @@
 /**
- * The D1 binding's prepare/bind/first/all/run, over `wrangler d1 execute`, so a script can run
- * the same service code the Worker does (services/numbers.ts, services/accounts.ts) against the
- * remote database. Bound values are written into the statement as SQL literals: the CLI takes no
- * parameters. Both "?" and numbered "?N" placeholders are supported. Service SQL has no "?"
- * outside its placeholders, which is what makes this safe.
+ * The D1-shaped database handle for operational scripts. Production and staging remote scripts use
+ * Postgres (the same schema and adapter the Workers use); local scripts and an explicit
+ * `CALL4ME_DB_MODE=d1` override use the legacy D1 database over `wrangler d1 execute`.
+ *
+ * Bound values are written into D1 statements as SQL literals because the CLI takes no parameters.
+ * Both "?" and numbered "?N" placeholders are supported. Service SQL has no "?" outside its
+ * placeholders, which is what makes this safe.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -56,64 +58,24 @@ function wranglerQuery(target: string[], where: string, sql: string): { results:
   return JSON.parse(out)[0] as { results: unknown[]; meta?: { changes?: number } };
 }
 
-function d1ModeViaApi(): 'd1' | 'gate' | 'pg' | null {
-  const token = process.env.CLOUDFLARE_API_TOKEN;
-  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
-  if (!token || !account) return null;
-  try {
-    const list = execFileSync('curl', ['-sf', '--max-time', '10', '-H', `Authorization: Bearer ${token}`, `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database?name=callbay`], { encoding: 'utf8' });
-    const id = (JSON.parse(list) as { result?: { uuid: string; name: string }[] }).result?.find((d) => d.name === 'callbay')?.uuid;
-    if (!id) return null;
-    const body = JSON.stringify({ sql: `SELECT value FROM settings WHERE key = 'db_mode'`, params: [] });
-    const out = execFileSync('curl', ['-sf', '--max-time', '10', '-H', `Authorization: Bearer ${token}`, '-H', 'content-type: application/json', '-X', 'POST', '--data-binary', '@-', `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${id}/raw`], { encoding: 'utf8', input: body });
-    const rows = (JSON.parse(out) as { result?: { results?: { rows?: string[][] } }[] }).result?.[0]?.results?.rows ?? [];
-    const value = rows[0]?.[0];
-    return value === 'pg' || value === 'gate' || value === 'd1' ? value : 'd1';
-  } catch {
-    return null;
-  }
-}
-
-function localModeOverride(): 'd1' | 'gate' | 'pg' | null {
-  const fromEnv = process.env.CALL4ME_DB_MODE;
-  if (fromEnv === 'd1' || fromEnv === 'gate' || fromEnv === 'pg') return fromEnv;
-  const file = `${process.env.HOME ?? ''}/.config/callbay/db-mode`;
-  if (existsSync(file)) {
-    const value = readFileSync(file, 'utf8').trim();
-    if (value === 'd1' || value === 'gate' || value === 'pg') return value;
-  }
-  return null;
-}
-
-function productionMode(): 'd1' | 'gate' | 'pg' {
-  const local = localModeOverride();
-  if (local) return local;
-  const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  const started = Date.now();
-  for (;;) {
-    const fromApi = d1ModeViaApi();
-    let mode: 'd1' | 'gate' | 'pg';
-    if (fromApi !== null) mode = fromApi;
-    else {
-      const row = wranglerQuery(['callbay'], '--remote', `SELECT value FROM settings WHERE key = 'db_mode'`).results[0] as { value?: string } | undefined;
-      const value = row?.value ?? 'd1';
-      mode = value === 'pg' || value === 'gate' ? value : 'd1';
-    }
-    if (mode === 'pg' || mode === 'd1') return mode;
-    // During the cutover gate, ops scripts and watchers wait for the flip rather than writing to D1.
-    if (Date.now() - started > 300_000) throw new Error('production database cutover gate is still closed; try again after the flip');
-    sleep(1000);
-  }
+/**
+ * Production and staging remote scripts default to Postgres. D1 is frozen after the 2026-12-30
+ * cutover; `CALL4ME_DB_MODE=d1` is the explicit escape hatch for deliberate D1 reads or emergency
+ * work on the rollback copy, never a silent fallback when the Postgres URL is missing.
+ */
+function usePostgresRemote(): boolean {
+  return process.env.CALL4ME_DB_MODE !== 'd1';
 }
 
 export function cliD1(where: '--remote' | '--local' = '--remote', deployment: Deployment = 'production'): D1Database {
-  if (where === '--remote') {
-    const mode = deployment === 'production' ? productionMode() : (loadDatabaseUrl('staging') ? 'pg' : 'd1');
-    if (mode === 'pg') {
-      const url = loadDatabaseUrl(deployment);
-      if (!url) throw new Error(`${deployment} uses Postgres; set ${deployment === 'staging' ? 'STAGING_DATABASE_URL' : 'PRODUCTION_DATABASE_URL'} or put DATABASE_URL in ~/.config/callbay/pg-${deployment === 'staging' ? 'staging' : 'prod'}.env`);
-      return postgresDatabase(new Pool({ connectionString: url, allowExitOnIdle: true }));
+  if (where === '--remote' && usePostgresRemote()) {
+    const url = loadDatabaseUrl(deployment);
+    if (!url) {
+      throw new Error(
+        `${deployment} uses Postgres; set ${deployment === 'staging' ? 'STAGING_DATABASE_URL' : 'PRODUCTION_DATABASE_URL'} or put DATABASE_URL in ~/.config/callbay/pg-${deployment === 'staging' ? 'staging' : 'prod'}.env (or set CALL4ME_DB_MODE=d1 to explicitly use the frozen D1 copy)`,
+      );
     }
+    return postgresDatabase(new Pool({ connectionString: url, allowExitOnIdle: true }));
   }
   const target = deployment === 'staging' ? ['callbay-staging', '-c', 'wrangler.staging.jsonc'] : ['callbay'];
   const execute = (sql: string) => wranglerQuery(target, where, sql);

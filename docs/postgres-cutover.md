@@ -87,20 +87,23 @@ Immediately verify production:
 
 ## Rollback
 
-`npm run pg:cutover -- rollback` sets `db_mode=d1`. Workers return to D1 on their next database
-operation (reads/writes), but any writes made while on Postgres after the flip are not replayed to
-D1. Roll back only during the first seconds if smoke checks fail; otherwise forward-fix on Postgres.
-D1 stays untouched and read-only after the flip.
+Before the cutover, `npm run pg:cutover -- rollback` set `db_mode=d1` and Workers followed it on their
+next database operation. After the 2026-12-30 cutover, `CUTOVER_CONTROL` was removed and Workers
+always use Postgres when `HYPERDRIVE` is bound, so `db_mode` is only a legacy control row. Any writes
+made on Postgres after the flip are not replayed to D1. Roll back only by forward-fixing on Postgres,
+or (for a catastrophic early failure) re-enabling `CUTOVER_CONTROL`, deploying both Workers, and then
+setting `db_mode=d1`. D1 stays untouched and read-only after the flip.
 
 ## After cutover
 
-Keep the D1 control row at `pg` for a burn-in period (24-48h). Then:
+Keep the D1 database untouched through a burn-in period (24-48h). Then:
 
-1. Remove `CUTOVER_CONTROL` and the controller path from the deploy (or keep the binding comments as
-   rollback documentation), and remove the D1 binding when comfortable.
-2. Future schema changes go in `postgres/migrations/` and apply with
+1. Future schema changes go in `postgres/migrations/` and apply with
    `npm run db:migrate:pg -- --migrate` (CI's `postgres-schema` job checks the schema applies).
-3. Retire the old `migrations/` D1 runner once nothing uses D1.
+2. Move local development to Postgres/Hyperdrive, then remove the inert `d1_databases` bindings and
+   retire the old `migrations/` D1 runner.
+3. Delete the old production and staging D1 databases once the burn-in has passed and no rollback is
+   wanted.
 
 ## Cutover log (2026-12-30)
 
@@ -116,8 +119,9 @@ Lessons from the live run:
   Staging was lowered to 10 as well.
 - A D1 stall during the gate can fail requests waiting on the control row; keep the gate window short
   and pre-warm/copy from a Cloudflare-hosted runner if that risk matters.
-- Production ops scripts, `deploy-voice.sh`, and the signup watcher now follow `settings.db_mode`
-  via `scripts/ops-query.ts`, and `PRODUCTION_DATABASE_URL` is set as a GitHub Actions secret for CI.
+- Production ops scripts, `deploy-voice.sh`, and the signup watcher switched to Postgres via
+  `scripts/ops-query.ts` (now the default for remote scripts), and `PRODUCTION_DATABASE_URL` is set
+  as a GitHub Actions secret for CI.
 - Dashboard (`call4me-dashboard`) now reads `callbay_prod` through Hyperdrive.
 - One call caught in the gate was settled failed/unbilled; D1 remains frozen as a rollback copy.
 
@@ -129,7 +133,26 @@ Lessons from the live run:
 - Removed `CUTOVER_CONTROL` from production Wrangler configs after the cutover: Workers now use
   Postgres directly and no longer read `settings.db_mode` from D1 per query, so a D1 stall cannot
   affect production requests.
-- Signup watcher / ops scripts use `~/.config/callbay/db-mode` (or `CALL4ME_DB_MODE`) so they do not
-  query D1 for the mode row; CI `deploy-voice` sets `CALL4ME_DB_MODE=pg`.
+- Ops scripts and the signup watcher use Postgres for remote production/staging by default
+  (`scripts/d1-cli.ts`); they no longer read the D1 `db_mode` row. `CALL4ME_DB_MODE=d1` is an explicit
+  escape hatch for deliberate work on the frozen D1 copy.
 - Worker DB clients close after fetch responses, scheduled cron tasks wait for their tasks and close,
   and a VoiceSession closes its Postgres client at call teardown.
+- Dashboard (`call4me-dashboard`) had its D1 binding and fallback removed; it reads Postgres through
+  Hyperdrive only.
+
+## What is still on D1 (2026-12-30)
+
+- The frozen production `callbay` database (20,346 calls at the cutover, last write the `db_mode=pg`
+  flip; Postgres has since grown past it) and the old staging D1 database. Keep the production copy
+  through the burn-in as the pre-cutover snapshot; it is not read or written in normal operation.
+- `d1_databases` bindings still declared in `wrangler.jsonc`, `wrangler.voice.jsonc`, and the staging
+  Wrangler configs. They are inert while `HYPERDRIVE` is bound and `CUTOVER_CONTROL` is unset, and are
+  kept for local dev/typegen and as rollback wiring. Remove them once the burn-in is done and local
+  development moves to Postgres.
+- Legacy D1 tools: `scripts/d1-snapshot.ts`, `scripts/pg-cutover.ts`, the `migrations/` runner
+  (`db:migrate:local` / `db:migrate:remote` only for local/legacy D1), and `CALL4ME_DB_MODE=d1`.
+- Workers no longer read `settings.db_mode` per request, so a Worker rollback would require
+  re-enabling `CUTOVER_CONTROL` and deploying both site and voice Workers before setting `db_mode=d1`.
+  Post-cutover writes on Postgres are not replayed to D1; forward-fix on Postgres instead.
+- CI migrations, ops scripts, deploy-voice, the watcher, and the dashboard all target Postgres.

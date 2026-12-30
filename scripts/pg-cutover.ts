@@ -55,12 +55,6 @@ async function getMode(): Promise<string> {
 }
 async function setMode(mode: 'd1' | 'gate' | 'pg') {
   await d1Raw(`INSERT INTO settings (key, value, updated_at) VALUES ('db_mode', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, [mode, Date.now()]);
-  if ((values.database ?? 'callbay') === 'callbay') {
-    const { mkdirSync, writeFileSync } = await import('node:fs');
-    const dir = `${process.env.HOME ?? ''}/.config/callbay`;
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(`${dir}/db-mode`, mode + '\n', { mode: 0o600 });
-  }
   console.log(`db_mode = ${mode}`);
 }
 
