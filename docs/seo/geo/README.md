@@ -62,7 +62,7 @@ Being findable by an agent that is told "you can make phone calls" is half of th
 | Glama | live: `glama.ai/mcp/servers/skeptrunedev/call4me` |
 | mcp.so | live: `mcp.so/servers/call4me` |
 | ChatGPT Plugins | live: `chatgpt.com/plugins/plugin_asdk_app_6abdec89d46c81919cda058ca9f62cb8` (page title `call4me | ChatGPT Plugins`) |
-| Claude Connectors and Plugins directory | **not listed.** Public marketplace search for call4me returns no result; check `claude.ai/directory/manage` and use `claude-directory-submission-2026-11-05.md` |
+| Claude Connectors and Plugins directory | live: `claude.ai/directory/call4me`, published MCP connector "call4.me" by call4me (checked December 30; portal shows Published, updated December 28). Rank #6,431, healthy (0.1% request errors), 57 accounts used a tool and 4.2K tool calls in the last 30 days. |
 | Product Hunt | live: `producthunt.com/products/call4me` |
 | punkpeye/awesome-mcp-servers (feeds mcpservers.org and several AI indexes) | PR #17525 adds one line to `communication`. Rebased onto `main` and pushed to the head fork `skeptrunedev/awesome-mcp-servers-2` on November 30; MERGEABLE/CLEAN, reopened, still open awaiting maintainer as of December 30. The repo README links back to the Glama listing, which is what the maintainer prioritizes. |
 | punkpeye/awesome-remote-mcp-servers | PR #2843 is in `communication` next to the other phone-calling servers. MERGEABLE/CLEAN, reopened, still open awaiting maintainer as of December 30. |
@@ -121,7 +121,7 @@ From `knowledge/playbooks/common-findings-checklist.md` (29 companies). The ones
 | 4 | Most answers to buyer-words questions name no product at all | **Yes**, 6 of 56, mostly "can an AI call" questions |
 | 6 | Missing from the third-party pages AI cites | **Yes**, the biggest single gap: `scratch/geo/third-party-targets.md` |
 | 7 | Cited but not named: engines read your page and leave your name out | **Yes**, 4 AEO answers and all 8 local answers |
-| 12 | Not listed in the directories or registries your category uses | Partly: official MCP registry, Glama, mcp.so, ChatGPT Plugins and Product Hunt are live; Claude's directory, PulseMCP, Smithery and There's An AI For That are not; consumer "best AI calling app" roundups are missing |
+| 12 | Not listed in the directories or registries your category uses | Partly: official MCP registry, Glama, mcp.so, Claude's directory, ChatGPT Plugins and Product Hunt are live; PulseMCP, Smithery and There's An AI For That are not; consumer "best AI calling app" roundups are missing |
 
 ## Reports
 

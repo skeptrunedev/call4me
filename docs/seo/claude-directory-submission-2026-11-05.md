@@ -3,8 +3,7 @@
 Prepared November 5, 2026 from [Submit a connector](https://claude.com/docs/connectors/building/submission.md)
 and [Submit your plugin](https://claude.com/docs/plugins/submit.md).
 
-**Status (checked December 30, 2026):** call4me still does not appear in the public Claude marketplace search, so neither listing is live yet. Nick has already submitted one listing and has had no reply; use this pack only for whichever of the two
-submissions is still missing. Check [the portal status](https://claude.com/docs/directory/submission-status.md) first.
+**Status (checked December 30, 2026):** the MCP connector listing is **published** at `https://claude.ai/directory/call4me` (listing title "call4.me" by call4me). The portal shows one submission, Published, updated 2026-12-28, with directory rank #6,431, healthy at 0.1% request errors, 57 accounts using a tool and 4.2K tool calls in the last 30 days. No separate plugin bundle submission is shown; use this pack only if a plugin bundle submission is still wanted. Check [the portal status](https://claude.com/docs/directory/submission-status.md) first.
 The earlier Claude Console form is no longer supported: a submission made there has to be withdrawn and resubmitted in the portal.
 
 Why it matters: when ChatGPT answers "how can Claude make phone calls", it searches Anthropic's sites and
