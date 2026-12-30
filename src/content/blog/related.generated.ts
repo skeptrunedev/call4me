@@ -6,7 +6,7 @@ export const RELATED_METADATA = {
   "prompt": "task: sentence similarity | query: ",
   "recipe": "concise-title-specific-tags-shared-editorial-subject-v1",
   "minimumSimilarity": 0.6,
-  "sourceHash": "d4b25dac2079045186afc0567b51d04a2f95266d347f4abc9b4087a04e61060f"
+  "sourceHash": "dc4dd60a8b906c6f183ae6914ee2f7f69b6c3855dfd2b3a513c4b6f7921ea5f9"
 };
 
 export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[]> = {
@@ -40,8 +40,8 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.658835
     },
     {
-      "slug": "ohio-workers-compensation-insurance",
-      "similarity": 0.626155
+      "slug": "soma-insurance-agency-back-office-calls",
+      "similarity": 0.640348
     }
   ],
   "aaa-tow-reimbursement": [
@@ -56,6 +56,16 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "progressive-customer-service",
       "similarity": 0.604503
+    }
+  ],
+  "acacio-executive-assistant-calls": [
+    {
+      "slug": "ai-personal-assistant-appointment-booking",
+      "similarity": 0.638283
+    },
+    {
+      "slug": "mandarin-phone-call-scheduling",
+      "similarity": 0.625374
     }
   ],
   "adderall-shortage": [],
@@ -207,12 +217,12 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.670663
     },
     {
-      "slug": "customer-story-dental-appointments",
-      "similarity": 0.632978
+      "slug": "acacio-executive-assistant-calls",
+      "similarity": 0.638283
     },
     {
-      "slug": "zessan-otemachi-private-room",
-      "similarity": 0.616744
+      "slug": "customer-story-dental-appointments",
+      "similarity": 0.632978
     }
   ],
   "ai-phone-tree-navigation": [
@@ -604,7 +614,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "cascaded-voice-stack-vs-gpt-live",
-      "similarity": 0.720377
+      "similarity": 0.720376
     },
     {
       "slug": "codex-phone-calls",
@@ -1032,6 +1042,10 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.714505
     },
     {
+      "slug": "characterquilt-executive-dinner-venues",
+      "similarity": 0.709787
+    },
+    {
       "slug": "pin-on-grand-reservations",
       "similarity": 0.704784
     },
@@ -1042,10 +1056,6 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "m-hansik-durham-private-dining",
       "similarity": 0.68296
-    },
-    {
-      "slug": "ugly-baby-brooklyn-reservations",
-      "similarity": 0.668084
     }
   ],
   "capital-one-customer-service": [
@@ -1143,7 +1153,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "bland-ai-alternatives",
-      "similarity": 0.720377
+      "similarity": 0.720376
     },
     {
       "slug": "instinct-ai-phone-calls",
@@ -1153,7 +1163,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "cash-app-customer-service-number": [
     {
       "slug": "coinbase-customer-service-number",
-      "similarity": 0.692836
+      "similarity": 0.692835
     },
     {
       "slug": "irs-phone-number",
@@ -1174,6 +1184,40 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "capital-one-dispute-charge",
       "similarity": 0.600701
+    }
+  ],
+  "characterquilt-executive-dinner-venues": [
+    {
+      "slug": "rodrigo-photo-shoot-coordination",
+      "similarity": 0.77668
+    },
+    {
+      "slug": "capital-grille-wall-street-private-dining",
+      "similarity": 0.709787
+    },
+    {
+      "slug": "palmeri-brentwood-private-dining",
+      "similarity": 0.70281
+    },
+    {
+      "slug": "morph-freight-procurement-calls",
+      "similarity": 0.697275
+    },
+    {
+      "slug": "zessan-otemachi-private-room",
+      "similarity": 0.693082
+    },
+    {
+      "slug": "agent-web-research-phone-calls-sf-private-dining",
+      "similarity": 0.678371
+    },
+    {
+      "slug": "private-dining-room-cost",
+      "similarity": 0.672163
+    },
+    {
+      "slug": "sassafraz-private-dining",
+      "similarity": 0.670984
     }
   ],
   "chase-credit-card-customer-service-number": [
@@ -1315,7 +1359,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "chime-customer-service-number": [
     {
       "slug": "venmo-customer-service-number",
-      "similarity": 0.690259
+      "similarity": 0.690258
     },
     {
       "slug": "bank-of-america-customer-service",
@@ -1520,7 +1564,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "coinbase-customer-service-number": [
     {
       "slug": "cash-app-customer-service-number",
-      "similarity": 0.692836
+      "similarity": 0.692835
     },
     {
       "slug": "venmo-customer-service-number",
@@ -2106,7 +2150,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "fabletics-customer-service": [
     {
       "slug": "suitsupply-customer-service",
-      "similarity": 0.719139
+      "similarity": 0.719138
     },
     {
       "slug": "directv-customer-service",
@@ -2160,7 +2204,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "snow-removal-wellesley-ma",
-      "similarity": 0.641645
+      "similarity": 0.641646
     },
     {
       "slug": "snow-removal-wayzata-orono",
@@ -2316,7 +2360,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "snow-removal-truckee",
-      "similarity": 0.631289
+      "similarity": 0.63129
     },
     {
       "slug": "snow-removal-wayzata-orono",
@@ -2460,7 +2504,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "openclaw-phone-calls",
-      "similarity": 0.819611
+      "similarity": 0.819612
     },
     {
       "slug": "ai-agent-that-makes-phone-calls",
@@ -2480,7 +2524,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "github-copilot-phone-calls",
-      "similarity": 0.791847
+      "similarity": 0.791848
     }
   ],
   "github-copilot-phone-calls": [
@@ -2498,7 +2542,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "gemini-phone-calls",
-      "similarity": 0.791847
+      "similarity": 0.791848
     },
     {
       "slug": "grok-connectors-mcp-phone-calls",
@@ -2764,7 +2808,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "gym-day-pass": [
     {
       "slug": "gyms-with-sauna-near-me",
-      "similarity": 0.810295
+      "similarity": 0.810296
     },
     {
       "slug": "bonner-springs-ymca-swim-lessons",
@@ -2782,7 +2826,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "gyms-with-sauna-near-me": [
     {
       "slug": "gym-day-pass",
-      "similarity": 0.810295
+      "similarity": 0.810296
     }
   ],
   "hertz-customer-service-number": [
@@ -3171,7 +3215,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "inn-at-jim-thorpe-reservations": [
     {
       "slug": "ritz-carlton-bachelor-gulch-reservations",
-      "similarity": 0.670148
+      "similarity": 0.670147
     },
     {
       "slug": "booking-com-customer-service-number",
@@ -3575,12 +3619,12 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.68296
     },
     {
-      "slug": "pin-on-grand-reservations",
-      "similarity": 0.614577
+      "slug": "characterquilt-executive-dinner-venues",
+      "similarity": 0.643877
     },
     {
-      "slug": "posada-real-los-condestables",
-      "similarity": 0.601532
+      "slug": "pin-on-grand-reservations",
+      "similarity": 0.614578
     }
   ],
   "maggy-maid-sacramento": [
@@ -3594,7 +3638,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "skip-hire-abingdon",
-      "similarity": 0.629409
+      "similarity": 0.629408
     },
     {
       "slug": "how-much-is-a-cord-of-firewood",
@@ -3609,6 +3653,10 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "ai-personal-assistant-appointment-booking",
       "similarity": 0.749489
+    },
+    {
+      "slug": "acacio-executive-assistant-calls",
+      "similarity": 0.625374
     }
   ],
   "marina-traffic-court-phone-number": [
@@ -3628,7 +3676,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "mastra-mcp-phone-calls": [
     {
       "slug": "opencode-phone-calls",
-      "similarity": 0.890709
+      "similarity": 0.890708
     },
     {
       "slug": "claude-agent-sdk-phone-calls",
@@ -3716,7 +3764,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "mastra-mcp-phone-calls",
-      "similarity": 0.787284
+      "similarity": 0.787283
     },
     {
       "slug": "ai-apps-that-make-calls-for-you",
@@ -3791,8 +3839,8 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.625221
     },
     {
-      "slug": "n8n-mcp-phone-calls",
-      "similarity": 0.621493
+      "slug": "morph-freight-procurement-calls",
+      "similarity": 0.623501
     }
   ],
   "metlife-pet-insurance-phone-number": [
@@ -3837,6 +3885,20 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "xfinity-customer-service-number",
       "similarity": 0.609758
+    }
+  ],
+  "morph-freight-procurement-calls": [
+    {
+      "slug": "rodrigo-photo-shoot-coordination",
+      "similarity": 0.700575
+    },
+    {
+      "slug": "characterquilt-executive-dinner-venues",
+      "similarity": 0.697275
+    },
+    {
+      "slug": "meta-muse-supplier-quotes",
+      "similarity": 0.623501
     }
   ],
   "mount-sinai-doctors-phone-number": [
@@ -4140,7 +4202,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "gemini-phone-calls",
-      "similarity": 0.819611
+      "similarity": 0.819612
     },
     {
       "slug": "ai-apps-that-make-calls-for-you",
@@ -4158,7 +4220,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "mastra-mcp-phone-calls",
-      "similarity": 0.890709
+      "similarity": 0.890708
     },
     {
       "slug": "devin-phone-calls",
@@ -4241,16 +4303,16 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.713675
     },
     {
+      "slug": "characterquilt-executive-dinner-venues",
+      "similarity": 0.70281
+    },
+    {
       "slug": "posada-real-los-condestables",
       "similarity": 0.689059
     },
     {
       "slug": "la-mar-san-francisco-reservations",
       "similarity": 0.686108
-    },
-    {
-      "slug": "m-hansik-durham-private-dining",
-      "similarity": 0.684417
     }
   ],
   "paradox-hotel-vancouver": [
@@ -4517,8 +4579,8 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.625713
     },
     {
-      "slug": "pin-on-grand-reservations",
-      "similarity": 0.61143
+      "slug": "characterquilt-executive-dinner-venues",
+      "similarity": 0.623548
     }
   ],
   "pottery-barn-customer-service": [
@@ -4599,12 +4661,12 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.688324
     },
     {
-      "slug": "pin-on-grand-reservations",
-      "similarity": 0.671245
+      "slug": "characterquilt-executive-dinner-venues",
+      "similarity": 0.672163
     },
     {
-      "slug": "customer-story-rick-dinner-reservation",
-      "similarity": 0.662087
+      "slug": "pin-on-grand-reservations",
+      "similarity": 0.671245
     }
   ],
   "progressive-customer-service": [
@@ -4711,6 +4773,12 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.610039
     }
   ],
+  "richard-dumelle-lease-amendment-calls": [
+    {
+      "slug": "soma-insurance-agency-back-office-calls",
+      "similarity": 0.645674
+    }
+  ],
   "ritz-carlton-bachelor-gulch-reservations": [
     {
       "slug": "the-base-glamping-yugawara",
@@ -4718,7 +4786,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "inn-at-jim-thorpe-reservations",
-      "similarity": 0.670148
+      "similarity": 0.670147
     },
     {
       "slug": "posada-real-los-condestables",
@@ -4743,6 +4811,32 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "late-checkout-early-check-in",
       "similarity": 0.603345
+    }
+  ],
+  "rodrigo-photo-shoot-coordination": [
+    {
+      "slug": "characterquilt-executive-dinner-venues",
+      "similarity": 0.77668
+    },
+    {
+      "slug": "morph-freight-procurement-calls",
+      "similarity": 0.700575
+    },
+    {
+      "slug": "agent-web-research-phone-calls-sf-private-dining",
+      "similarity": 0.629664
+    },
+    {
+      "slug": "customer-story-rick-dinner-reservation",
+      "similarity": 0.614057
+    },
+    {
+      "slug": "zessan-otemachi-private-room",
+      "similarity": 0.612773
+    },
+    {
+      "slug": "la-mar-san-francisco-reservations",
+      "similarity": 0.60632
     }
   ],
   "roku-customer-service-number": [
@@ -4937,8 +5031,8 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.699352
     },
     {
-      "slug": "ugly-baby-brooklyn-reservations",
-      "similarity": 0.639475
+      "slug": "characterquilt-executive-dinner-venues",
+      "similarity": 0.670984
     }
   ],
   "schedule-phone-calls-claude-code-codex": [
@@ -5005,7 +5099,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "maggy-maid-sacramento",
-      "similarity": 0.629409
+      "similarity": 0.629408
     },
     {
       "slug": "how-much-is-a-cord-of-firewood",
@@ -5043,7 +5137,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "firewood-delivery-wellesley-ma",
-      "similarity": 0.631289
+      "similarity": 0.63129
     },
     {
       "slug": "samsung-oven-door-glass-repair-sacramento",
@@ -5103,7 +5197,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "face-cord-vs-full-cord",
-      "similarity": 0.641645
+      "similarity": 0.641646
     },
     {
       "slug": "how-much-is-a-cord-of-firewood",
@@ -5130,6 +5224,20 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "chase-dispute-charge",
       "similarity": 0.608943
+    }
+  ],
+  "soma-insurance-agency-back-office-calls": [
+    {
+      "slug": "richard-dumelle-lease-amendment-calls",
+      "similarity": 0.645674
+    },
+    {
+      "slug": "aaa-insurance-customer-service",
+      "similarity": 0.640348
+    },
+    {
+      "slug": "blue-shield-of-california-dental-phone-number",
+      "similarity": 0.611033
     }
   ],
   "southwest-airlines-phone-number": [
@@ -5251,7 +5359,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ps5-in-stock-near-me",
-      "similarity": 0.6292
+      "similarity": 0.629199
     },
     {
       "slug": "pokemon-30th-anniversary-cards-in-stock",
@@ -5269,7 +5377,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "suitsupply-customer-service": [
     {
       "slug": "fabletics-customer-service",
-      "similarity": 0.719139
+      "similarity": 0.719138
     },
     {
       "slug": "wayfair-customer-service",
@@ -5289,7 +5397,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "walmart-customer-service-number",
-      "similarity": 0.665718
+      "similarity": 0.665719
     },
     {
       "slug": "best-buy-customer-service-number",
@@ -5341,7 +5449,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "mastra-mcp-phone-calls",
-      "similarity": 0.789626
+      "similarity": 0.789625
     },
     {
       "slug": "schedule-phone-calls-claude-code-codex",
@@ -5389,7 +5497,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "ticketmaster-customer-service-number": [
     {
       "slug": "vivid-seats-customer-service-number",
-      "similarity": 0.697516
+      "similarity": 0.697515
     },
     {
       "slug": "best-buy-customer-service-number",
@@ -5700,7 +5808,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "venmo-customer-service-number": [
     {
       "slug": "chime-customer-service-number",
-      "similarity": 0.690259
+      "similarity": 0.690258
     },
     {
       "slug": "paypal-customer-service-number",
@@ -5863,7 +5971,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ticketmaster-customer-service-number",
-      "similarity": 0.697516
+      "similarity": 0.697515
     },
     {
       "slug": "best-buy-customer-service-number",
@@ -5925,7 +6033,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "suitsupply-customer-service",
-      "similarity": 0.665718
+      "similarity": 0.665719
     },
     {
       "slug": "best-buy-customer-service-number",
@@ -6221,8 +6329,8 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.695845
     },
     {
-      "slug": "posada-real-los-condestables",
-      "similarity": 0.689602
+      "slug": "characterquilt-executive-dinner-venues",
+      "similarity": 0.693082
     }
   ]
 };

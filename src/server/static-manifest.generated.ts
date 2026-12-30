@@ -148,122 +148,152 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog": {
     "html": "/__pages/8caafe4386f95803.html",
     "markdown": "/__pages/8caafe4386f95803.md",
-    "tokens": 2576
+    "tokens": 2204
   },
   "/blog?page=2": {
     "html": "/__pages/0f0b1f7a021f2fa1.html",
     "markdown": "/__pages/0f0b1f7a021f2fa1.md",
-    "tokens": 2360
+    "tokens": 2508
   },
   "/blog?page=3": {
     "html": "/__pages/5d684d96eff29b6f.html",
     "markdown": "/__pages/5d684d96eff29b6f.md",
-    "tokens": 2059
+    "tokens": 2183
   },
   "/blog?page=4": {
     "html": "/__pages/c811387f89d4ec8d.html",
     "markdown": "/__pages/c811387f89d4ec8d.md",
-    "tokens": 2178
+    "tokens": 2201
   },
   "/blog?page=5": {
     "html": "/__pages/6250350dd420f994.html",
     "markdown": "/__pages/6250350dd420f994.md",
-    "tokens": 2221
+    "tokens": 2138
   },
   "/blog?page=6": {
     "html": "/__pages/8686aa3e95f6ad2e.html",
     "markdown": "/__pages/8686aa3e95f6ad2e.md",
-    "tokens": 2172
+    "tokens": 2170
   },
   "/blog?page=7": {
     "html": "/__pages/cee589bf74b1aae3.html",
     "markdown": "/__pages/cee589bf74b1aae3.md",
-    "tokens": 2195
+    "tokens": 2240
   },
   "/blog?page=8": {
     "html": "/__pages/4b966dd372686e87.html",
     "markdown": "/__pages/4b966dd372686e87.md",
-    "tokens": 2030
+    "tokens": 2031
   },
   "/blog?page=9": {
     "html": "/__pages/f52d36eef4f69053.html",
     "markdown": "/__pages/f52d36eef4f69053.md",
-    "tokens": 2197
+    "tokens": 2144
   },
   "/blog?page=10": {
     "html": "/__pages/5f1205fb34b8d1b0.html",
     "markdown": "/__pages/5f1205fb34b8d1b0.md",
-    "tokens": 2236
+    "tokens": 2149
   },
   "/blog?page=11": {
     "html": "/__pages/87f5326c1f6fb37d.html",
     "markdown": "/__pages/87f5326c1f6fb37d.md",
-    "tokens": 2185
+    "tokens": 2280
   },
   "/blog?page=12": {
     "html": "/__pages/bc2a4f64b3070cee.html",
     "markdown": "/__pages/bc2a4f64b3070cee.md",
-    "tokens": 2087
+    "tokens": 2154
   },
   "/blog?page=13": {
     "html": "/__pages/bb152f4013a0c3c7.html",
     "markdown": "/__pages/bb152f4013a0c3c7.md",
-    "tokens": 2069
+    "tokens": 2142
   },
   "/blog?page=14": {
     "html": "/__pages/4ab1c8245737bad9.html",
     "markdown": "/__pages/4ab1c8245737bad9.md",
-    "tokens": 1891
+    "tokens": 1819
   },
   "/blog?page=15": {
     "html": "/__pages/812ea472621cede4.html",
     "markdown": "/__pages/812ea472621cede4.md",
-    "tokens": 2020
+    "tokens": 2083
   },
   "/blog?page=16": {
     "html": "/__pages/4041688d0fbb916d.html",
     "markdown": "/__pages/4041688d0fbb916d.md",
-    "tokens": 1797
+    "tokens": 1871
   },
   "/blog?page=17": {
     "html": "/__pages/bb19693a4c4cba66.html",
     "markdown": "/__pages/bb19693a4c4cba66.md",
-    "tokens": 1745
+    "tokens": 1749
   },
   "/blog?page=18": {
     "html": "/__pages/ccf83eb6730467b6.html",
     "markdown": "/__pages/ccf83eb6730467b6.md",
-    "tokens": 1898
+    "tokens": 1813
   },
   "/blog?page=19": {
     "html": "/__pages/bcb642deee219a0c.html",
     "markdown": "/__pages/bcb642deee219a0c.md",
-    "tokens": 1830
+    "tokens": 1920
   },
   "/blog?page=20": {
     "html": "/__pages/cdbb74b6d785b988.html",
     "markdown": "/__pages/cdbb74b6d785b988.md",
-    "tokens": 2067
+    "tokens": 1873
   },
   "/blog?page=21": {
     "html": "/__pages/a483033cd4a02de8.html",
     "markdown": "/__pages/a483033cd4a02de8.md",
-    "tokens": 2003
+    "tokens": 2076
   },
   "/blog?page=22": {
     "html": "/__pages/2f13e0b1f5c7c0de.html",
     "markdown": "/__pages/2f13e0b1f5c7c0de.md",
-    "tokens": 727
+    "tokens": 1583
   },
   "/blog/archive": {
     "html": "/__pages/555fc3431f69699a.html",
     "markdown": "/__pages/555fc3431f69699a.md",
-    "tokens": 24559
+    "tokens": 25049
+  },
+  "/blog/characterquilt-executive-dinner-venues": {
+    "html": "/__pages/7fbb864de60fdcd5.html",
+    "markdown": "/__pages/7fbb864de60fdcd5.md",
+    "tokens": 2407
+  },
+  "/blog/soma-insurance-agency-back-office-calls": {
+    "html": "/__pages/551fc9056742bdc9.html",
+    "markdown": "/__pages/551fc9056742bdc9.md",
+    "tokens": 2546
+  },
+  "/blog/morph-freight-procurement-calls": {
+    "html": "/__pages/250aa27242a5be95.html",
+    "markdown": "/__pages/250aa27242a5be95.md",
+    "tokens": 2512
+  },
+  "/blog/acacio-executive-assistant-calls": {
+    "html": "/__pages/b88c2860eeed404b.html",
+    "markdown": "/__pages/b88c2860eeed404b.md",
+    "tokens": 2136
+  },
+  "/blog/rodrigo-photo-shoot-coordination": {
+    "html": "/__pages/9aa6e628e6b2ce4f.html",
+    "markdown": "/__pages/9aa6e628e6b2ce4f.md",
+    "tokens": 2239
+  },
+  "/blog/richard-dumelle-lease-amendment-calls": {
+    "html": "/__pages/9e0c0f07cb18d2ad.html",
+    "markdown": "/__pages/9e0c0f07cb18d2ad.md",
+    "tokens": 1730
   },
   "/blog/instinct-google-sheet-custom-integrations": {
     "html": "/__pages/633242c07fca342c.html",
     "markdown": "/__pages/633242c07fca342c.md",
-    "tokens": 3820
+    "tokens": 3854
   },
   "/blog/firewood-delivery-truckee": {
     "html": "/__pages/2891b06489407d01.html",
@@ -1238,7 +1268,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/mandarin-phone-call-scheduling": {
     "html": "/__pages/573dcb48f1d75341.html",
     "markdown": "/__pages/573dcb48f1d75341.md",
-    "tokens": 2627
+    "tokens": 2751
   },
   "/blog/veterinary-behavior-consultation-call": {
     "html": "/__pages/041c2f0b9be1ffa4.html",

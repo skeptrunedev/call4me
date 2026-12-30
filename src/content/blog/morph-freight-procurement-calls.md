@@ -37,6 +37,12 @@ The same account runs vendor rounds for the build sites:
 - Commercial property inspection quotes for a roughly 220,000 square foot industrial building in Walnut Cove, North Carolina.
 - 10G internet circuit quotes for a Canby, Oregon site. Cogent and Zayo reported the site was not on net, Lumen's AI delegate could not quote, and DirectLink asked for a 10G DIA quote to be sent to the team.
 
+## Listen to the World Cord Sets stock check
+
+Before the December 18 shipping callback, a December 1 call checked physical stock and expedited delivery for two cord SKUs to Bend, Oregon. World Cord Sets confirmed enough stock for both items and said the team would calculate the fastest guaranteed shipping and email a quote. The recording runs 4 minutes 38 seconds and includes the full hold music and menu. Staff names and the email address are muted.
+
+<audio controls preload="metadata" src="/static/examples/morph-freight-procurement-calls.mp3" style="width:100%"><a href="/static/examples/morph-freight-procurement-calls.mp3">listen to the World Cord Sets stock check call</a></audio>
+
 ## Reaching a person and handing the call over
 
 About **114 of the 361 calls** in the window asked the assistant to connect, patch, or transfer a live person to a teammate once a representative answered. The pattern is simple: dial the published line, press the phone menu digits, wait on hold, confirm it is the right desk, then connect Nick or another teammate to take the conversation.

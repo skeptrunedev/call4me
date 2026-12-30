@@ -264,4 +264,10 @@ export const RELATED_TOPICS: Record<string, string[]> = {
   'snow-removal-wellesley-ma': ['furniture-home-services'],
   'firewood-delivery-wellesley-ma': ['furniture-home-services'],
   'face-cord-vs-full-cord': ['furniture-home-services'],
+  'characterquilt-executive-dinner-venues': ['dining', 'business-procurement'],
+  'soma-insurance-agency-back-office-calls': ['insurance', 'legal-business-paperwork'],
+  'morph-freight-procurement-calls': ['shipping', 'business-procurement'],
+  'acacio-executive-assistant-calls': ['appointment-management', 'travel-lodging'],
+  'rodrigo-photo-shoot-coordination': ['dining', 'business-procurement'],
+  'richard-dumelle-lease-amendment-calls': ['legal-business-paperwork'],
 };

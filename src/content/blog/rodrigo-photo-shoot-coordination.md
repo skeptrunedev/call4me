@@ -30,6 +30,12 @@ The calls also have to be transparent. The assistant introduces itself as Rodrig
 
 **Jericho Sandwich Cafe.** On December 13, a call reached Ricardo, who accepted an Uber Eats on-site photo shoot for Tuesday, December 15 at 2:00 pm Eastern, with access up to 90 minutes until 3:30 pm and about 10 to 12 dishes ready at 2:00. On December 14, a follow up confirmed access until 3:30 pm and gave directions to the back of the building, the basement elevator, and the receiving dock. On December 15, Ricardo said Thursday, December 17 at 2:00 pm was available instead. Nothing was marked final until written confirmation.
 
+## Listen to the Jericho Sandwich Cafe call
+
+The December 13 recording runs 1 minute 25 seconds. The customer's name and assistant introduction are muted. The restaurant name, address, date, and dish count remain audible. The restaurant's staff member was not named on the call.
+
+<audio controls preload="metadata" src="/static/examples/rodrigo-photo-shoot-coordination.mp3" style="width:100%"><a href="/static/examples/rodrigo-photo-shoot-coordination.mp3">listen to the Jericho Sandwich Cafe shoot confirmation call</a></audio>
+
 **Francesca's Pizza in Wantagh.** A December 13 call reached Sebastian. Tuesday, December 15 at 11:00 am did not work. Sebastian offered Thursday, December 17 around 2:00 pm, or Monday, December 21 as alternatives for Rodrigo to review. No shoot was booked on that call.
 
 **Grocery La Bendicion in Greenport.** A December 16 call confirmed the business identity and reached a person who said the restaurant wanted to cancel the service and did not want the Uber Eats photo session.

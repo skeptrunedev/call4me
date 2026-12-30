@@ -37,6 +37,12 @@ The saved call outcomes show a mix of answers, callbacks, gatekeepers, and dead 
 
 Other calls show why a round needs many attempts. Gramercy Tavern's automated line directed private dining inquiries to its website and email instead of taking availability. Ruth's Chris in Buckhead reached a virtual concierge that could not confirm room capacity or pricing. Some venues routed the caller to an events manager's voicemail.
 
+## Listen to the ENZO Steakhouse call
+
+The complete recording runs 1 minute and preserves the original timing. The staff greeting and name are muted. The restaurant name, CharacterQuilt's name, and the room details remain audible.
+
+<audio controls preload="metadata" src="/static/examples/characterquilt-executive-dinner-venues.mp3" style="width:100%"><a href="/static/examples/characterquilt-executive-dinner-venues.mp3">listen to the ENZO Steakhouse private dining call</a></audio>
+
 ## Why the workflow repeats
 
 Executive dinner programs run across many cities and dates. Every new date starts another venue round, and every venue can give a different answer about capacity, minimums, and the booking contact.

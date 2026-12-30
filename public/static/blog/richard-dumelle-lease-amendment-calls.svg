@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">Seven calls for a lease amendment</title>
+  <desc id="desc">A small landlord and a $100 rent increase</desc>
+  <rect width="1200" height="630" fill="#f6f6f2"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="80" y="120" font-size="32" fill="#866000">call4me customer stories</text>
+    <text x="80" y="225" font-size="62" font-weight="700" fill="#151515">Seven calls for a lease amendment</text>
+    <text x="80" y="300" font-size="36" fill="#64645f">A small landlord and a $100 rent increase</text>
+    <g fill="#ffffff" stroke="#ffb000" stroke-width="3">
+      <rect x="80" y="380" width="310" height="105"/>
+      <rect x="420" y="380" width="330" height="105"/>
+      <rect x="780" y="380" width="340" height="105"/>
+    </g>
+    <g font-size="32" fill="#151515" text-anchor="middle">
+      <text x="235" y="444">Voicemail</text>
+      <text x="585" y="444">Callback</text>
+      <text x="950" y="444">Written confirmation</text>
+    </g>
+    <text x="80" y="565" font-size="28" fill="#866000">Small landlord · lease change</text>
+  </g>
+</svg>

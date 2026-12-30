@@ -22,6 +22,12 @@ Later calls reached Jacob directly. He explained that he was not the legal signe
 
 On the final call, Jacob confirmed he would prepare and send the lease amendment to the tenant for the $100 increase and email Richard once it was sent. No issues were raised.
 
+## Listen to the final call
+
+The complete recording runs 1 minute 25 seconds. The customer's name, the property manager's first name, the rental property name, and the email address are muted. The assistant's name, Anne, and the lease details remain audible. The call ends with the property manager agreeing to send the amendment and email the owner.
+
+<audio controls preload="metadata" src="/static/examples/richard-dumelle-lease-amendment-calls.mp3" style="width:100%"><a href="/static/examples/richard-dumelle-lease-amendment-calls.mp3">listen to the final lease amendment call</a></audio>
+
 ## What the assistant did
 
 The assistant kept the request specific and consistent across every attempt:

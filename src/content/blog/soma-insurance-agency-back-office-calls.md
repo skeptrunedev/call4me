@@ -30,6 +30,14 @@ The calls cover the part of an agency that lives on the phone: carrier underwrit
 
 **Policyholder payment follow ups.** The agency calls small business owners about missed or declined policy payments, payment links, and cancellation risk. These calls have a lower live answer rate than carrier and lender calls. Many end in voicemail, call screening, or a message with the payment link and the agency's callback number.
 
+## Listen to a policyholder payment call
+
+On a December call, a small business owner answered a payment follow up and asked for a few more days. The assistant checked the cancellation date, noted December 7 at 4 p.m. as the commitment, and confirmed the payment link was in the owner's texts. When the owner asked if the caller was real or AI, the assistant said it was an AI assistant working for Soma Insurance.
+
+The complete recording runs 2 minutes 34 seconds. The owner's first name is muted. Soma Insurance and the representative's name remain audible.
+
+<audio controls preload="metadata" src="/static/examples/soma-insurance-agency-back-office-calls.mp3" style="width:100%"><a href="/static/examples/soma-insurance-agency-back-office-calls.mp3">listen to the Soma Insurance payment follow up call</a></audio>
+
 ## What works, and what misses
 
 The strongest results come from calls to carriers, premium finance lenders, and other business desks that answer during working hours. These calls return concrete details: who owns the case, what is missing, what the next step is, and sometimes a reference number or quote.

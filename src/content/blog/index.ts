@@ -82,6 +82,12 @@ import customerFlightCredit from './customer-story-flight-credit.md';
 import customerRickDinner from './customer-story-rick-dinner-reservation.md';
 import customerDentalAppointments from './customer-story-dental-appointments.md';
 import customerJoeShoes from './customer-story-joe-dress-shoes.md';
+import characterquiltExecutiveDinnerVenues from './characterquilt-executive-dinner-venues.md';
+import somaInsuranceAgencyBackOfficeCalls from './soma-insurance-agency-back-office-calls.md';
+import morphFreightProcurementCalls from './morph-freight-procurement-calls.md';
+import acacioExecutiveAssistantCalls from './acacio-executive-assistant-calls.md';
+import rodrigoPhotoShootCoordination from './rodrigo-photo-shoot-coordination.md';
+import richardDumelleLeaseAmendmentCalls from './richard-dumelle-lease-amendment-calls.md';
 import everythingImprovedSinceLaunch from './everything-we-have-improved-since-launch.md';
 import vapiAlternatives from './vapi-alternatives.md';
 import blandAiAlternatives from './bland-ai-alternatives.md';
@@ -347,6 +353,12 @@ export const POST_SOURCES: PostSource[] = [
   { slug: 'customer-story-rick-dinner-reservation', markdown: customerRickDinner },
   { slug: 'customer-story-dental-appointments', markdown: customerDentalAppointments },
   { slug: 'customer-story-joe-dress-shoes', markdown: customerJoeShoes },
+  { slug: 'characterquilt-executive-dinner-venues', markdown: characterquiltExecutiveDinnerVenues },
+  { slug: 'soma-insurance-agency-back-office-calls', markdown: somaInsuranceAgencyBackOfficeCalls },
+  { slug: 'morph-freight-procurement-calls', markdown: morphFreightProcurementCalls },
+  { slug: 'acacio-executive-assistant-calls', markdown: acacioExecutiveAssistantCalls },
+  { slug: 'rodrigo-photo-shoot-coordination', markdown: rodrigoPhotoShootCoordination },
+  { slug: 'richard-dumelle-lease-amendment-calls', markdown: richardDumelleLeaseAmendmentCalls },
   { slug: 'everything-we-have-improved-since-launch', markdown: everythingImprovedSinceLaunch },
   { slug: 'vapi-alternatives', markdown: vapiAlternatives },
   { slug: 'bland-ai-alternatives', markdown: blandAiAlternatives },

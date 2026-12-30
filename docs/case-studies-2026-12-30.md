@@ -1,6 +1,6 @@
-# call4me case study drafts (2026-12-30)
+# call4me business case studies (2026-12-30)
 
-These are draft pages only. They are not imported in `src/content/blog/index.ts` yet, so they do not publish with a normal site build.
+These six pages are published from `src/content/blog/` with anonymized audio in `public/static/examples/`.
 
 ## Verified paying users by pattern
 
@@ -23,14 +23,14 @@ Actual spend is the sum of Stripe-paid topups from the production D1 snapshot at
 
 High-activity accounts excluded from the paying case study set because they had no Stripe-paid topup at snapshot time: Visionaire Productions, nn ee, Daniel Perel at Les Immeubles Salomon, Martin Seoane / My Agenda, Qassim Altamimi, and Kart'l.
 
-## Draft pages
+## Published pages
 
-1. `characterquilt-executive-dinner-venues.md`: field marketing and private dining venue sourcing. Paid $770.
-2. `soma-insurance-agency-back-office-calls.md`: commercial insurance brokerage back office. Paid $600.
-3. `morph-freight-procurement-calls.md`: freight, carrier traces, equipment sourcing, and live handoff. Paid $321.83.
-4. `acacio-executive-assistant-calls.md`: executive assistant and chief of staff calls. Paid $260.
-5. `rodrigo-photo-shoot-coordination.md`: restaurant menu photo shoot scheduling and follow up. Paid $75.
-6. `richard-dumelle-lease-amendment-calls.md`: small landlord lease amendment. Paid $10.
+1. `/blog/characterquilt-executive-dinner-venues`: field marketing and private dining venue sourcing. Paid $770. Call `call_apew3fflpgvc0u2p`, ENZO Steakhouse, 59.98 seconds, 1 mute.
+2. `/blog/soma-insurance-agency-back-office-calls`: commercial insurance brokerage back office. Paid $600. Call `call_lwbh4wq26z49o04d`, policyholder payment follow up, 154.2 seconds, 2 mutes.
+3. `/blog/morph-freight-procurement-calls`: freight, carrier traces, equipment sourcing, and live handoff. Paid $321.83. Call `call_9l1glctclk5vf1lx`, World Cord Sets stock check, 277.54 seconds, 5 mutes.
+4. `/blog/acacio-executive-assistant-calls`: executive assistant and chief of staff calls. Paid $260. Call `call_0ygokbacc96ggqmg`, Greenway service reschedule, 235.42 seconds, 4 mutes.
+5. `/blog/rodrigo-photo-shoot-coordination`: restaurant menu photo shoot scheduling and follow up. Paid $75. Call `call_4a9kg3dybf7em1hj`, Jericho Sandwich Cafe shoot confirmation, 84.6 seconds, 1 mute.
+6. `/blog/richard-dumelle-lease-amendment-calls`: small landlord lease amendment. Paid $10. Call `call_uqdevl7ftxgekxt4`, Real Estate Company lease amendment confirmation, 85.1 seconds, 6 mutes.
 
 Patterns that already have live content or need a policy decision before drafting a page:
 
@@ -41,7 +41,7 @@ Patterns that already have live content or need a policy decision before draftin
 
 ## Existing content overlap (checked 2026-12-30)
 
-None of the six draft slugs already exist as live pages. Several topics do overlap with existing posts and should link to them rather than repeat generic guidance.
+None of the six slugs overlapped an existing live page before this batch. Several topics do overlap with existing posts and should link to them rather than repeat generic guidance.
 
 | Draft or pattern | Existing live content | Overlap and recommendation |
 | --- | --- | --- |
@@ -56,10 +56,25 @@ None of the six draft slugs already exist as live pages. Several topics do overl
 | Existing named customer stories | `/blog/customer-story-rick-dinner-reservation`, `/blog/customer-story-flight-credit`, `/blog/customer-story-dental-appointments`, `/blog/customer-story-joe-dress-shoes` | All four existing named stories are consumer errands. None are business operations case studies. |
 | Outbound sales and appointment setting | No dedicated live post found | RankSurge, Kamran Rahman and MJ Cargo Trailers have paid outreach usage, but the public rules page currently says no telemarketing or sales calls. Decide on the policy before publishing. |
 
-## Before publishing
+## Audio review
 
-- Get approval from each named customer before publishing. CharacterQuilt, Soma Insurance, Acacio, Rodrigo, and Richard are external customers. Morph is internal.
-- Add cover SVGs for each slug in `public/static/blog/`, or replace the default image paths.
-- Add the six markdown files and imports to `src/content/blog/index.ts`, then run the related posts generator if the page links require it.
-- Review every call excerpt against the saved production call outcome and keep private phone numbers, emails, policy numbers, addresses, and family names out of the published version.
-- The production data snapshot used for these drafts is `/tmp/opencode/callbay-snapshot.db`, taken 2026-12-30. Delete it when done.
+Each public MP3 preserves the complete source timeline at normal speed, uses mono MP3 at 96 kbps, loudness normalization at -16 LUFS, true peak limit at -1.5 dB, and stripped metadata. The recording review CLI fetched the exact provider WAV, ran two independent source transcriptions, applied manual mute spans, exported the MP3, verified decoded duration and mute interiors, and ran two fresh export transcriptions. No human listening review is claimed.
+
+Private raw audio, source transcriptions, provider associations, manifests, and verification reports remain outside the repository in `/home/skeptrune/call4me-private/case-studies-2026-12-30/`.
+
+| Page | Public audio | Source call | Duration | Mutes |
+| --- | --- | --- | ---: | ---: |
+| characterquilt-executive-dinner-venues | `public/static/examples/characterquilt-executive-dinner-venues.mp3` | `call_apew3fflpgvc0u2p` | 59.98 s | 1 |
+| soma-insurance-agency-back-office-calls | `public/static/examples/soma-insurance-agency-back-office-calls.mp3` | `call_lwbh4wq26z49o04d` | 154.20 s | 2 |
+| morph-freight-procurement-calls | `public/static/examples/morph-freight-procurement-calls.mp3` | `call_9l1glctclk5vf1lx` | 277.54 s | 5 |
+| acacio-executive-assistant-calls | `public/static/examples/acacio-executive-assistant-calls.mp3` | `call_0ygokbacc96ggqmg` | 235.42 s | 4 |
+| rodrigo-photo-shoot-coordination | `public/static/examples/rodrigo-photo-shoot-coordination.mp3` | `call_4a9kg3dybf7em1hj` | 84.60 s | 1 |
+| richard-dumelle-lease-amendment-calls | `public/static/examples/richard-dumelle-lease-amendment-calls.mp3` | `call_uqdevl7ftxgekxt4` | 85.10 s | 6 |
+
+## Before future edits
+
+- Get approval from each named customer before promoting the pages beyond the blog. CharacterQuilt, Soma Insurance, Acacio, Rodrigo, and Richard are external customers. Morph is internal.
+- The cover SVGs are in `public/static/blog/` under each slug.
+- Run the related posts generator after changing titles, tags, or adding articles.
+- Keep private phone numbers, emails, policy numbers, addresses, and family names out of any edited audio or transcript.
+- The production data snapshot used for these updates is `/tmp/opencode/callbay-snapshot.db`, taken 2026-12-30. Delete it when done.

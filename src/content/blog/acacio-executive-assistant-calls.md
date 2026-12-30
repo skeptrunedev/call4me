@@ -22,6 +22,10 @@ The account shows what an executive assistant's phone queue looks like when it m
 
 **Service appointments.** A call to Greenway Chrysler Dodge Jeep Ram moved an appointment from December 30 at 10:45 am to December 31 at 8:00 am and confirmed the new time. Other calls checked same day availability and whether a diagnostic would take hours rather than minutes.
 
+The complete rescheduling recording runs 3 minutes 55 seconds. The staff member's name, the customer's name, and the phone number ending are muted. The call ends while the assistant is still asking about the diagnostic, so the outcome covers the reschedule confirmed on the call, not the final service estimate.
+
+<audio controls preload="metadata" src="/static/examples/acacio-executive-assistant-calls.mp3" style="width:100%"><a href="/static/examples/acacio-executive-assistant-calls.mp3">listen to the service appointment reschedule call</a></audio>
+
 **Orders and customer support.** Calls to Walmart.com escalation, Giftcards.com support, and UPS Store locations track missing items, wrong models, order delivery, and print quotes. Many of these calls involve a phone menu and a long hold before a person answers.
 
 **Restaurants, hotels, and errands.** Calls ask about patio tables, opening hours, venue details, and appointments. The assistant also relays short personal messages to family members.
