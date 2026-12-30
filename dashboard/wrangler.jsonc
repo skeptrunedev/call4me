@@ -19,7 +19,11 @@
   },
   // The callbay production database, read only from here. "remote" makes local dev (npm run dev) read
   // the real data too, since a local copy would be empty.
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "5e42cc682a0741879ba77a0706270461" }],
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "5e42cc682a0741879ba77a0706270461" },
+    // Dashboard metrics tolerate a short stale window; use the cached binding when present.
+    { "binding": "HYPERDRIVE_CACHED", "id": "08cc5fb888e94ce3a996298d3346dbac" }
+  ],
   "observability": { "enabled": true },
   "vars": {
     // Public values: the Access team's issuer and this app's audience tag (npm run access:configure).

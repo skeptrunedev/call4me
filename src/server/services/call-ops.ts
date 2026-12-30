@@ -3,14 +3,15 @@ import { checkDialable, formatPhone } from '../lib/phone';
 import { sessionFor } from '../voice/stub';
 import { accounts, dollars, type Account } from './accounts';
 import { ACTIVE, BLOCKED_REDIAL_MS, CallError, calls, type CallRow, type CallWaitState, type Outcome, type Question, type TranscriptLine } from './calls';
-import { callStore, creditMinutesLeft } from './call-store';
+import { callStore, callListColumns, creditMinutesLeft } from './call-store';
+import { normalizeKey, sealKey, sha256Hex } from '../lib/keys';
 import { callPrice, pricePerMinute } from './dialer';
 import { PROFILE_FIELDS, type Catalog } from './intake';
 import { joinRefusal, numbers } from './numbers';
 import { profiles } from './profiles';
-import { isScheduledId, scheduledCalls, scheduledView, type ScheduledView } from './scheduled';
+import { isScheduledId, scheduledCalls, scheduledView, type ScheduledRow, type ScheduledView } from './scheduled';
 import { reloadOf } from './topups';
-import { autoTopupOf } from './auto-topups';
+import { autoTopupOfAccount } from './auto-topups';
 
 /**
  * The call operations behind both the MCP tools (mcp/server.ts) and the /api routes
@@ -154,9 +155,11 @@ export async function followCall(env: Env, accountId: string, id: string, waitSe
     const deadline = Date.now() + waitSeconds * 1000;
     const openAtStart = qs.filter((q) => !q.answer).length;
     // Poll only the status and open-question count while waiting: the full row (with transcript and
-    // outcome JSON) is fetched once at the start and once after the wait ends, not every 1.5s.
+    // outcome JSON) is fetched once at the start and once after the wait ends. Back off after 10s
+    // so a long wait does not issue a query every 1.5s for its whole life.
+    const started = Date.now();
     while (Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 1500));
+      await new Promise((r) => setTimeout(r, started + 10_000 > Date.now() ? 1500 : 3000));
       const state = await db.waitState(accountId, callId);
       if (callFinished(state, Boolean(state.has_outcome)) || Number(state.open_questions) > openAtStart) break;
     }
@@ -185,13 +188,65 @@ export async function listCalls(env: Env, accountId: string, limit: number, befo
   return { calls: page.map((r) => callView(r, [])), scheduled: upcoming.map(scheduledView), next_before: rows.length > limit ? page[page.length - 1].id : null };
 }
 
+/**
+ * The GET /api/calls fast path for an API key: resolve the account and read the page/schedules
+ * in one parallel round trip instead of waiting for accounts.byKey first.
+ */
+export async function listCallsByApiKey(
+  env: Env,
+  rawKey: string,
+  limit: number,
+  before?: string,
+): Promise<{ accountId: string; calls: CallView[]; scheduled: ReturnType<typeof scheduledView>[]; next_before: string | null } | null> {
+  const presented = normalizeKey(rawKey);
+  const keyHash = await sha256Hex(presented);
+  const columns = callListColumns('c');
+  const callsSql =
+    before === undefined
+      ? `SELECT a.id AS auth_account_id, a.key_sealed IS NULL AS auth_unsealed, ${columns}
+         FROM accounts a LEFT JOIN calls c ON c.account_id = a.id
+         WHERE a.key_hash = ?
+         ORDER BY (c.id IS NULL), c.created_at DESC, c.id DESC LIMIT ?`
+      : `SELECT a.id AS auth_account_id, a.key_sealed IS NULL AS auth_unsealed, b.id AS auth_before_found, ${columns}
+         FROM accounts a
+         LEFT JOIN calls b ON b.id = ? AND b.account_id = a.id
+         LEFT JOIN calls c ON c.account_id = a.id AND b.id IS NOT NULL AND (c.created_at, c.id) < (b.created_at, b.id)
+         WHERE a.key_hash = ?
+         ORDER BY (c.id IS NULL), c.created_at DESC, c.id DESC LIMIT ?`;
+  const args = before === undefined ? [keyHash, limit + 1] : [before, keyHash, limit + 1];
+  const scheduledSql = `SELECT s.* FROM scheduled_calls s JOIN accounts a ON a.id = s.account_id WHERE a.key_hash = ? AND s.status = 'pending' ORDER BY s.call_at`;
+  const [callResult, scheduledResult] = await Promise.all([
+    env.DB.prepare(callsSql)
+      .bind(...args)
+      .all<CallRow & { auth_account_id: string; auth_unsealed: boolean | number; auth_before_found?: string | null; transcript_has_them: boolean | number }>(),
+    env.DB.prepare(scheduledSql).bind(keyHash).all<ScheduledRow>(),
+  ]);
+  if (!callResult.results.length) return null;
+  const first = callResult.results[0];
+  if (before !== undefined && !first.auth_before_found) throw new CallError('no such call', 404);
+  const accountId = first.auth_account_id;
+  if (first.auth_unsealed) {
+    await env.DB.prepare(`UPDATE accounts SET key_sealed = ? WHERE id = ? AND key_hash = ? AND key_sealed IS NULL`)
+      .bind(await sealKey(env.BETTER_AUTH_SECRET, presented), accountId, keyHash)
+      .run();
+  }
+  const rows = callResult.results.filter((r) => r.id !== null);
+  const page = rows.slice(0, limit);
+  return {
+    accountId,
+    calls: page.map((r) => callView(r, [])),
+    scheduled: scheduledResult.results.map(scheduledView),
+    next_before: rows.length > limit ? page[page.length - 1].id : null,
+  };
+}
+
 export async function balanceView(env: Env, account: Account) {
-  const [balance, reload, owned, auto] = await Promise.all([
+  const [balance, reload, owned] = await Promise.all([
     accounts(env.DB).balanceCents(account.id),
     reloadOf(env.DB, account.id),
     numbers(env).views(account.id),
-    autoTopupOf(env.DB, account.id),
   ]);
+  const auto = autoTopupOfAccount(account);
   const price = zdrPrice(pricePerMinute(env), account.zdr);
   return {
     balance: dollars(balance),

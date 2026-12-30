@@ -6,6 +6,7 @@ import type { AccountRow, CallRow, LedgerRow, RedditConversionRow, RedditSpendRo
 
 export interface Env {
   HYPERDRIVE?: { connectionString?: string };
+  HYPERDRIVE_CACHED?: { connectionString?: string };
   ASSETS: Fetcher;
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;
@@ -80,7 +81,7 @@ const dashboardQueries = [
 ];
 
 app.get("/api/metrics", async (c) => {
-  const connectionString = c.env.HYPERDRIVE?.connectionString;
+  const connectionString = c.env.HYPERDRIVE_CACHED?.connectionString ?? c.env.HYPERDRIVE?.connectionString;
   if (!connectionString) return c.json({ error: "Database is not configured" }, 503);
   const rows = await postgresBatch(connectionString, dashboardQueries);
   const [accounts, topups, calls, ledger, redditVisits, redditSpend, redditConversions] = rows;

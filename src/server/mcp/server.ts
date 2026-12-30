@@ -9,7 +9,7 @@ import { callPrice, placeCall, pricePerMinute } from '../services/dialer';
 import { DESTINATION_PRICE_CENTS, heldPrices, landlinesOnly, LISTED_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { CALLING_COVERAGE } from '../lib/coverage';
 import { parseAmountCents, topups, TopupError } from '../services/topups';
-import { autoTopupOf, autoTopups, checkoutOffer, DEFAULT_TERMS, parseBelowCents, termsText } from '../services/auto-topups';
+import { autoTopupOfAccount, autoTopups, checkoutOffer, DEFAULT_TERMS, parseBelowCents, termsText } from '../services/auto-topups';
 import { catalog, type Surface } from '../services/intake';
 import { ProfileError } from '../services/profiles';
 import { answerInput, callAtInput, callIdArg, connectInput, followedIdArg, listBeforeInput, listLimitInput, placeCallInput, profileInput, scheduledIdArg, steerInput, waitSecondsInput } from '../lib/call-schema';
@@ -653,7 +653,7 @@ function registerPurchaseTools(server: McpServer, deps: McpDeps, guard: (fn: () 
     (async (args: { amount_dollars: number }) =>
       guard(async () => {
         const url = await topups(env.DB, deps.stripe()).checkout({ amountCents: parseAmountCents(args.amount_dollars), monthly: true, origin: deps.origin, account });
-        const offer = account.unmetered ? null : checkoutOffer(await autoTopupOf(env.DB, account.id));
+        const offer = account.unmetered ? null : checkoutOffer(autoTopupOfAccount(account));
         const autoText = offer?.chosen ? `; auto top-up is on unless the user turns it off on that page: it adds ${termsText(offer)}` : '';
         return ok(`open this to pay (reloads monthly${autoText}): ${url}`, { url, monthly: true });
       })()) as never,

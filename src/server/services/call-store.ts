@@ -386,6 +386,15 @@ export const lowCreditDeadline = ({ runsOutAt, nextInFull }: Projection): number
 const projectedRow = (row: Pick<CallRow, 'hold_cents' | 'limit_at' | 'price_cents'> & Metered): Projected | null =>
   row.limit_at === null || row.price_cents === null ? null : { ...row, limitAt: row.limit_at, pricePerMinuteCents: row.price_cents, holding: row.hold_since !== null };
 
+/** Columns for a call list: everything callView needs, without the transcript body. */
+export function callListColumns(alias = ''): string {
+  const p = alias ? `${alias}.` : '';
+  return `${p}id, ${p}account_id, ${p}direction, ${p}to_number, ${p}from_number, ${p}ring_number, ${p}business, ${p}goal, ${p}status,
+    ${p}answered_at, ${p}ended_at, ${p}billed_seconds, ${p}cost_cents, ${p}outcome, ${p}hangup_cause, ${p}sip_hangup_cause,
+    ${p}hangup_source, ${p}end_reason, ${p}error, ${p}callback_for, ${p}zdr, ${p}purged_at, ${p}created_at,
+    (instr(COALESCE(${p}transcript, ''), '"role":"them"') > 0) AS transcript_has_them`;
+}
+
 export function callStore(db: D1Database) {
   return {
     byId(id: string): Promise<CallRow | null> {
@@ -536,9 +545,7 @@ export function callStore(db: D1Database) {
      * only asks whether the other side ever spoke, which howItEnded needs.
      */
     async list(accountId: string, limit = 20, olderThan?: Pick<CallRow, 'id' | 'created_at'>): Promise<(CallRow & { transcript_has_them: boolean | number })[]> {
-      const columns = `id, account_id, direction, to_number, from_number, ring_number, business, goal, status, answered_at, ended_at,
-        billed_seconds, cost_cents, outcome, hangup_cause, sip_hangup_cause, hangup_source, end_reason, error, callback_for, zdr, purged_at, created_at,
-        (instr(COALESCE(transcript, ''), '"role":"them"') > 0) AS transcript_has_them`;
+      const columns = callListColumns();
       const { results } = await (olderThan
         ? db.prepare(`SELECT ${columns} FROM calls WHERE account_id = ? AND (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?`).bind(accountId, olderThan.created_at, olderThan.id, limit)
         : db.prepare(`SELECT ${columns} FROM calls WHERE account_id = ? ORDER BY created_at DESC, id DESC LIMIT ?`).bind(accountId, limit)

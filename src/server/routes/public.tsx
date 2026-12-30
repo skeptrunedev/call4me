@@ -19,7 +19,7 @@ import { textInboxes } from '../services/texts';
 import { outlive } from '../lib/outlive';
 import { ProfileError, profiles } from '../services/profiles';
 import { MIN_TOPUP_CENTS, parseAmountCents, reloadOf, topups, TopupError } from '../services/topups';
-import { autoTopupOf, autoTopupOn, autoTopups, parseBelowCents } from '../services/auto-topups';
+import { autoTopupOf, autoTopupOfAccount, autoTopupOn, autoTopups, parseBelowCents } from '../services/auto-topups';
 import { addCreditsAccount, addCreditsPath, validUnsubscribe } from '../services/drip';
 import { safeEqual } from '../lib/keys';
 import { validCampaignUnsubscribe } from '../services/campaign-unsubscribe';
@@ -160,8 +160,15 @@ async function accountPage(
   } = {},
 ) {
   const n = numbers(c.env);
-  const [balance, rows, owned, pending, own, offers, reload, key, profile, usage, held, autoTopup, inboxes] = await Promise.all([
-    accounts(c.env.DB).balanceCents(account.id),
+  const [summary, rows, owned, pending, own, offers, reload, key, profile, usage, inboxes] = await Promise.all([
+    // Balance and credits held for live calls in one round trip.
+    c.env.DB
+      .prepare(
+        `SELECT (SELECT CAST(COALESCE(SUM(amount_cents), 0) AS BIGINT) FROM ledger WHERE account_id = ?1) AS balance,
+                (SELECT CAST(COALESCE(SUM(hold_cents), 0) AS BIGINT) FROM calls WHERE account_id = ?1 AND status IN ('queued', 'dialing', 'in_progress')) AS held`,
+      )
+      .bind(account.id)
+      .first<{ balance: number; held: number }>(),
     calls(c.env.DB).list(account.id, 50),
     n.views(account.id),
     n.pendingViews(account.id),
@@ -171,11 +178,11 @@ async function accountPage(
     ownerKey(c, account),
     profiles(c.env.DB).get(account.id),
     usageView(c.env, account.id, 30),
-    // Dawid asked why $7.50 was missing: it was held for a call still going.
-    c.env.DB.prepare(`SELECT CAST(COALESCE(SUM(hold_cents), 0) AS BIGINT) AS cents FROM calls WHERE account_id = ? AND status IN ('queued', 'dialing', 'in_progress')`).bind(account.id).first<{ cents: number }>(),
-    autoTopups(c.env.DB, stripeFor(c)).get(account.id),
     textInboxes(c.env.DB, account.id),
   ]);
+  const balance = summary?.balance ?? 0;
+  const held = { cents: summary?.held ?? 0 };
+  const autoTopup = autoTopupOfAccount(account);
   return c.html(
     <AccountPage
       account={account}

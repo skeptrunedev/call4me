@@ -8,6 +8,7 @@ import { supporters } from '../services/supporters';
 import { BlogComments } from '../views/blog';
 import { posts } from './blog';
 import { errorText } from '../lib/errors';
+import { cachedDatabase } from '../lib/db';
 
 /** Mounted under /blog as well so existing reader and D1 bookmark cookies reach it. */
 export const siteData = new Hono<AppEnv>();
@@ -31,10 +32,11 @@ siteData.get('/', async (c) => {
       return c.json({ signedIn: Boolean(account), callCount: usage.calls, minutes: usage.minutes, availableCountries: countries?.total ?? 0 });
     }
     const service = blogService(db, messengerFor(c.env), origin(c));
+    const cachedService = blogService(cachedDatabase(c.env), messengerFor(c.env), origin(c));
     const reader = getCookie(c, 'cb_reader');
     const [usage, engagement, comments, liked, supporter] = await Promise.all([
       usageTotals(db, c.req.url, c.executionCtx),
-      service.engagement(all.map((p) => p.slug)),
+      cachedService.engagement(all.map((p) => p.slug)),
       slug ? service.comments(slug) : [],
       slug && reader && /^[0-9a-f]{32}$/.test(reader) ? service.liked(slug, reader) : false,
       slug && account ? supporters(c.env.DB, stripeFor(c), c.env).isSupporter(account.id) : false,

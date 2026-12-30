@@ -8,6 +8,7 @@ import { clientIp, field, origin, safeNext, stripeFor, viewerKey, type AppContex
 import { blogPrompt, postPrompt } from '../lib/prompts';
 import { messengerFor } from '../lib/messaging';
 import { blog as blogService, BlogError, type CommentRow } from '../services/blog';
+import { cachedDatabase } from '../lib/db';
 import { supporters } from '../services/supporters';
 import { BlogArchive, BlogIndex, BlogPost, SubscribeConfirm, SubscribeResult, type Tab } from '../views/blog';
 
@@ -78,7 +79,7 @@ blog.get('/', async (c) => {
   const tab = (['latest', 'top'].includes(c.req.query('tab') ?? '') ? c.req.query('tab') : 'latest') as Tab;
   const q = (c.req.query('q') ?? '').trim().slice(0, 100);
   const crawler = !c.get('account') && isCrawler(c);
-  const s = crawler ? null : svc(c, replica(c));
+  const s = crawler ? null : svc(c, cachedDatabase(c.env));
   const engagement = crawler ? emptyEngagement(all) : await s!.engagement(all.map((p) => p.slug));
   let list = q ? searchPosts(all, q) : all;
   const score = (p: Post) => {
@@ -98,7 +99,7 @@ blog.get('/', async (c) => {
 blog.get('/archive', async (c) => {
   const all = posts();
   const crawler = !c.get('account') && isCrawler(c);
-  return c.html(<BlogArchive signedIn={Boolean(c.get('account'))} groups={archive(all)} engagement={crawler ? emptyEngagement(all) : await svc(c, replica(c)).engagement(all.map((p) => p.slug))} agentPrompt={blogPrompt(origin(c), crawler ? null : await viewerKey(c))} />);
+  return c.html(<BlogArchive signedIn={Boolean(c.get('account'))} groups={archive(all)} engagement={crawler ? emptyEngagement(all) : await svc(c, cachedDatabase(c.env)).engagement(all.map((p) => p.slug))} agentPrompt={blogPrompt(origin(c), crawler ? null : await viewerKey(c))} />);
 });
 
 blog.get('/feed.xml', (c) => c.body(atomFeed(origin(c), posts()), 200, { 'content-type': 'application/atom+xml; charset=utf-8', ...CACHE }));
@@ -162,9 +163,10 @@ async function render(c: AppContext, slug: string, extra: { commentValues?: Reco
   const { post, i, all } = find(slug);
   const crawler = !c.get('account') && isCrawler(c);
   const s = crawler ? null : svc(c, replica(c));
+  const cs = crawler ? null : svc(c, cachedDatabase(c.env));
   const [engagement, liked, comments, who, key] = crawler
     ? [emptyEngagement([post]), false, [] as CommentRow[], { signedIn: false, supporter: false, unlocked: false }, null] as const
-    : await Promise.all([s!.engagement([slug]), s!.liked(slug, reader(c)), s!.comments(slug), standing(c), viewerKey(c)]);
+    : await Promise.all([cs!.engagement([slug]), s!.liked(slug, reader(c)), s!.comments(slug), standing(c), viewerKey(c)]);
   return c.html(
     <BlogPost
       signedIn={who.signedIn}

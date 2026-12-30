@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { bearerAccount } from '../lib/auth';
+import { bearerAccount, bearerToken, looksLikeJwt } from '../lib/auth';
 import { now } from '../lib/ids';
 import {
   answerInput,
@@ -30,7 +30,7 @@ import {
 } from '../lib/call-schema';
 import { origin, type AppContext, type AppEnv } from '../lib/context';
 import { fingerprintOf, idempotencyKeyOf, IdempotentReplay, type Idempotency } from '../lib/idempotency';
-import { answerQuestion, balanceView, categoriesView, callView, connectPerson, followCall, followedView, hangUp, listCalls, profileView, requirementsView, saveProfile, steerCall } from '../services/call-ops';
+import { answerQuestion, balanceView, categoriesView, callView, connectPerson, followCall, followedView, hangUp, listCalls, listCallsByApiKey, profileView, requirementsView, saveProfile, steerCall } from '../services/call-ops';
 import { CallError, type CallRow } from '../services/calls';
 import { placeCall } from '../services/dialer';
 import { outlive } from '../lib/outlive';
@@ -156,11 +156,36 @@ callRoutes.patch(profilePath, async (c) => {
 });
 
 callRoutes.get(callsPath, async (c) => {
+  c.header('cache-control', 'private, no-store');
+  const limit = listLimitInput('agents').safeParse(c.req.query('limit') === undefined ? undefined : Number(c.req.query('limit')));
+  const before = listBeforeInput.safeParse(c.req.query('before'));
+  const token = bearerToken(c);
+  if (token && !looksLikeJwt(token)) {
+    if (!limit.success) {
+      const account = await signedIn(c);
+      if (!account) return unauthorized(c);
+      return invalid(c, limit.error);
+    }
+    if (!before.success) {
+      const account = await signedIn(c);
+      if (!account) return unauthorized(c);
+      return invalid(c, before.error);
+    }
+    try {
+      const result = await listCallsByApiKey(c.env, token, limit.data, before.data);
+      if (!result) {
+        c.header('www-authenticate', `Bearer resource_metadata="${origin(c)}/.well-known/oauth-protected-resource"`);
+        return unauthorized(c);
+      }
+      c.set('apiAccount', result.accountId);
+      return c.json({ calls: result.calls.map((v) => ({ ...v, transcript: undefined })), scheduled: result.scheduled, next_before: result.next_before });
+    } catch (err) {
+      return failure(c, err);
+    }
+  }
   const account = await signedIn(c);
   if (!account) return unauthorized(c);
-  const limit = listLimitInput('agents').safeParse(c.req.query('limit') === undefined ? undefined : Number(c.req.query('limit')));
   if (!limit.success) return invalid(c, limit.error);
-  const before = listBeforeInput.safeParse(c.req.query('before'));
   if (!before.success) return invalid(c, before.error);
   try {
     const { calls, scheduled, next_before } = await listCalls(c.env, account.id, limit.data, before.data);

@@ -3,6 +3,8 @@
  * wrangler.jsonc, so `wrangler types` cannot see them in CI; this is their contract.
  */
 interface Env {
+  /** Request-scoped Postgres adapter for the cache-enabled Hyperdrive binding (safe public reads). */
+  DB_CACHED?: D1Database;
   STRIPE_SECRET_KEY: string;
   STRIPE_WEBHOOK_SECRET: string;
   OPENAI_API_KEY: string;

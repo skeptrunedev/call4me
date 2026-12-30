@@ -12,6 +12,7 @@ import type { Surface } from './intake';
 import { addCreditsPath } from './drip';
 import { isRecipientRejected, makeMessenger, type Messenger } from '../lib/messaging';
 import { errorText } from '../lib/errors';
+import { cachedDatabase } from '../lib/db';
 
 /**
  * The phone numbers an account holds. Its first US number is free and bought on its first
@@ -667,7 +668,8 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
 
     /** Every country numbers are sold in, with its price as of the last refresh (at most ~15 minutes old). */
     async offers(): Promise<CountryOffer[]> {
-      const { results } = await db.prepare(`SELECT * FROM number_offers`).all<{ country: string; available: number; reason: string | null; upfront_cents: number | null; monthly_cents: number | null }>();
+      const cacheDb = cachedDatabase(env);
+      const { results } = await cacheDb.prepare(`SELECT * FROM number_offers`).all<{ country: string; available: number; reason: string | null; upfront_cents: number | null; monthly_cents: number | null }>();
       const stored = new Map(results.map((r) => [r.country, r]));
       return Object.entries(COUNTRIES).map(([country, { name, type }]) => {
         const r = stored.get(country);

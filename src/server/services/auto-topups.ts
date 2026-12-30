@@ -165,6 +165,16 @@ export async function autoTopupOf(db: D1Database, accountId: string): Promise<Au
   return row ?? { cents: null, belowCents: null, card: null, error: null };
 }
 
+/** The same settings when the Account row already carries them (no extra query). */
+export function autoTopupOfAccount(account: Account): AutoTopup {
+  return {
+    cents: account.auto_topup_cents ?? null,
+    belowCents: account.auto_topup_below_cents ?? null,
+    card: account.auto_topup_card ?? null,
+    error: account.auto_topup_error ?? null,
+  };
+}
+
 export function autoTopups(db: D1Database, stripe: Stripe) {
   const ledger = accounts(db);
 

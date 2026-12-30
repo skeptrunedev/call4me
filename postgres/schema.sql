@@ -545,13 +545,15 @@ CREATE INDEX blog_comments_post ON blog_comments(post_slug, status, created_at);
 
 CREATE INDEX call_questions_call ON call_questions(call_id, asked_at);
 
+CREATE INDEX call_questions_open ON call_questions (call_id) WHERE answer IS NULL;
+
 CREATE INDEX call_webhook_call ON call_webhook_deliveries(call_id);
 
 CREATE INDEX call_webhook_due ON call_webhook_deliveries(next_at);
 
 CREATE INDEX call_webhook_subscription ON call_webhook_deliveries(webhook_id);
 
-CREATE INDEX calls_account ON calls(account_id, created_at);
+CREATE INDEX calls_account_ordered ON calls (account_id, created_at DESC, id DESC);
 
 CREATE INDEX calls_callback_for ON calls(callback_for);
 
@@ -574,6 +576,8 @@ CREATE INDEX calls_zdr_pending ON calls(ended_at) WHERE zdr = 1 AND purged_at IS
 CREATE INDEX email_unsubscribe_tokens_account ON email_unsubscribe_tokens(account_id);
 
 CREATE INDEX ledger_account ON ledger(account_id, created_at);
+
+CREATE INDEX ledger_account_amount ON ledger (account_id, amount_cents);
 
 CREATE INDEX ledger_kind ON ledger(kind, created_at);
 

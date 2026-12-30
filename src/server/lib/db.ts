@@ -27,10 +27,17 @@ export interface DbBackend {
 const pgAdapters = new WeakSet<object>();
 const closeHooks = new WeakMap<object, () => Promise<void>>();
 
-/** Close a Worker request adapter's lazily opened Postgres client after the response is sent. */
+/** Close a Worker request adapter's lazily opened Postgres clients after the response is sent. */
 export function closeDatabase(env: HyperdriveEnv): Promise<void> {
-  const hook = env.DB ? closeHooks.get(env.DB as object) : undefined;
-  return hook ? hook() : Promise.resolve();
+  const hooks: (() => Promise<void>)[] = [];
+  const seen = new Set<object>();
+  for (const db of [env.DB, env.DB_CACHED]) {
+    if (!db || seen.has(db as object)) continue;
+    seen.add(db as object);
+    const hook = closeHooks.get(db as object);
+    if (hook) hooks.push(hook);
+  }
+  return Promise.all(hooks.map((hook) => hook())).then(() => undefined);
 }
 
 /** Translate the SQLite spellings used by the app into PostgreSQL SQL. */
@@ -426,7 +433,10 @@ export async function waitWritable(env: HyperdriveEnv): Promise<boolean> {
 
 export interface HyperdriveEnv {
   HYPERDRIVE?: { connectionString?: string };
+  /** Cache-enabled binding: stale-tolerant public reads only. */
+  HYPERDRIVE_CACHED?: { connectionString?: string };
   DB?: D1Database;
+  DB_CACHED?: D1Database;
 }
 
 /** The database binding for this invocation: Hyperdrive when configured, otherwise the D1 binding. */
@@ -437,14 +447,26 @@ export function databaseFor(env: HyperdriveEnv): D1Database {
   return env.DB;
 }
 
+/** The cache-enabled database for stale-tolerant public reads, falling back to the fresh one. */
+export function cachedDatabase(env: HyperdriveEnv): D1Database {
+  if (env.DB_CACHED) return env.DB_CACHED;
+  if (env.DB) return env.DB;
+  return databaseFor(env);
+}
+
 /** A copy of an environment with its DB binding replaced by the Postgres adapter when present. */
 export function withPostgres<T extends HyperdriveEnv>(env: T): T {
   const connectionString = env.HYPERDRIVE?.connectionString;
   if (!connectionString) return env;
-  if (env.DB && (controlledMeta.has(env.DB as object) || pgAdapters.has(env.DB as object))) return env;
+  const cachedConnection = env.HYPERDRIVE_CACHED?.connectionString;
+  if (env.DB && (controlledMeta.has(env.DB as object) || pgAdapters.has(env.DB as object))) {
+    if (!env.DB_CACHED && cachedConnection) return { ...env, DB_CACHED: postgresDatabase(cachedConnection) } as T;
+    return env;
+  }
   const cutover = (env as T & { CUTOVER_CONTROL?: string }).CUTOVER_CONTROL === '1' && !!env.DB;
   const DB = cutover ? controlledDatabase(env.DB!, connectionString) : postgresDatabase(connectionString);
-  return { ...env, DB } as T;
+  const DB_CACHED = cachedConnection ? postgresDatabase(cachedConnection) : env.DB_CACHED;
+  return { ...env, DB, ...(DB_CACHED ? { DB_CACHED } : {}) } as T;
 }
 
 type AuthPool = {

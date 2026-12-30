@@ -31,12 +31,18 @@ export interface Account {
   answer_calls: number;
   /** When the account turned on an email for each call call4me answers (services/incoming-emails.ts); null while it's off. */
   incoming_call_emails_since: number | null;
+  /** Auto top-up settings, read with the account so balance/account pages do not query them again. */
+  auto_topup_cents: number | null;
+  auto_topup_below_cents: number | null;
+  auto_topup_card: string | null;
+  auto_topup_error: string | null;
 }
 
 /** The columns every Account is read with. */
 export const ACCOUNT_FIELDS = [
   'id', 'email', 'display_name', 'key_prefix', 'created_at', 'ga_client_id', 'ga_signup_at', 'meta_fbp', 'meta_fbc',
   'first_touch', 'reddit_first_visit_id', 'reddit_last_visit_id', 'sales_calls', 'found_via', 'zdr', 'unmetered', 'answer_calls', 'incoming_call_emails_since',
+  'auto_topup_cents', 'auto_topup_below_cents', 'auto_topup_card', 'auto_topup_error',
 ] as const;
 export const ACCOUNT_COLUMNS = ACCOUNT_FIELDS.join(', ');
 
