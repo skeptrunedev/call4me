@@ -254,7 +254,7 @@ export function isWriteSql(sql: string): boolean {
 
 type ControlledMeta = { mode: CutoverMode | null; raw: D1Database; pg: D1Database; conn: string };
 const controlledMeta = new WeakMap<object, ControlledMeta>();
-const GATE_TIMEOUT_MS = Number((globalThis as unknown as { CUTOVER_GATE_TIMEOUT_MS?: number }).CUTOVER_GATE_TIMEOUT_MS) || 300_000;
+const GATE_TIMEOUT_MS = Number((globalThis as unknown as { CUTOVER_GATE_TIMEOUT_MS?: number }).CUTOVER_GATE_TIMEOUT_MS) || 420_000;
 
 async function readModeFromD1(raw: D1Database): Promise<CutoverMode> {
   const row = await raw.prepare(`SELECT value FROM settings WHERE key = 'db_mode'`).first<{ value?: string }>();
@@ -273,7 +273,7 @@ async function targetFor(meta: ControlledMeta, write: boolean): Promise<D1Databa
     const started = Date.now();
     while (mode === 'gate') {
       if (Date.now() - started > GATE_TIMEOUT_MS) throw new Error('database cutover gate has been holding writes for too long; try again in a moment');
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      await new Promise((resolve) => setTimeout(resolve, 1000));
       mode = await readModeFromD1(meta.raw);
     }
   }
@@ -345,7 +345,7 @@ export async function waitWritable(env: HyperdriveEnv): Promise<boolean> {
   const started = Date.now();
   while ((await readModeFromD1(meta.raw)) === 'gate') {
     if (Date.now() - started > GATE_TIMEOUT_MS) return false;
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   return true;
 }

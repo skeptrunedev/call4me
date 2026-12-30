@@ -34,22 +34,34 @@ const PAGE_BYTES = FAST ? { min: 1024 * 1024, max: 4 * 1024 * 1024 } : { min: 25
 const FIRST_PAGE_ROWS = FAST ? 1000 : 100;
 const MAX_PAGE_ROWS = 5000;
 /** Gap between pages, so live requests always find the database free. */
-const PAUSE_MS = FAST ? 0 : 100;
+const PAUSE_MS = FAST ? 25 : 100;
 const ROWID = '__snapshot_rowid';
 
 const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
 async function api<T>(path: string, body?: unknown): Promise<{ result: T; bytes: number }> {
-  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(60_000),
-  });
-  const text = await response.text();
-  const data = JSON.parse(text) as { success: boolean; errors: unknown; result: T };
-  if (!response.ok || !data.success) throw new Error(`D1 ${path.split('/').at(-1)}: HTTP ${response.status}, ${JSON.stringify(data.errors)}`);
-  return { result: data.result, bytes: text.length };
+  let lastError = '';
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    try {
+      const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database${path}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(60_000),
+      });
+      const text = await response.text();
+      const data = JSON.parse(text) as { success: boolean; errors: unknown; result: T };
+      if (response.ok && data.success) return { result: data.result, bytes: text.length };
+      lastError = `HTTP ${response.status}, ${JSON.stringify(data.errors)}`;
+      if (response.status !== 429 && response.status < 500) break;
+    } catch (err) {
+      lastError = String(err);
+    }
+    const wait = Math.min(30_000, 2_000 * attempt);
+    console.warn(`D1 ${path.split('/').at(-1)}: ${lastError}; retrying in ${wait / 1000}s (attempt ${attempt}/6)`);
+    await sleep(wait);
+  }
+  throw new Error(`D1 ${path.split('/').at(-1)}: ${lastError}`);
 }
 
 const databaseName = values.database ?? 'callbay';

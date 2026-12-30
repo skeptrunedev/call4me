@@ -86,12 +86,18 @@ if (command === 'status') {
   const started = Date.now();
   console.log('closing write gate...');
   await setMode('gate');
-  await new Promise((r) => setTimeout(r, 2000));
-  run('scripts/d1-snapshot.ts', ['--fast', '--database', values.database!, '--out', out]);
-  run('scripts/pg-migrate.ts', ['--snapshot', snapshot, ...(values.url ? ['--url', values.url] : [])]);
-  run('scripts/pg-verify.ts', ['--snapshot', snapshot, ...(values.url ? ['--url', values.url] : [])]);
-  await setMode('pg');
-  console.log(`cutover complete in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  try {
+    await new Promise((r) => setTimeout(r, 2000));
+    run('scripts/d1-snapshot.ts', ['--fast', '--database', values.database!, '--out', out]);
+    run('scripts/pg-migrate.ts', ['--snapshot', snapshot, ...(values.url ? ['--url', values.url] : [])]);
+    run('scripts/pg-verify.ts', ['--snapshot', snapshot, ...(values.url ? ['--url', values.url] : [])]);
+    await setMode('pg');
+    console.log(`cutover complete in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  } catch (err) {
+    console.error('cutover failed before flip; releasing writes back to d1');
+    await setMode('d1');
+    throw err;
+  }
 } else {
   throw new Error(`unknown command ${command}`);
 }
