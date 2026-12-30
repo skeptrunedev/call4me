@@ -154,6 +154,7 @@ export function calls(db: D1Database) {
       // there's none we can ring, rather than reach the connect after a long hold and have nobody to patch in.
       let personPhone: string | null;
       let personName: string | null = null;
+      let ownPhone: string | null = null;
       if (input.connect_number?.trim()) {
         const p = checkDialable(input.connect_number);
         if (!p.ok) throw new CallError(`connect_number: ${p.reason}`);
@@ -163,10 +164,15 @@ export function calls(db: D1Database) {
         personName = input.connect_name?.trim() || onBehalfOf;
       } else {
         if (input.connect_name?.trim()) throw new CallError('connect_name: pass connect_number with it, the phone to ring them on', 422);
-        personPhone = await ringablePhone(db, account.id, (!forSomeoneElse && input.details?.phone?.trim()) || profile.phone);
+        ownPhone = ((!forSomeoneElse && input.details?.phone?.trim()) || profile.phone) ?? null;
+        personPhone = await ringablePhone(db, account.id, ownPhone);
       }
       if ((input.connect_when?.trim() || input.listen_in) && !personPhone) {
         const option = input.listen_in ? 'listen_in' : 'connect_when';
+        // They gave a phone we may not ring to join (its country): say why, or the agent asks them for the same number again.
+        const own = ownPhone?.trim() ? checkDialable(ownPhone) : null;
+        const refusal = own?.ok ? await joinRefusal(db, account.id, own, surface) : null;
+        if (refusal) throw new CallError(`${option}: ${refusal}`, 422);
         throw new CallError(
           `${option} rings the user's own phone, and there's no phone number for them we can ring. Ask the user for the number to ring them on and pass it as details.phone (or save it with call4me_save_profile if they want it reused), or pass connect_number for someone else to join instead. Place the call without ${option} only if the user says they won't join: businesses often make changes only with the account holder on the line, and with no phone the caller can't bring them on.`,
           422,
