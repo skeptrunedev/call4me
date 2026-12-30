@@ -126,7 +126,9 @@ export function accounts(db: D1Database) {
       if (current) return current;
       const key = newApiKey();
       const r = await db
-        .prepare(`UPDATE accounts SET key_hash = ?, key_prefix = ?, key_sealed = ? WHERE id = ? AND key_sealed IS ?`)
+        // IS NOT DISTINCT FROM, not SQLite's "IS ?": Postgres refuses a parameter after IS, which
+        // broke the account page for every account without a sealed key after the cutover (Dec 30).
+        .prepare(`UPDATE accounts SET key_hash = ?, key_prefix = ?, key_sealed = ? WHERE id = ? AND key_sealed IS NOT DISTINCT FROM ?`)
         .bind(await sha256Hex(key), keyHint(key), await sealKey(secret, key), accountId, row?.key_sealed ?? null)
         .run();
       return (r.meta.changes ?? 0) > 0 ? key : this.promptKey(accountId, secret);
