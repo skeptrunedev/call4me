@@ -50,6 +50,25 @@ Top destination countries in the trailing week, parsed from the called E.164 num
 - Outcomes marked done rose 28% (220 vs 172) and voicemail fell 31% (192 vs 280), while median billed call length dropped to 75 seconds from 92.5 seconds.
 - The top five accounts placed 31.9% of calls, down from 46.1% the prior week: a wider set of users made up the holiday week.
 
+
+## Big-data snapshot: December 2026 and all-time
+
+From the same December 30, 2026 snapshot, customer outbound calls only (eight internal/test accounts excluded):
+
+- **5,215 customer outbound calls in December** through December 30 at 8:25am PT, from **335 active accounts** and **182 accounts created in December**.
+- **12,117 outbound customer calls since September 28, 2026**, from **536 accounts**, totaling **31,658 billed minutes**. December alone accounted for 14,671 billed minutes.
+- Growth in monthly outbound calls: October 2,545 from 184 accounts; November 4,280 from 247 accounts; December 5,215 from 335 accounts.
+- December connection rate: 4,524 completed out of 5,215 (**86.7%**). Status breakdown: no answer 426, failed 146, busy 119.
+- Outcomes among December completed calls: partial 1,465 (32.4%), voicemail 1,021 (22.6%), done 776 (17.2%), not possible 541 (12.0%), call back later 487 (10.8%), no outcome 234 (5.2%).
+- December median billed call length: **93 seconds**.
+- December calls reached **46 countries**; **24.8% were outside the US and Canada**. Top countries after the US (3,713) and Canada (187): Spain 180, UAE 138, Thailand 124, Greece 106, Italy 94, Turkey 89, Japan 69, France 58, Switzerland 48, Germany 47, Israel 43, Singapore 38.
+- December categories: general 4,550; restaurant 243; medical 146; home service 104; dental 50; auto service 40; personal care 40; veterinary 26.
+- Top five accounts placed 31.4% of December calls.
+
+**Big-data headlines:** "AI phone calls more than doubled in three months: 2,545 in October to 5,215 in December" and "We analyzed 12,117 outbound AI phone calls from 536 accounts; 86.7% connected in December and one in four went outside the US and Canada."
+
+**Big-data caveats:** these are customer accounts on call4me, not a representative sample of the population; some high-volume accounts are concentrated (top five = 31.4% in December); outcome labels are generated summaries, not independently verified task successes; December runs through Dec 30 at 8:25am PT. Inbound calls (981 all-time) are excluded from the outbound totals above.
+
 ## Caveats
 
 - Trailing seven days ending Dec 30 at 8:25am PT; Dec 30 is partial.
