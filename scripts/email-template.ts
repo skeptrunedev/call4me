@@ -10,7 +10,7 @@
  * Add --local to use the local D1 instead of production. Bodies may use {addCredits} (the
  * account's add-credits link) and {host} (call4.me); anything else in braces is refused.
  */
-import { execFileSync } from 'node:child_process';
+import { opsQuery } from './ops-db';
 import { readFileSync } from 'node:fs';
 import { fill, PLACEHOLDERS, render, STEPS, unknownPlaceholders, type EmailTemplate } from '../src/server/services/drip';
 
@@ -48,8 +48,7 @@ export function parse(argv: string[]): Command | string {
 const sqlString = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 function d1<T>(sql: string, local: boolean): T[] {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', local ? '--local' : '--remote', '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-  return JSON.parse(out).at(-1).results as T[];
+  return opsQuery<T>(local ? '--local' : '--remote', sql);
 }
 
 function stored(key: string, local: boolean): (EmailTemplate & { updated_at: number }) | undefined {

@@ -14,8 +14,8 @@
  * what calls in progress hold is already out of it, and the check and the entry are one statement.
  * Prints the new balance.
  */
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { opsQuery } from './ops-db.mjs';
 
 const args = process.argv.slice(2);
 const where = args.includes('--local') ? '--local' : '--remote';
@@ -30,10 +30,7 @@ if (!email?.includes('@') || !Number.isInteger(cents) || cents <= 0 || cents > 1
 const note = noteWords.join(' ') || (take ? 'credits taken back by Nick' : 'credits from Nick');
 
 const sqlString = (s) => `'${s.replace(/'/g, "''")}'`;
-function d1(sql) {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', where, '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-  return JSON.parse(out)[0].results;
-}
+const d1 = (sql) => opsQuery(where, sql);
 
 const account = sqlString(email.trim().toLowerCase());
 // Same row accounts.ensure() makes for a purchase before sign-in.

@@ -9,7 +9,6 @@
  * Without --yes it only prints what it would do. With --yes it writes to Telnyx and then applies
  * the inbox rows to the database in one D1 file. Safe to rerun: existing sending inboxes are skipped.
  */
-import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { newId, now } from '../src/server/lib/ids';
 import { ACCOUNT_PAID_FOR_TEXTS, TEXT_NUMBER_ELIGIBLE } from '../src/server/lib/text-eligibility';
@@ -117,7 +116,7 @@ await mapLimit(todo, 8, async (row, index) => {
   if (existing) {
     sql.push(`UPDATE sms_inboxes SET profile_id = ${quote(profileId)}, sending = ${assigned ? 1 : existing.sending} WHERE id = ${quote(existing.id)};`);
   } else {
-    sql.push(`INSERT INTO sms_inboxes (id, number_id, profile_id, enabled_at, sending) VALUES (${quote(newId())}, ${quote(row.id)}, ${quote(profileId)}, ${stamp}, ${assigned ? 1 : 0}) ON CONFLICT(number_id) DO UPDATE SET profile_id = excluded.profile_id, sending = MAX(sms_inboxes.sending, excluded.sending);`);
+    sql.push(`INSERT INTO sms_inboxes (id, number_id, profile_id, enabled_at, sending) VALUES (${quote(newId())}, ${quote(row.id)}, ${quote(profileId)}, ${stamp}, ${assigned ? 1 : 0}) ON CONFLICT(number_id) DO UPDATE SET profile_id = excluded.profile_id, sending = CASE WHEN sms_inboxes.sending > excluded.sending THEN sms_inboxes.sending ELSE excluded.sending END;`);
   }
   ready++;
   if (assigned) sending++;
@@ -125,10 +124,6 @@ await mapLimit(todo, 8, async (row, index) => {
 });
 
 if (sql.length) {
-  const target = staging ? ['callbay-staging', '-c', 'wrangler.staging.jsonc'] : ['callbay'];
-  const file = '/tmp/opencode/texts-enable.sql';
-  writeFileSync(file, sql.join('\n') + '\n');
-  execFileSync('npx', ['wrangler', 'd1', 'execute', ...target, local ? '--local' : '--remote', '--file', file], { stdio: 'inherit' });
-  rmSync(file, { force: true });
+  await (db as D1Database & { exec: (sql: string) => Promise<void> }).exec(sql.join('\n') + '\n');
 }
 console.log(JSON.stringify({ eligible: numbers.length, provisioned: ready, sending, receiveOnly: ready - sending, campaignPending: pending, failed }));

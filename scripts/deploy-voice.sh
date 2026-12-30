@@ -41,7 +41,7 @@ if [ "$live" = "$build" ]; then
 fi
 echo "voice worker $live -> $build"
 
-d1() { npx wrangler d1 execute callbay --remote --json --command "$1"; }
+d1() { printf '%s' "$1" | npx tsx scripts/ops-query.ts --remote; }
 active() {
   # A queued call with no carrier call after NEVER_DIALED_SECONDS never dialed (its request
   # ended; the cron fails it, services/dialer.ts failNeverDialed), so it isn't live. Nor is one
@@ -50,7 +50,7 @@ active() {
   # The carrier kept call_fy0xpa05is539pzm (Dec 15) alive an hour past its ring with no answer or
   # hangup, and its row held this deploy, and the site deploy behind it, for the full wait: the
   # sweep that ends it ships with the site.
-  d1 "SELECT COUNT(*) AS n FROM calls WHERE status IN ('queued','dialing','in_progress') AND created_at > (unixepoch() - $STALE_SECONDS) * 1000 AND NOT (status = 'queued' AND telnyx_call_control_id IS NULL AND created_at < (unixepoch() - $NEVER_DIALED_SECONDS) * 1000) AND NOT (status = 'dialing' AND created_at < (unixepoch() - $LOST_SECONDS) * 1000)" | jq -r '.[0].results[0].n'
+  d1 "SELECT COUNT(*) AS n FROM calls WHERE status IN ('queued','dialing','in_progress') AND created_at > (unixepoch() - $STALE_SECONDS) * 1000 AND NOT (status = 'queued' AND telnyx_call_control_id IS NULL AND created_at < (unixepoch() - $NEVER_DIALED_SECONDS) * 1000) AND NOT (status = 'dialing' AND created_at < (unixepoch() - $LOST_SECONDS) * 1000)" | jq -r '.[0].n'
 }
 lock() { d1 "INSERT INTO voice_deploys (id, locked_until) VALUES (1, (unixepoch() + $1) * 1000) ON CONFLICT (id) DO UPDATE SET locked_until = excluded.locked_until" >/dev/null; }
 

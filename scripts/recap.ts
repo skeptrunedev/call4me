@@ -8,7 +8,7 @@
  * Needs OPENAI_API_KEY in the environment (BACK_OFFICE_MODEL too, if the Worker sets one).
  * Refuses a call that already has an outcome.
  */
-import { execFileSync } from 'node:child_process';
+import { opsQuery } from './ops-db';
 import type { Brief, CallRow, TranscriptLine } from '../src/server/services/calls';
 import { summarizeCall, summaryPrompt } from '../src/server/services/summary';
 
@@ -26,8 +26,7 @@ if (!process.env.OPENAI_API_KEY) {
 
 const sqlString = (s: string) => `'${s.replace(/'/g, "''")}'`;
 function d1<T>(sql: string): T[] {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', where, '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-  return JSON.parse(out)[0].results as T[];
+  return opsQuery<T>(where as '--local' | '--remote', sql);
 }
 
 const [row] = d1<CallRow>(`SELECT * FROM calls WHERE id = ${sqlString(callId)}`);

@@ -7,7 +7,7 @@
  *
  *   npm run forget-cards -- <email>
  */
-import { execFileSync } from 'node:child_process';
+import { opsQuery } from './ops-db.mjs';
 
 const [email, ...rest] = process.argv.slice(2);
 if (!email?.includes('@') || rest.length) {
@@ -21,11 +21,7 @@ if (!secret) {
 }
 
 const sqlString = (s) => `'${s.replace(/'/g, "''")}'`;
-const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', '--remote', '--json', '--command', `SELECT id FROM accounts WHERE email = ${sqlString(email.trim().toLowerCase())}`], {
-  encoding: 'utf8',
-  stdio: ['ignore', 'pipe', 'inherit'],
-});
-const [found] = JSON.parse(out)[0].results;
+const [found] = opsQuery('--remote', `SELECT id FROM accounts WHERE email = ${sqlString(email.trim().toLowerCase())}`);
 if (!found) {
   console.error(`no account for ${email}`);
   process.exit(1);

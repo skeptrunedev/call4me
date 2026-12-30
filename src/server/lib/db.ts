@@ -50,7 +50,13 @@ export function translateSql(sql: string, argsCount: number): string {
     `((($1)::jsonb ->> '$2'))`,
   );
   out = out.replace(/SELECT\s+value\s+FROM\s+json_each\(\s*([^()]+?)\s*\)/gi, (_m, expr: string) => `SELECT jsonb_array_elements_text((${expr})::jsonb) AS value`);
+  out = out.replace(/\bjson_each\s*\(\s*([^()]+?)\s*\)/gi, (_m, expr: string) => `jsonb_array_elements_text((${expr})::jsonb)`);
   out = out.replace(/date\(\s*created_at\s*\/\s*1000\s*,\s*'unixepoch'\s*\)/gi, `to_char(to_timestamp(created_at / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD')`);
+  // SQLite helpers still used by ops scripts and the signup watcher.
+  out = out.replace(/\binstr\s*\(/gi, 'strpos(');
+  out = out.replace(/\bunixepoch\s*\(\s*\)/gi, 'floor(extract(epoch FROM now()))::bigint');
+  out = out.replace(/\bMAX\s*\(\s*0\s*,/gi, 'GREATEST(0,');
+  out = out.replace(/\bMIN\s*\(\s*0\s*,/gi, 'LEAST(0,');
 
   // SQLite INSERT OR IGNORE -> Postgres INSERT ... ON CONFLICT DO NOTHING.
   if (/\bINSERT\s+OR\s+IGNORE\s+INTO\b/i.test(out)) {
@@ -204,7 +210,7 @@ export function postgresDatabase(source: string | Pool): D1Database {
       }),
     exec: async (sql) => {
       await run(async (c) => {
-        await c.query(sql);
+        await c.query(translateSql(sql, 0));
       });
     },
   };

@@ -15,7 +15,7 @@
  * (straight to Stripe Checkout, never expires) for the offer email: production signs it, as only it
  * holds the signing secret, for CALL4ME_OPS_SECRET (its OPS_SECRET; routes/public.tsx /ops/add-link).
  */
-import { execFileSync } from 'node:child_process';
+import { opsQuery } from './ops-db.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -35,10 +35,7 @@ if (!email?.includes('@') || (percent !== null && (off || !Number.isInteger(perc
 }
 
 const sqlString = (s) => `'${s.replace(/'/g, "''")}'`;
-function d1(sql) {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', where, '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-  return JSON.parse(out)[0].results;
-}
+const d1 = (sql) => opsQuery(where, sql);
 
 const [found] = d1(`SELECT id FROM accounts WHERE email = ${sqlString(email.trim().toLowerCase())}`);
 if (!found) {

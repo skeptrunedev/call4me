@@ -11,7 +11,7 @@
  * Refuses an account that paid or holds a phone number: payment records are kept for tax, and a
  * number has to be released at Telnyx first. Call recordings stay with Telnyx (see /privacy).
  */
-import { execFileSync } from 'node:child_process';
+import { opsQuery } from './ops-db.mjs';
 
 const args = process.argv.slice(2);
 const where = args.includes('--local') ? '--local' : '--remote';
@@ -24,10 +24,7 @@ if (!rawEmail?.includes('@')) {
 const email = rawEmail.trim().toLowerCase();
 
 const sqlString = (s) => `'${s.replace(/'/g, "''")}'`;
-function d1(sql) {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', where, '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-  return JSON.parse(out).at(-1).results;
-}
+const d1 = (sql) => opsQuery(where, sql);
 
 const [account] = d1(`SELECT id, user_id FROM accounts WHERE email = ${sqlString(email)}`);
 const [user] = d1(`SELECT id FROM "user" WHERE lower(email) = ${sqlString(email)}`);

@@ -15,9 +15,9 @@
   // Production cutover (docs/postgres-cutover.md): uncomment at cutover prep so the Worker can
   // follow settings.db_mode (default d1) before flipping to Postgres. Voice only maps traffic
   // when no call is up (scripts/deploy-voice.sh).
-  // "hyperdrive": [
-  //   { "binding": "HYPERDRIVE", "id": "5e42cc682a0741879ba77a0706270461" }
-  // ],
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "5e42cc682a0741879ba77a0706270461" }
+  ],
   "durable_objects": {
     "bindings": [{ "name": "VOICE_SESSION", "class_name": "VoiceSession" }]
   },
@@ -28,6 +28,7 @@
   // Secrets: OPENAI_API_KEY, TELNYX_API_KEY, TELNYX_CONNECTION_ID and
   // STREAM_SECRET (the same value as the site's, which signs the stream URLs).
   "vars": {
+    "CUTOVER_CONTROL": "1",
     "VOICE_MODEL": "gpt-live-1.1",
     "BACK_OFFICE_MODEL": "gpt-5.5"
   },

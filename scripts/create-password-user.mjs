@@ -10,9 +10,9 @@
  * same email sets a new password. The call4me account is opened under the email right away, so
  * `npm run grant` works before the first sign-in, which adopts it.
  */
-import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
+import { opsQuery } from './ops-db.mjs';
 
 const args = process.argv.slice(2);
 const where = args.includes('--local') ? '--local' : '--remote';
@@ -25,10 +25,7 @@ if (!email?.includes('@') || !name) {
 }
 
 const sqlString = (s) => `'${s.replace(/'/g, "''")}'`;
-function d1(sql) {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', where, '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-  return JSON.parse(out)[0].results;
-}
+const d1 = (sql) => opsQuery(where, sql);
 
 const password = randomBytes(18).toString('base64url');
 const hash = await hashPassword(password);
@@ -37,7 +34,7 @@ const at = sqlString(new Date().toISOString());
 let [user] = d1(`SELECT id FROM "user" WHERE email = ${sqlString(email)}`);
 if (!user) {
   user = { id: randomUUID() };
-  d1(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES (${sqlString(user.id)}, ${sqlString(name)}, ${sqlString(email)}, 1, ${at}, ${at})`);
+  d1(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES (${sqlString(user.id)}, ${sqlString(name)}, ${sqlString(email)}, TRUE, ${at}, ${at})`);
 }
 const [credential] = d1(`SELECT id FROM "account" WHERE userId = ${sqlString(user.id)} AND providerId = 'credential'`);
 if (credential) d1(`UPDATE "account" SET password = ${sqlString(hash)}, updatedAt = ${at} WHERE id = ${sqlString(credential.id)}`);

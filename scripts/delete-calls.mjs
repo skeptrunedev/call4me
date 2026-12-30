@@ -13,8 +13,8 @@
  *
  * Refuses a call that isn't the account's or hasn't ended.
  */
-import { execFileSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { opsQuery } from './ops-db.mjs';
 
 const args = process.argv.slice(2);
 const where = args.includes('--local') ? '--local' : '--remote';
@@ -27,10 +27,7 @@ if (!rawEmail?.includes('@') || !ids.length || ids.some((id) => !/^call_[a-z0-9]
 const email = rawEmail.trim().toLowerCase();
 
 const sqlString = (s) => `'${s.replace(/'/g, "''")}'`;
-function d1(sql) {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', where, '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-  return JSON.parse(out).at(-1).results;
-}
+const d1 = (sql) => opsQuery(where, sql);
 const pt = (ms) => new Date(ms).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short' }) + ' PT';
 
 const [account] = d1(`SELECT id FROM accounts WHERE email = ${sqlString(email)}`);

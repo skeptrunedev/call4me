@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { opsQuery } from './ops-db.mjs';
 
 /** Blocks for ms. The tracker's D1 calls are synchronous, like the wrangler process each one waits on. */
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -18,7 +18,7 @@ const why = (error) => {
  * check no longer ends a wave halfway through.
  */
 export function outreachD1({ where = '--remote', exec = execFileSync, wait = pause, warn = console.error, retryDelays = [5_000, 15_000, 45_000] } = {}) {
-  const run = (statement) => JSON.parse(exec('npx', ['wrangler', 'd1', 'execute', 'callbay', where, '--json', '--command', statement], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }))[0].results;
+  const run = (statement) => opsQuery(where, statement);
   return {
     write: run,
     read(statement) {

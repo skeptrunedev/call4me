@@ -12,9 +12,9 @@
  * The ids file holds call ids (call_...), one per line or as a JSON array. --create opens the
  * receiving account the way a purchase before sign-in does: its first sign-in with that email adopts it.
  */
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { opsQuery } from './ops-db.mjs';
 
 const args = process.argv.slice(2);
 const where = args.includes('--local') ? '--local' : '--remote';
@@ -34,10 +34,7 @@ if (!ids.length || ids.some((id) => !/^call_[a-z0-9]+$/.test(id))) {
 }
 
 const sqlString = (s) => `'${s.replace(/'/g, "''")}'`;
-function d1(sql) {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', where, '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-  return JSON.parse(out).at(-1).results;
-}
+const d1 = (sql) => opsQuery(where, sql);
 const accountId = (email) => d1(`SELECT id FROM accounts WHERE email = ${sqlString(email.toLowerCase())}`)[0]?.id;
 const balance = (id) => d1(`SELECT COALESCE(SUM(amount_cents), 0) AS b FROM ledger WHERE account_id = ${sqlString(id)}`)[0].b;
 const dollars = (cents) => `$${(cents / 100).toFixed(2)}`;

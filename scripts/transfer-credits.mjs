@@ -8,8 +8,8 @@
  *
  * Refuses to take more than the source account's balance. Prints both new balances.
  */
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { opsQuery } from './ops-db.mjs';
 
 const args = process.argv.slice(2);
 const where = args.includes('--local') ? '--local' : '--remote';
@@ -22,10 +22,7 @@ if (!fromEmail?.includes('@') || !toEmail?.includes('@') || !Number.isInteger(ce
 const note = noteWords.join(' ') || 'credits moved by Nick';
 
 const sqlString = (s) => `'${s.replace(/'/g, "''")}'`;
-function d1(sql) {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', where, '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-  return JSON.parse(out).at(-1).results;
-}
+const d1 = (sql) => opsQuery(where, sql);
 
 function account(email) {
   const [found] = d1(`SELECT id FROM accounts WHERE email = ${sqlString(email.trim().toLowerCase())}`);

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Pull daily campaign/ad spend from Reddit Ads API v3 into reddit_ad_spend. */
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -53,8 +54,9 @@ const dir = mkdtempSync(join(tmpdir(), 'call4me-reddit-spend-'));
 const file = join(dir, 'spend.sql');
 try {
   writeFileSync(file, `${statements.join('\n')}\n`, { mode: 0o600 });
-  execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', remote ? '--remote' : '--local', '--file', file], { stdio: 'inherit' });
-  console.log(`Synced ${statements.length} Reddit spend rows (${remote ? 'remote' : 'local'} D1).`);
+  const queryScript = fileURLToPath(new URL('./ops-query.ts', import.meta.url));
+  execFileSync('npx', ['tsx', queryScript, ...(remote ? [] : ['--local'])], { input: statements.join('\n'), encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] });
+  console.log(`Synced ${statements.length} Reddit spend rows (${remote ? 'production' : 'local'}).`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

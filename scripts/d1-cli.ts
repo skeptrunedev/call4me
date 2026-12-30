@@ -6,7 +6,9 @@
  * outside its placeholders, which is what makes this safe.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { Pool } from 'pg';
 import { postgresDatabase } from '../src/server/lib/db';
@@ -35,25 +37,70 @@ function bindAll(sql: string, args: unknown[]): string {
 /** Production's database, or staging's (wrangler.staging.jsonc: its own D1, Telnyx app and test number). */
 export type Deployment = 'production' | 'staging';
 
+function loadDatabaseUrl(deployment: Deployment): string | undefined {
+  const fromEnv = deployment === 'staging'
+    ? process.env.STAGING_DATABASE_URL ?? process.env.DATABASE_URL
+    : process.env.PRODUCTION_DATABASE_URL ?? process.env.DATABASE_URL;
+  if (fromEnv?.startsWith('postgres')) return fromEnv;
+  const file = `${process.env.HOME ?? ''}/.config/callbay/${deployment === 'staging' ? 'pg-staging.env' : 'pg-prod.env'}`;
+  if (existsSync(file)) {
+    const line = readFileSync(file, 'utf8').split('\n').find((l) => l.trim().startsWith('DATABASE_URL='));
+    const value = line?.slice(line.indexOf('=') + 1).trim().replace(/^['"]|['"]$/g, '');
+    if (value?.startsWith('postgres')) return value;
+  }
+  return undefined;
+}
+
+function wranglerQuery(target: string[], where: string, sql: string): { results: unknown[]; meta?: { changes?: number } } {
+  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', ...target, where, '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+  return JSON.parse(out)[0] as { results: unknown[]; meta?: { changes?: number } };
+}
+
+function productionMode(): 'd1' | 'gate' | 'pg' {
+  const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  const started = Date.now();
+  for (;;) {
+    const row = wranglerQuery(['callbay'], '--remote', `SELECT value FROM settings WHERE key = 'db_mode'`).results[0] as { value?: string } | undefined;
+    const mode = row?.value ?? 'd1';
+    if (mode === 'pg' || mode === 'd1') return mode;
+    // During the cutover gate, ops scripts and watchers wait for the flip rather than writing to D1.
+    if (Date.now() - started > 300_000) throw new Error('production database cutover gate is still closed; try again after the flip');
+    sleep(1000);
+  }
+}
+
 export function cliD1(where: '--remote' | '--local' = '--remote', deployment: Deployment = 'production'): D1Database {
-  // Staging now runs on PlanetScale Postgres behind Hyperdrive; local scripts can point at it with
-  // STAGING_DATABASE_URL (or DATABASE_URL) while production remains on D1 until cutover.
-  if (deployment === 'staging' && where === '--remote') {
-    const url = process.env.STAGING_DATABASE_URL ?? process.env.DATABASE_URL;
-    if (url?.startsWith('postgres')) return postgresDatabase(new Pool({ connectionString: url }));
+  if (where === '--remote') {
+    const mode = deployment === 'production' ? productionMode() : (loadDatabaseUrl('staging') ? 'pg' : 'd1');
+    if (mode === 'pg') {
+      const url = loadDatabaseUrl(deployment);
+      if (!url) throw new Error(`${deployment} uses Postgres; set ${deployment === 'staging' ? 'STAGING_DATABASE_URL' : 'PRODUCTION_DATABASE_URL'} or put DATABASE_URL in ~/.config/callbay/pg-${deployment === 'staging' ? 'staging' : 'prod'}.env`);
+      return postgresDatabase(new Pool({ connectionString: url, allowExitOnIdle: true }));
+    }
   }
   const target = deployment === 'staging' ? ['callbay-staging', '-c', 'wrangler.staging.jsonc'] : ['callbay'];
-  const execute = (sql: string) => {
-    const out = execFileSync('npx', ['wrangler', 'd1', 'execute', ...target, where, '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-    return JSON.parse(out)[0] as { results: unknown[]; meta?: { changes?: number } };
-  };
+  const execute = (sql: string) => wranglerQuery(target, where, sql);
   const statement = (sql: string, args: unknown[] = []) => ({
     bind: (...next: unknown[]) => statement(sql, next),
     first: async <T>() => (execute(bindAll(sql, args)).results[0] as T) ?? null,
     all: async <T>() => ({ results: execute(bindAll(sql, args)).results as T[] }),
     run: async () => ({ meta: { changes: execute(bindAll(sql, args)).meta?.changes ?? 0 } }),
   });
-  return { prepare: (sql: string) => statement(sql) } as unknown as D1Database;
+  const exec = async (sql: string) => {
+    if (sql.length <= 50_000) { execute(sql); return; }
+    const dir = mkdtempSync(join(tmpdir(), 'call4me-d1-'));
+    const file = join(dir, 'query.sql');
+    try {
+      writeFileSync(file, sql, { mode: 0o600 });
+      execFileSync('npx', ['wrangler', 'd1', 'execute', ...target, where, '--file', file], { stdio: 'inherit' });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  return {
+    prepare: (sql: string) => statement(sql),
+    exec,
+  } as unknown as D1Database;
 }
 
 /** Where npm run d1:snapshot writes, and where reports look for it. */

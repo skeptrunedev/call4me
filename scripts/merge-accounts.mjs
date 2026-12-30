@@ -12,7 +12,7 @@
  * comes along as an extra one at no monthly cost. Monthly reloads keep billing as they were and
  * credit the account that stays. The merged account's API key stops working.
  */
-import { execFileSync } from 'node:child_process';
+import { opsQuery } from './ops-db.mjs';
 
 const args = process.argv.slice(2);
 const where = args.includes('--local') ? '--local' : '--remote';
@@ -24,10 +24,7 @@ if (!fromEmail?.includes('@') || !intoEmail?.includes('@') || fromEmail === into
 }
 
 const sqlString = (s) => `'${s.replace(/'/g, "''")}'`;
-function d1(sql) {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'callbay', where, '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-  return JSON.parse(out).at(-1).results;
-}
+const d1 = (sql) => opsQuery(where, sql);
 
 function account(email) {
   const [found] = d1(`SELECT id, user_id FROM accounts WHERE email = ${sqlString(email)}`);
@@ -60,8 +57,15 @@ const statements = [
   // An account has one free number: the merged one's comes along as an extra that never renews or bills.
   `UPDATE numbers SET included = 0, monthly_cents = 0, paid_through = NULL WHERE account_id = ${f} AND included = 1 AND EXISTS (SELECT 1 FROM numbers WHERE account_id = ${i} AND included = 1)`,
   `UPDATE numbers SET account_id = ${i} WHERE account_id = ${f}`,
-  ...oneEach.flatMap((t) => [`UPDATE OR IGNORE ${t} SET account_id = ${i} WHERE account_id = ${f}`, `DELETE FROM ${t} WHERE account_id = ${f}`]),
-  `UPDATE accounts SET stripe_customer_id = COALESCE(stripe_customer_id, (SELECT stripe_customer_id FROM accounts WHERE id = ${f})), sales_calls = MAX(sales_calls, (SELECT sales_calls FROM accounts WHERE id = ${f})), unmetered = MAX(unmetered, (SELECT unmetered FROM accounts WHERE id = ${f})) WHERE id = ${i}`,
+  ...oneEach.flatMap((t) => [
+    t === 'drip_sends'
+      ? `UPDATE drip_sends SET account_id = ${i} WHERE account_id = ${f} AND NOT EXISTS (SELECT 1 FROM drip_sends x WHERE x.account_id = ${i} AND x.step = drip_sends.step)`
+      : ['profiles', 'supporters', 'signup_notices'].includes(t)
+        ? `UPDATE ${t} SET account_id = ${i} WHERE account_id = ${f} AND NOT EXISTS (SELECT 1 FROM ${t} x WHERE x.account_id = ${i})`
+        : `UPDATE ${t} SET account_id = ${i} WHERE account_id = ${f}`,
+    `DELETE FROM ${t} WHERE account_id = ${f}`,
+  ]),
+  `UPDATE accounts SET stripe_customer_id = COALESCE(stripe_customer_id, (SELECT stripe_customer_id FROM accounts WHERE id = ${f})), CASE WHEN sales_calls > (SELECT sales_calls FROM accounts WHERE id = ${f}) THEN sales_calls ELSE (SELECT sales_calls FROM accounts WHERE id = ${f}) END, unmetered = CASE WHEN unmetered > (SELECT unmetered FROM accounts WHERE id = ${f}) THEN unmetered ELSE (SELECT unmetered FROM accounts WHERE id = ${f}) END WHERE id = ${i}`,
   // Working auto top-up settings come along, card included, unless the one that stays has its own (as services/auto-topups.ts moveStatement).
   `UPDATE accounts SET auto_topup_cents = f.auto_topup_cents, auto_topup_below_cents = f.auto_topup_below_cents, auto_topup_payment_method = f.auto_topup_payment_method, auto_topup_card = f.auto_topup_card, auto_topup_customer_id = COALESCE(f.auto_topup_customer_id, f.stripe_customer_id), auto_topup_error = NULL FROM accounts f WHERE f.id = ${f} AND f.auto_topup_cents IS NOT NULL AND f.auto_topup_payment_method IS NOT NULL AND f.auto_topup_error IS NULL AND accounts.id = ${i} AND NOT (accounts.auto_topup_cents IS NOT NULL AND accounts.auto_topup_payment_method IS NOT NULL AND accounts.auto_topup_error IS NULL)`,
   `DELETE FROM accounts WHERE id = ${f}`,
