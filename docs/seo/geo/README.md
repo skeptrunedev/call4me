@@ -1,6 +1,6 @@
 # AEO: how we measure and what we do about it
 
-Updated November 30, 2026. This replaces the ad-hoc "run geo:check sometimes" habit with a scored,
+Updated December 30, 2026. This replaces the ad-hoc "run geo:check sometimes" habit with a scored,
 repeatable audit, following the OpenAEO method (MIT, [wespreadjam/openaeo](https://github.com/wespreadjam/openaeo)):
 `knowledge/method` and `knowledge/playbooks` there are the reference for every rule below.
 
@@ -48,29 +48,35 @@ growth is.
 
 In Jam's audits, when an answer cited a third-party page that named the brand, the brand was named in
 a median 25% of answers; when it did not, 0.6%. Independent publishers supplied about half of all
-citations in unbranded answers; the audited company's own site about 1%. Ours is already an outlier
-at 30 of 56 answers citing call4.me and still only 36% naming us, which is the other half of the
-problem: we are read and then left out.
+citations in unbranded answers; the audited company's own site about 1%. In the December 21 rerun, 17 of 56 answers cited call4.me and 17 named us (30%). Five more were
+retrieved but not named, and our own site remains the entry point most answers read before leaving
+the name out.
 
-## Registry and directory status (checked November 30, 2026)
+## Registry and directory status (checked December 30, 2026)
 
 Being findable by an agent that is told "you can make phone calls" is half of the agent cohort. Current state, verified by request:
 
 | Directory | Status |
 | --- | --- |
-| Official MCP registry | listed and active: `io.github.skeptrunedev/call4me`, published 2026-10-01 |
-| Glama | listed: `glama.ai/mcp/servers/skeptrunedev/call4me` |
-| mcp.so | listed: `mcp.so/server/call4me` |
-| punkpeye/awesome-mcp-servers (feeds mcpservers.org and several AI indexes) | PR #17525 adds one line to `communication`. It was stuck for five weeks because the branch had been force-pushed while the PR still pointed at the dead commit, and because the push went to `skeptrunedev/awesome-mcp-servers` when the PR's head fork is `skeptrunedev/awesome-mcp-servers-2`. Both fixed on November 30: rebased onto `main`, pushed to the head fork, entry correct, checks pass, MERGEABLE/CLEAN, and reopened. The repo README now links back to the Glama listing, which is what the maintainer prioritizes. |
-| punkpeye/awesome-remote-mcp-servers | PR #2843 was conflicted and had landed in `aggregators`; rebased and moved into `communication` next to the other phone-calling servers. MERGEABLE/CLEAN, reopened. |
-| cline/marketplace | PR #258 is correct and MERGEABLE, waiting on human review only (`REVIEW_REQUIRED`). |
-| monid-ai/monid | PR #147 was CONFLICTING; rebased onto current `main` with the three call4me ids merged into the current `connectors/ids.lock.json`. MERGEABLE, waiting on review. |
-| superdesigndev/treg | PR #1049 was CONFLICTING and the unit allowlist had moved to `schema/base.py`; rebased, `phone` capability, `minute` unit and the `CALL4ME` provider re-applied to current files. MERGEABLE, waiting on review. |
-| Smithery | **not listed.** `registry.smithery.ai` has no entry, and the publish CLI needs a TTY, so listing means claiming it in a browser. |
-| PulseMCP | not confirmed; their v0beta API is sunsetting and the site blocks plain requests. They crawl GitHub, so the awesome-list PR is the route in. |
-| There's An AI For That, Product Hunt | not checked: both block plain requests (403). Worth an hour in a browser. |
+| Official MCP registry | listed and active: `io.github.skeptrunedev/call4me`, latest 1.1.2 (published 2026-10-01, updated 2026-10-24) |
+| Glama | live: `glama.ai/mcp/servers/skeptrunedev/call4me` |
+| mcp.so | live: `mcp.so/servers/call4me` |
+| ChatGPT Plugins | live: `chatgpt.com/plugins/plugin_asdk_app_6abdec89d46c81919cda058ca9f62cb8` (page title `call4me | ChatGPT Plugins`) |
+| Claude Connectors and Plugins directory | **not listed.** Public marketplace search for call4me returns no result; check `claude.ai/directory/manage` and use `claude-directory-submission-2026-11-05.md` |
+| Product Hunt | live: `producthunt.com/products/call4me` |
+| punkpeye/awesome-mcp-servers (feeds mcpservers.org and several AI indexes) | PR #17525 adds one line to `communication`. Rebased onto `main` and pushed to the head fork `skeptrunedev/awesome-mcp-servers-2` on November 30; MERGEABLE/CLEAN, reopened, still open awaiting maintainer as of December 30. The repo README links back to the Glama listing, which is what the maintainer prioritizes. |
+| punkpeye/awesome-remote-mcp-servers | PR #2843 is in `communication` next to the other phone-calling servers. MERGEABLE/CLEAN, reopened, still open awaiting maintainer as of December 30. |
+| cline/marketplace | PR #258 open, MERGEABLE, waiting on human review (`REVIEW_REQUIRED`). |
+| monid-ai/monid | PR #147 open, MERGEABLE, blocked on review (`connectors/ids.lock.json` includes the three call4me ids). |
+| superdesigndev/treg | PR #1049 open, MERGEABLE, waiting on review (`phone` capability, `minute` unit, `CALL4ME` provider). |
+| Smithery | **not listed.** Checked December 30: `smithery.ai/servers/skeptrune/call4me` returns 404 and search shows 0 servers. Smithery shut down its proxy October 31 and is now a public registry powered by Arcade; re-list or claim it there. |
+| PulseMCP | **not listed.** Checked December 30: site search for call4me returns 0 servers. They crawl GitHub, so the awesome-list PR is the route in. |
+| There's An AI For That | **not listed.** Checked December 30: `/ai/call4me/` returns 404. |
 | wong2/awesome-mcp-servers, appcypher/awesome-mcp-servers | **do not accept pull requests.** Both report `has_pull_requests: false` from the API, so a branch can be pushed and no PR can be opened; the `/pulls` page still answers 200 in a browser, which is what makes this look like a bug. Don't retry them. |
-| AITeamGuide | listed, but as a **basic** listing that says our prices are unverified, and this is the page ChatGPT cites for "is call4me legit". Verified details were sent to `hello@aiteamguide.com` on November 30; the listing is now in `sameAs` on every page. |
+| AITeamGuide | live at `aiteamguide.com/agents/call4me/`, checked December 30, still a **Basic listing · details being verified**. Verified details were sent to `hello@aiteamguide.com` on November 30; the listing is in `sameAs` on every page. |
+| AllMCPs | live and corrected: Claude custom-connector setup and ChatGPT plugin instructions are separated, and the plugin limitations are listed. |
+| Electra Index | live but still stale as of December 30: labels call4me "Answer support phone calls" and mentions outbound sales. Feedback form was submitted; check again later. |
+| Other live listings | mcp.tc/i/call4me, connectorcrew.com/directory/call4me, hermesagent.com/marketplace/call4me, mcpservers.org (also seen in backlinks). |
 | modelcontextprotocol/servers | nothing to add: the README dropped its community list and points at the official registry, where we are listed. |
 
 A push only updates a PR when it lands in the fork the PR was opened from, and that fork is not always the one with the obvious name (`-1` and `-2` suffix copies exist). Check `gh pr view <n> --json headRepository` before pushing, or the branch you "fixed" is a different repo from the one the maintainer is looking at.
@@ -98,10 +104,10 @@ tool-built number, ours included: the API and the consumer app are different pro
   twice before shipping anything if the decision depends on a small difference.
 
 The November 30 baseline is `scratch/geo/baseline-2026-11-30.json` (regenerate with `npm run
-geo:check`). The rerun that judges the November 30 fixes is due between December 14 and December 28,
-with the same prompt set fingerprint `082e798a27d51e7d`. Anything measured sooner is a first signal,
-not a result: an n=1 post-deploy spot check is saved as `scratch/geo/post-fix-2026-11-30.json` and is
-only there to see whether the new pages are being retrieved at all.
+geo:check`). The December 21 rerun on the same prompt set fingerprint `082e798a27d51e7d` is recorded
+in `report-2026-12-21.md` and `scratch/geo/rerun-2026-12-21.json`; the next rerun is due mid-January
+2027. An n=1 post-deploy spot check is saved as `scratch/geo/post-fix-2026-11-30.json` and is only
+there to see whether new pages are being retrieved at all.
 
 ## The 13 findings, and which ones apply to us
 
@@ -115,7 +121,7 @@ From `knowledge/playbooks/common-findings-checklist.md` (29 companies). The ones
 | 4 | Most answers to buyer-words questions name no product at all | **Yes**, 6 of 56, mostly "can an AI call" questions |
 | 6 | Missing from the third-party pages AI cites | **Yes**, the biggest single gap: `scratch/geo/third-party-targets.md` |
 | 7 | Cited but not named: engines read your page and leave your name out | **Yes**, 4 AEO answers and all 8 local answers |
-| 12 | Not listed in the directories or registries your category uses | Partly: MCP registries are done, consumer "best AI calling app" roundups are not |
+| 12 | Not listed in the directories or registries your category uses | Partly: official MCP registry, Glama, mcp.so, ChatGPT Plugins and Product Hunt are live; Claude's directory, PulseMCP, Smithery and There's An AI For That are not; consumer "best AI calling app" roundups are missing |
 
 ## Reports
 

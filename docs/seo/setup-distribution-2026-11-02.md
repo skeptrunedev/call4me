@@ -98,3 +98,7 @@ message is submitted and the resulting public page is checked.
 ## Update, November 5
 
 Glama and AllMCPs picked up the corrected README without any request, so neither needs an edit. Electra still showed the wrong tasks, so its "Info is outdated" report was filed with the proposed summary. It re-checks the official source itself, so check the page again later.
+
+## Update, December 30
+
+Checked again: Glama and AllMCPs show the corrected instructions, and AITeamGuide is live at `https://aiteamguide.com/agents/call4me/` (still a Basic listing, details being verified). Electra Index still shows the old labels ("Answer support phone calls" and outbound sales), so its correction is still pending.

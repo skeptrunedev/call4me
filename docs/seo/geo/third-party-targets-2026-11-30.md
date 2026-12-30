@@ -3,13 +3,15 @@
 Built 2026-11-30 from 5 saved runs in `scratch/geo`: 4764 third-party URLs, 120 fetched.
 `cited` is answers that cited the page; `surfaced` is answers whose search results included it. A page we could not read is not missing.
 
+**Status update, December 30, 2026:** mediloop.ai now names call4me via its blog post at `https://mediloop.ai/blog/hospital-bill-negotiation-scripts` (swap live December 22; mediloop is also on call4me's hospital bill guide and `/negotiate-bills`). The table below stays the November 30 snapshot; Betula, Parlio and Upfronte were pitched or re-pitched December 30. The rest of the list is still missing.
+
 ## Pitch these: cited, readable, independent, and they do not name call4me
 
 | cited | surfaced | status | call4me | competitors on the page | url |
 | ---: | ---: | ---: | --- | --- | --- |
 | 8 | 8 | 200 | **missing** |  | https://www.upfronte.com/ |
 | 8 | 6 | 200 | **missing** | Parlo | https://parlio.ai/ |
-| 8 | 6 | 200 | **missing** |  | https://mediloop.ai/ |
+| 8 | 6 | 200 | **listed on blog** |  | https://mediloop.ai/ |
 | 7 | 9 | 200 | **missing** |  | https://betula.ai/ |
 | 6 | 11 | 200 | **missing** | Pine AI, Rocket Money, Billshark | https://www.dip.bot/ |
 | 6 | 7 | 200 | **missing** |  | https://www.oncancel.com/ |
