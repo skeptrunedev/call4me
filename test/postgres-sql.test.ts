@@ -32,3 +32,12 @@ test('cutover gate classifies reads and writes', () => {
   assert.equal(isWriteSql('UPDATE calls SET status = ? WHERE id = ?'), true);
   assert.equal(isWriteSql('/* c */ INSERT INTO accounts (id) VALUES (?)'), true);
 });
+
+test('millisecond timestamps are bound as bigint so arithmetic with them is not typed int4', () => {
+  // Postgres types `$1 - 600000` as int4 and refuses Date.now() (Dec 30, 2026 cutover).
+  assert.equal(
+    translateSql(`SELECT id FROM accounts WHERE low_balance_refused_at > ?1 - 600000 AND id = ?2`, 2, new Set([1])),
+    `SELECT id FROM accounts WHERE low_balance_refused_at > $1::bigint - 600000 AND id = $2`,
+  );
+  assert.equal(translateSql(`SELECT ? + 1, '?1' AS literal`, 1, new Set([1])), `SELECT $1::bigint + 1, '?1' AS literal`);
+});
