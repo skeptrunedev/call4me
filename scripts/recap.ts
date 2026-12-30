@@ -40,13 +40,28 @@ if (row.outcome) {
 }
 
 const transcript = row.transcript ? (JSON.parse(row.transcript) as TranscriptLine[]) : [];
-const outcome = await summarizeCall(
+// As the live recap does (routes/webhooks.ts writeRecap, call-store.ts offeredTasks): an incoming
+// call from a number no task went to was offered the account's open tasks, and is filed under the
+// one its caller showed was theirs.
+type Task = Pick<CallRow, 'id' | 'business' | 'goal'>;
+const ids: string[] = row.direction === 'inbound' && !row.callback_for && row.callback_tasks ? JSON.parse(row.callback_tasks) : [];
+const found = ids.length
+  ? d1<Task>(`SELECT id, business, goal FROM calls WHERE account_id = ${sqlString(row.account_id)} AND purged_at IS NULL AND id IN (${ids.map(sqlString).join(', ')})`)
+  : [];
+const offered = ids.flatMap((id) => found.find((t) => t.id === id) ?? []);
+const { outcome, task } = await summarizeCall(
   { OPENAI_API_KEY: process.env.OPENAI_API_KEY, BACK_OFFICE_MODEL: process.env.BACK_OFFICE_MODEL ?? '' },
-  summaryPrompt(row, JSON.parse(row.brief) as Brief, transcript),
+  summaryPrompt(row, JSON.parse(row.brief) as Brief, transcript, offered),
+  offered.length,
 );
+const filed = task ? offered[task - 1] : null;
+const orNull = (v: string | null | undefined) => (v == null ? 'NULL' : sqlString(v));
 d1(
   `UPDATE calls SET outcome = ${sqlString(JSON.stringify(outcome))},
+     callback_for = COALESCE(${orNull(filed?.id)}, callback_for), business = COALESCE(${orNull(filed?.business)}, business),
+     goal = COALESCE(${orNull(filed?.goal)}, goal),
      error = CASE WHEN error LIKE 'recap failed:%' THEN NULL ELSE error END
-   WHERE id = ${sqlString(callId)} AND outcome IS NULL`,
+   WHERE id = ${sqlString(callId)} AND outcome IS NULL AND purged_at IS NULL`,
 );
+if (filed) console.log(`${callId}: filed under ${filed.id}`);
 console.log(`${callId}: ${outcome.result}\n${outcome.summary}`);
