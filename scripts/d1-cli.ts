@@ -56,12 +56,36 @@ function wranglerQuery(target: string[], where: string, sql: string): { results:
   return JSON.parse(out)[0] as { results: unknown[]; meta?: { changes?: number } };
 }
 
+function d1ModeViaApi(): 'd1' | 'gate' | 'pg' | null {
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+  if (!token || !account) return null;
+  try {
+    const list = execFileSync('curl', ['-sf', '--max-time', '10', '-H', `Authorization: Bearer ${token}`, `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database?name=callbay`], { encoding: 'utf8' });
+    const id = (JSON.parse(list) as { result?: { uuid: string; name: string }[] }).result?.find((d) => d.name === 'callbay')?.uuid;
+    if (!id) return null;
+    const body = JSON.stringify({ sql: `SELECT value FROM settings WHERE key = 'db_mode'`, params: [] });
+    const out = execFileSync('curl', ['-sf', '--max-time', '10', '-H', `Authorization: Bearer ${token}`, '-H', 'content-type: application/json', '-X', 'POST', '--data-binary', '@-', `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${id}/raw`], { encoding: 'utf8', input: body });
+    const rows = (JSON.parse(out) as { result?: { results?: { rows?: string[][] } }[] }).result?.[0]?.results?.rows ?? [];
+    const value = rows[0]?.[0];
+    return value === 'pg' || value === 'gate' || value === 'd1' ? value : 'd1';
+  } catch {
+    return null;
+  }
+}
+
 function productionMode(): 'd1' | 'gate' | 'pg' {
   const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   const started = Date.now();
   for (;;) {
-    const row = wranglerQuery(['callbay'], '--remote', `SELECT value FROM settings WHERE key = 'db_mode'`).results[0] as { value?: string } | undefined;
-    const mode = row?.value ?? 'd1';
+    const fromApi = d1ModeViaApi();
+    let mode: 'd1' | 'gate' | 'pg';
+    if (fromApi !== null) mode = fromApi;
+    else {
+      const row = wranglerQuery(['callbay'], '--remote', `SELECT value FROM settings WHERE key = 'db_mode'`).results[0] as { value?: string } | undefined;
+      const value = row?.value ?? 'd1';
+      mode = value === 'pg' || value === 'gate' ? value : 'd1';
+    }
     if (mode === 'pg' || mode === 'd1') return mode;
     // During the cutover gate, ops scripts and watchers wait for the flip rather than writing to D1.
     if (Date.now() - started > 300_000) throw new Error('production database cutover gate is still closed; try again after the flip');
