@@ -583,6 +583,7 @@ export const AboutPage: FC<{ signedIn: boolean }> = ({ signedIn }) => (
     <p class="small">
       Nick writes the <a href="/blog">call4me blog</a> and is on <a href="https://x.com/skeptrune">x</a> (21k followers),{' '}
       <a href="https://www.linkedin.com/in/nkhami/">linkedin</a> (10k followers) and <a href="https://github.com/skeptrunedev">github</a>.
+      his X followers include Marc Andreessen and the CEO of Perplexity.
     </p>
 
     <h2 id="open">source and directories</h2>

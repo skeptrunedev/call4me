@@ -366,9 +366,13 @@ export const BlogPost: FC<{
         <p class="dek">{post.subtitle}</p>
         <div class="byline">
           {post.authors.map((a) => (
-            <a href={`/about#${a.key}`} rel="author" class="author">
-              <img src={a.avatar} alt="" width={28} height={28} /> {a.name}
-            </a>
+            <>
+              <a href={`/about#${a.key}`} rel="author" class="author">
+                <img src={a.avatar} alt="" width={28} height={28} /> {a.name}
+              </a>{' '}
+              <a href={a.url} rel="me noopener" class="small muted">x</a>{' '}
+              <a href={a.linkedin} rel="me noopener" class="small muted">linkedin</a>
+            </>
           ))}
           <span class="muted small">
             {' '}
@@ -485,7 +489,8 @@ export const BlogPost: FC<{
                 {a.name}
               </a>
             </b>{' '}
-            <a class="muted small" href={a.url} rel="me noopener">{a.handle}</a>
+            <a class="muted small" href={a.url} rel="me noopener">{a.handle}</a> /{' '}
+            <a class="muted small" href={a.linkedin} rel="me noopener">linkedin</a>
             <span class="small bio">{a.bio}</span>
           </p>
         ))}

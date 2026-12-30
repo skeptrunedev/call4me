@@ -4,6 +4,7 @@ export interface Author {
   name: string;
   handle: string;
   url: string;
+  linkedin: string;
   /** Square picture under /static. */
   avatar: string;
   bio: string;
@@ -19,6 +20,7 @@ export const AUTHORS: Record<string, Author> = {
     name: 'Nick Khami',
     handle: '@skeptrune',
     url: 'https://x.com/skeptrune',
+    linkedin: 'https://www.linkedin.com/in/nkhami/',
     avatar: '/static/nick.jpg',
     bio: 'founder of call4me, the phone for your AI agent. a y combinator founder who previously raised $3.5M in venture capital and was head of engineering at an a16z-backed series B startup. previously founded Trieve. multiple-time Hacker News front-page writer. 21k followers on X and 10k on LinkedIn. email me@call4.me.',
     jobTitle: 'founder, call4me',
