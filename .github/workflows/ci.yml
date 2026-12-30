@@ -80,11 +80,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run cf-typegen
-      - name: Apply D1 migrations
-        run: npm run db:migrate:remote
+      - name: Apply Postgres migrations
+        run: npm run db:migrate:pg -- --migrate
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
 
   # Deploying the site never touches a live call, so it goes out right away, unless this commit
   # changes the session interface the voice Worker serves; then it waits for that to roll out.
@@ -144,8 +143,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
 
-  # The metrics dashboard (dashboard/, dash.call4.me behind Cloudflare Access) only reads D1, so it
+  # The metrics dashboard (dashboard/, dash.call4.me behind Cloudflare Access) only reads Postgres, so it
   # verifies and deploys on its own, without waiting on migrations or live calls.
   dashboard:
     runs-on: ubuntu-latest

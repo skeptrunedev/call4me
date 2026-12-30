@@ -101,3 +101,22 @@ Keep the D1 control row at `pg` for a burn-in period (24-48h). Then:
 2. Future schema changes go in `postgres/migrations/` and apply with
    `npm run db:migrate:pg -- --migrate` (CI's `postgres-schema` job checks the schema applies).
 3. Retire the old `migrations/` D1 runner once nothing uses D1.
+
+## Cutover log (2026-12-30)
+
+Production cut over to `callbay_prod` at ~18:31 UTC on 2026-12-30 via
+`pg:cutover all --database callbay`. All 58 tables verified before the flip (`db_mode=pg`).
+
+Lessons from the live run:
+
+- The first attempt failed during the fast snapshot on a D1 overload; `pg-cutover all` now rolls the
+  gate back to `d1` automatically on any failure, and `d1-snapshot` retries HTTP 429/5xx with backoff.
+- Production Hyperdrive `origin_connection_limit` was lowered from 60 to **10** (PS-5 has
+  `max_connections = 25`); 60 connections exhausted Postgres slots immediately after the flip.
+  Staging was lowered to 10 as well.
+- A D1 stall during the gate can fail requests waiting on the control row; keep the gate window short
+  and pre-warm/copy from a Cloudflare-hosted runner if that risk matters.
+- Production ops scripts, `deploy-voice.sh`, and the signup watcher now follow `settings.db_mode`
+  via `scripts/ops-query.ts`, and `PRODUCTION_DATABASE_URL` is set as a GitHub Actions secret for CI.
+- Dashboard (`call4me-dashboard`) now reads `callbay_prod` through Hyperdrive.
+- One call caught in the gate was settled failed/unbilled; D1 remains frozen as a rollback copy.
