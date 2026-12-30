@@ -27,7 +27,7 @@ siteData.get('/', async (c) => {
     if (!blogRequested) {
       const [usage, countries] = await Promise.all([
         usageTotals(db, c.req.url, c.executionCtx),
-        db.prepare('SELECT COUNT(*) AS total FROM number_offers WHERE available = 1').first<{ total: number }>(),
+        cachedDatabase(c.env).prepare('SELECT COUNT(*) AS total FROM number_offers WHERE available = 1').first<{ total: number }>(),
       ]);
       return c.json({ signedIn: Boolean(account), callCount: usage.calls, minutes: usage.minutes, availableCountries: countries?.total ?? 0 });
     }
