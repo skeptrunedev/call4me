@@ -14,6 +14,8 @@
  * npm run messaging:registration -- campaign create campaign.json [--submit]
  * npm run messaging:registration -- campaign show <id>
  * npm run messaging:registration -- campaign assign <campaign-id> <number> [--submit]
+ * npm run messaging:registration -- campaign update <campaign-id> update.json [--submit]
+ * npm run messaging:registration -- campaign appeal <campaign-id> "reason" [--submit]
  * npm run messaging:registration -- profile create profile.json [--submit]   (with --submit, also adds the replies below)
  * npm run messaging:registration -- autoresp list <profile-id>
  * npm run messaging:registration -- autoresp stop|start <profile-id> [--submit]
@@ -28,6 +30,8 @@
  * https://developers.telnyx.com/api-reference/campaign/submit-campaign
  * https://developers.telnyx.com/api-reference/campaign/qualify-by-usecase
  * https://developers.telnyx.com/api-reference/phone-number-campaigns/create-new-phone-number-campaign
+ * https://developers.telnyx.com/api-reference/campaign/update-campaign
+ * https://developers.telnyx.com/api-reference/campaign/submit-campaign-appeal-for-manual-review
  * https://developers.telnyx.com/api-reference/profiles/create-a-messaging-profile
  * https://developers.telnyx.com/api-reference/opt-out-management/create-auto-response-setting
  * https://developers.telnyx.com/docs/messaging/messages/advanced-opt-in-out
@@ -37,7 +41,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const usage = 'usage: npm run messaging:registration -- status | enums <name> | brand show <id> | brand feedback <id> | brand vettings <id> | brand create <file.json> [--submit] | campaign show <id> | campaign qualify <brand-id> <usecase> (includes fees) | campaign create <file.json> [--submit] | campaign assign <campaign-id> <number> [--submit] | profile create <file.json> [--submit] | autoresp list <profile-id> | autoresp stop|start <profile-id> [--submit]';
+const usage = 'usage: npm run messaging:registration -- status | enums <name> | brand show <id> | brand feedback <id> | brand vettings <id> | brand create <file.json> [--submit] | campaign show <id> | campaign qualify <brand-id> <usecase> (includes fees) | campaign create <file.json> [--submit] | campaign assign <campaign-id> <number> [--submit] | campaign update <campaign-id> <file.json> [--submit] | campaign appeal <campaign-id> <reason> [--submit] | profile create <file.json> [--submit] | autoresp list <profile-id> | autoresp stop|start <profile-id> [--submit]';
 const encode = encodeURIComponent;
 
 // call4me's replies to Telnyx's opt out and opt in keywords. The keywords are Telnyx's own, as its opt in
@@ -179,6 +183,23 @@ function messagingRegistrationClient(apiKey, fetchApi = fetch) {
     return payload.data ?? payload;
   }
 
+  async function update(campaignId, body, submit = false) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Campaign update must be a JSON object');
+    const path = `/10dlc/campaign/${encode(campaignId)}`;
+    if (!submit) return { dryRun: true, method: 'PUT', path, body, note: 'No provider request made. Use --submit to update the campaign.' };
+    const payload = await request(path, 'PUT', body);
+    return redactRegistration(payload.data ?? payload);
+  }
+
+  async function appeal(campaignId, reason, submit = false) {
+    if (typeof reason !== 'string' || !reason.trim()) throw new Error('appeal reason must be a nonempty string');
+    const path = `/10dlc/campaign/${encode(campaignId)}/appeal`;
+    const body = { appeal_reason: reason };
+    if (!submit) return { dryRun: true, method: 'POST', path, body, note: 'No provider request made. Use --submit to appeal the rejected campaign.' };
+    const payload = await request(path, 'POST', body);
+    return redactRegistration(payload.data ?? payload);
+  }
+
   async function assign(campaignId, phoneNumber, submit = false) {
     if (!/^\+[1-9]\d{7,14}$/.test(phoneNumber)) throw new Error('phoneNumber must use E.164 format');
     const path = '/10dlc/phone_number_campaigns';
@@ -189,7 +210,7 @@ function messagingRegistrationClient(apiKey, fetchApi = fetch) {
   }
 
   return {
-    brands, campaigns, profiles, show, autoresps, reply, assign,
+    brands, campaigns, profiles, show, autoresps, reply, assign, update, appeal,
     feedback: brandId => request(`/10dlc/brand/feedback/${encode(brandId)}`),
     vettings: brandId => request(`/10dlc/brand/${encode(brandId)}/externalVetting`),
     enums: name => request(`/10dlc/enum/${encode(name)}`),
@@ -246,6 +267,11 @@ async function runMessagingRegistration(args, apiKey = process.env.TELNYX_API_KE
   if (kind === 'brand' && ['feedback', 'vettings'].includes(action) && value && args.length === 3) return redactRegistration(await client[action](value));
   if (kind === 'campaign' && action === 'qualify' && value && extra && args.length === 4) return client.qualify(value, extra);
   if (kind === 'campaign' && action === 'assign' && value && extra && (args.length === 4 || (args.length === 5 && flag === '--submit'))) return client.assign(value, extra, flag === '--submit');
+  if (kind === 'campaign' && action === 'update' && value && extra && (args.length === 4 || (args.length === 5 && flag === '--submit'))) {
+    const body = JSON.parse(await readFile(extra, 'utf8'));
+    return redactRegistration(await client.update(value, body, flag === '--submit'));
+  }
+  if (kind === 'campaign' && action === 'appeal' && value && extra && (args.length === 4 || (args.length === 5 && flag === '--submit'))) return client.appeal(value, extra, flag === '--submit');
   if (kind === 'autoresp' && action === 'list' && value && args.length === 3) return client.autoresps(value);
   if (kind === 'autoresp' && ['stop', 'start'].includes(action) && value && (args.length === 3 || (args.length === 4 && extra === '--submit'))) return client.reply(action, value, extra === '--submit');
   if (kind === 'campaign' && action === 'fee') throw new Error('Telnyx campaign cost reference endpoint currently returns 404. Use campaign qualify <brand-id> <usecase> to retrieve live monthlyFee, quarterlyFee and annualFee instead.');
