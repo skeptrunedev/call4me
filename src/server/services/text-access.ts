@@ -13,8 +13,8 @@ export function textAccess(db: D1Database, accountId: string, origin: string, in
   const permission = '(SELECT can_send FROM sms_mcp_grants WHERE consent_id = c.id AND inbox_id = ?4)';
   return {
     async apps() {
-      const rows = await db.prepare(`SELECT c.id, c.clientId, app.name, ${permission} AS can_send
-        ${connected} AND ${owned} ORDER BY c.updatedAt DESC`).bind(...params, inboxId).all<TextApp>();
+      const rows = await db.prepare(`SELECT c.id, c."clientId", app.name, ${permission} AS can_send
+        ${connected} AND ${owned} ORDER BY c."updatedAt" DESC`).bind(...params, inboxId).all<TextApp>();
       return rows.results;
     },
 
@@ -32,7 +32,7 @@ export function textAccess(db: D1Database, accountId: string, origin: string, in
     },
 
     async require(clientId: string, send: boolean) {
-      const allowed = await db.prepare(`SELECT 1 ${connected} AND ${owned} AND c.clientId = ?5 AND ${permission} >= ?6`)
+      const allowed = await db.prepare(`SELECT 1 ${connected} AND ${owned} AND c."clientId" = ?5 AND ${permission} >= ?6`)
         .bind(...params, inboxId, clientId, Number(send)).first();
       if (!allowed) throw new TextError(`Ask the user to allow client ID ${clientId} to ${send ? 'read and send' : 'read'} texts at ${origin}/account/texts?inbox=${encodeURIComponent(inboxId)}#mcp.`, 403);
     },

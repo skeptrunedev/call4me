@@ -34,13 +34,13 @@ const at = sqlString(new Date().toISOString());
 let [user] = d1(`SELECT id FROM "user" WHERE email = ${sqlString(email)}`);
 if (!user) {
   user = { id: randomUUID() };
-  d1(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES (${sqlString(user.id)}, ${sqlString(name)}, ${sqlString(email)}, TRUE, ${at}, ${at})`);
+  d1(`INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") VALUES (${sqlString(user.id)}, ${sqlString(name)}, ${sqlString(email)}, TRUE, ${at}, ${at})`);
 }
-const [credential] = d1(`SELECT id FROM "account" WHERE userId = ${sqlString(user.id)} AND providerId = 'credential'`);
-if (credential) d1(`UPDATE "account" SET password = ${sqlString(hash)}, updatedAt = ${at} WHERE id = ${sqlString(credential.id)}`);
+const [credential] = d1(`SELECT id FROM "account" WHERE "userId" = ${sqlString(user.id)} AND "providerId" = 'credential'`);
+if (credential) d1(`UPDATE "account" SET password = ${sqlString(hash)}, "updatedAt" = ${at} WHERE id = ${sqlString(credential.id)}`);
 else {
   d1(
-    `INSERT INTO "account" (id, accountId, providerId, userId, password, createdAt, updatedAt)
+    `INSERT INTO "account" (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt")
      VALUES (${sqlString(randomUUID())}, ${sqlString(user.id)}, 'credential', ${sqlString(user.id)}, ${sqlString(hash)}, ${at}, ${at})`,
   );
 }

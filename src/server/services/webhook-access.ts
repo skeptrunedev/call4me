@@ -16,7 +16,7 @@ export function webhookAccess(db: D1Database, accountId: string, origin: string)
   const allowed = 'EXISTS (SELECT 1 FROM webhook_mcp_grants g WHERE g.consent_id = c.id AND g.account_id = a.id)';
   return {
     async apps() {
-      const rows = await db.prepare(`SELECT c.id, c.clientId, app.name, ${allowed} AS allowed ${connected} ORDER BY c.updatedAt DESC`)
+      const rows = await db.prepare(`SELECT c.id, c."clientId", app.name, ${allowed} AS allowed ${connected} ORDER BY c."updatedAt" DESC`)
         .bind(...params).all<WebhookApp>();
       return rows.results;
     },
@@ -33,7 +33,7 @@ export function webhookAccess(db: D1Database, accountId: string, origin: string)
 
     // Checked on each webhook tool call, never cached on a token or during tool discovery.
     async require(clientId: string) {
-      const grant = await db.prepare(`SELECT 1 ${connected} AND c.clientId = ?4 AND ${allowed}`).bind(...params, clientId).first();
+      const grant = await db.prepare(`SELECT 1 ${connected} AND c."clientId" = ?4 AND ${allowed}`).bind(...params, clientId).first();
       if (!grant) {
         throw new WebhookError(`This app needs permission to manage webhooks. Ask the user to allow the app with client ID ${clientId} at ${origin}/account/webhooks#mcp and then try again.`);
       }
