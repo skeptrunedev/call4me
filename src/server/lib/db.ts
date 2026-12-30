@@ -201,7 +201,14 @@ export function postgresDatabase(source: string | Pool): D1Database {
   }
 
   async function closeClient(): Promise<void> {
-    await queue.catch(() => {});
+    // Wait until nothing is queued, counting queries queued while waiting. Work the response left
+    // running (ctx.waitUntil, like the recap at hangup) queues its next query as its last returns,
+    // and ending the client under it failed call_txko9b4nf7ccqgvf's recap with "Client was closed
+    // and is not queryable" (Dec 30, 2026). A query queued after this opens a new client.
+    for (let idle = queue; ; idle = queue) {
+      await idle;
+      if (idle === queue) break;
+    }
     await endClientNow();
   }
 
