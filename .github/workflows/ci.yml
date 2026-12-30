@@ -144,6 +144,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          CALL4ME_DB_MODE: pg
 
   # The metrics dashboard (dashboard/, dash.call4.me behind Cloudflare Access) only reads Postgres, so it
   # verifies and deploys on its own, without waiting on migrations or live calls.

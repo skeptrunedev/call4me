@@ -1,4 +1,4 @@
-import { withPostgres } from '../lib/db';
+import { closeDatabase, withPostgres } from '../lib/db';
 import { DurableObject } from 'cloudflare:workers';
 import { ACTIVE, callStore, ceilingAt, LIMITS, lowCreditDeadline, openTaskOf, redact, STREAM_STOPPED, type CallRow, type TranscriptLine } from '../services/call-store';
 import { callEnded, streamSlotTaken, telnyx } from '../lib/telnyx';
@@ -3128,6 +3128,7 @@ export class VoiceSession extends DurableObject<Env> {
     }
     if (this.phone?.readyState === WebSocket.OPEN) this.phone.close(1000, 'call ended');
     await this.ctx.storage.deleteAlarm();
+    await closeDatabase(this.env as Env & { HYPERDRIVE?: { connectionString?: string } }).catch(() => {});
   }
 }
 

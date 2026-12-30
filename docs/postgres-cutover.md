@@ -120,3 +120,16 @@ Lessons from the live run:
   via `scripts/ops-query.ts`, and `PRODUCTION_DATABASE_URL` is set as a GitHub Actions secret for CI.
 - Dashboard (`call4me-dashboard`) now reads `callbay_prod` through Hyperdrive.
 - One call caught in the gate was settled failed/unbilled; D1 remains frozen as a rollback copy.
+
+## Connection-limit hardening (post-cutover)
+
+- Raised PlanetScale `max_connections` from 25 to **50** (cluster Parameters; completed).
+- Hyperdrive `origin_connection_limit`: production **10**, staging **5**. Measured Hyperdrive
+  connections settled at ~9 for prod+staging together, well under the 50 limit.
+- Removed `CUTOVER_CONTROL` from production Wrangler configs after the cutover: Workers now use
+  Postgres directly and no longer read `settings.db_mode` from D1 per query, so a D1 stall cannot
+  affect production requests.
+- Signup watcher / ops scripts use `~/.config/callbay/db-mode` (or `CALL4ME_DB_MODE`) so they do not
+  query D1 for the mode row; CI `deploy-voice` sets `CALL4ME_DB_MODE=pg`.
+- Worker DB clients close after fetch responses, scheduled cron tasks wait for their tasks and close,
+  and a VoiceSession closes its Postgres client at call teardown.

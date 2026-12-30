@@ -238,44 +238,52 @@ export default {
   // signup drip (services/drip.ts), which is off while DRIP_START is empty.
   async scheduled(event, rawEnv, ctx) {
     const env = withPostgres(rawEnv);
+    const tasks: Promise<unknown>[] = [];
+    const defer = (p: Promise<unknown>) => {
+      const tracked = p.catch((err) => console.error('scheduled task failed', errorText(err)));
+      tasks.push(tracked);
+      ctx.waitUntil(tracked);
+    };
+    const finish = () => ctx.waitUntil(Promise.allSettled(tasks).then(() => closeDatabase(env as Env & { HYPERDRIVE?: { connectionString?: string } })));
     if (event.cron === EVERY_MINUTE) {
-      ctx.waitUntil(deliverCallWebhooks(env));
-      ctx.waitUntil(placeDueCalls(env).then((r) => (r.placed || r.failed || r.missed) && console.log('scheduled calls', JSON.stringify(r))));
-      ctx.waitUntil(purgeZdrCalls(env).then((n) => n && console.log('zero data retention calls purged', n)));
-      ctx.waitUntil(warnLowCreditHolds(env).then((n) => n && console.log('low credit hold emails sent', n)));
-      ctx.waitUntil(emailLowBalanceRefusals(env).then((n) => n && console.log('low balance emails sent', n)));
-      ctx.waitUntil(chargeAutoTopups(env).then((r) => (r.paid || r.failed || r.pending) && console.log('auto top-ups', JSON.stringify(r))));
-      ctx.waitUntil(emailIncomingCalls(env).then((n) => n && console.log('incoming call emails sent', n)));
-      ctx.waitUntil(grantTopupBonuses(env).then((n) => n && console.log('top-up bonuses granted', n)));
+      defer(deliverCallWebhooks(env));
+      defer(placeDueCalls(env).then((r) => (r.placed || r.failed || r.missed) && console.log('scheduled calls', JSON.stringify(r))));
+      defer(purgeZdrCalls(env).then((n) => n && console.log('zero data retention calls purged', n)));
+      defer(warnLowCreditHolds(env).then((n) => n && console.log('low credit hold emails sent', n)));
+      defer(emailLowBalanceRefusals(env).then((n) => n && console.log('low balance emails sent', n)));
+      defer(chargeAutoTopups(env).then((r) => (r.paid || r.failed || r.pending) && console.log('auto top-ups', JSON.stringify(r))));
+      defer(emailIncomingCalls(env).then((n) => n && console.log('incoming call emails sent', n)));
+      defer(grantTopupBonuses(env).then((n) => n && console.log('top-up bonuses granted', n)));
       // Every minute, not with the signups: Nick hears about a payment as it lands.
-      ctx.waitUntil(
+      defer(
         notifyPayments({ db: env.DB, messenger: makeMessenger(env), to: adminEmails(env), origin: `https://${env.CANONICAL_HOST}` }).then(
           (r) => (r.sent || r.failed) && console.log('payment notices', JSON.stringify(r)),
         ),
       );
+      finish();
       return;
     }
-    ctx.waitUntil(failNeverDialed(env).then((n) => n && console.log('failed never-dialed calls', n)));
-    ctx.waitUntil(settleLost(env).then((n) => n && console.log('settled lost calls', n)));
+    defer(failNeverDialed(env).then((n) => n && console.log('failed never-dialed calls', n)));
+    defer(settleLost(env).then((n) => n && console.log('settled lost calls', n)));
     const n = numbers(env);
-    ctx.waitUntil(metaConversions(env).flush().then((count) => count && console.log('meta conversions retried', count)));
-    ctx.waitUntil(redditConversions(env).flush().then((count) => count && console.log('reddit conversions retried', count)));
-    ctx.waitUntil(n.renewDue().then((r) => console.log('number renewals', JSON.stringify(r))));
-    ctx.waitUntil(n.releaseIdle().then((r) => (r.released || r.failed) && console.log('idle free numbers released', JSON.stringify(r))));
-    ctx.waitUntil(n.settlePending().then((r) => (r.activated || r.failed || r.waiting) && console.log('pending numbers', JSON.stringify(r))));
-    ctx.waitUntil(n.refreshOffers().then((r) => console.log('number offers', JSON.stringify(r))));
+    defer(metaConversions(env).flush().then((count) => count && console.log('meta conversions retried', count)));
+    defer(redditConversions(env).flush().then((count) => count && console.log('reddit conversions retried', count)));
+    defer(n.renewDue().then((r) => console.log('number renewals', JSON.stringify(r))));
+    defer(n.releaseIdle().then((r) => (r.released || r.failed) && console.log('idle free numbers released', JSON.stringify(r))));
+    defer(n.settlePending().then((r) => (r.activated || r.failed || r.waiting) && console.log('pending numbers', JSON.stringify(r))));
+    defer(n.refreshOffers().then((r) => console.log('number offers', JSON.stringify(r))));
     const origin = `https://${env.CANONICAL_HOST}`;
     const messenger = makeMessenger(env);
-    ctx.waitUntil(notifySignups({ db: env.DB, messenger, to: adminEmails(env), origin }).then((r) => console.log('signup notices', JSON.stringify(r))));
+    defer(notifySignups({ db: env.DB, messenger, to: adminEmails(env), origin }).then((r) => console.log('signup notices', JSON.stringify(r))));
     if (env.INDEXNOW_KEY) {
-      ctx.waitUntil(submitIndexNow({ db: env.DB, site: origin, key: env.INDEXNOW_KEY, entries: sitemapEntries(origin, posts()) }).then((r) => console.log('indexnow', JSON.stringify(r))));
+      defer(submitIndexNow({ db: env.DB, site: origin, key: env.INDEXNOW_KEY, entries: sitemapEntries(origin, posts()) }).then((r) => console.log('indexnow', JSON.stringify(r))));
     }
     if (env.TEXT_CAMPAIGN_ID) {
-      ctx.waitUntil(reconcileTextNumbers(env).then((r) => (r.checked || r.enabled || r.failed) && console.log('text provisioning', JSON.stringify(r)))
+      defer(reconcileTextNumbers(env).then((r) => (r.checked || r.enabled || r.failed) && console.log('text provisioning', JSON.stringify(r)))
         .catch((err) => console.error('text provisioning failed', errorText(err))));
     }
     if (env.FIRST_ORION_API_KEY && env.FIRST_ORION_SECRET_KEY && env.FIRST_ORION_BUSINESS_ID) {
-      ctx.waitUntil(
+      defer(
         syncFirstOrionNumbers({
           db: env.DB,
           apiKey: env.FIRST_ORION_API_KEY,
@@ -288,7 +296,11 @@ export default {
       );
     }
     const start = Number(env.DRIP_START);
-    if (!env.DRIP_START || !Number.isFinite(start)) return;
-    ctx.waitUntil(runDrip({ db: env.DB, messenger, origin, secret: env.BETTER_AUTH_SECRET, start }).then((r) => console.log('drip', JSON.stringify(r))));
+    if (!env.DRIP_START || !Number.isFinite(start)) {
+      finish();
+      return;
+    }
+    defer(runDrip({ db: env.DB, messenger, origin, secret: env.BETTER_AUTH_SECRET, start }).then((r) => console.log('drip', JSON.stringify(r))));
+    finish();
   },
 } satisfies ExportedHandler<Env>;

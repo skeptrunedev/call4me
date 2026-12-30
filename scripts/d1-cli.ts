@@ -74,7 +74,20 @@ function d1ModeViaApi(): 'd1' | 'gate' | 'pg' | null {
   }
 }
 
+function localModeOverride(): 'd1' | 'gate' | 'pg' | null {
+  const fromEnv = process.env.CALL4ME_DB_MODE;
+  if (fromEnv === 'd1' || fromEnv === 'gate' || fromEnv === 'pg') return fromEnv;
+  const file = `${process.env.HOME ?? ''}/.config/callbay/db-mode`;
+  if (existsSync(file)) {
+    const value = readFileSync(file, 'utf8').trim();
+    if (value === 'd1' || value === 'gate' || value === 'pg') return value;
+  }
+  return null;
+}
+
 function productionMode(): 'd1' | 'gate' | 'pg' {
+  const local = localModeOverride();
+  if (local) return local;
   const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   const started = Date.now();
   for (;;) {
