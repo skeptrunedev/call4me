@@ -57,7 +57,16 @@ async function call<T>(env: TelnyxEnv, method: string, path: string, body?: unkn
       const j = JSON.parse(text) as { errors?: { title?: string; detail?: string }[] };
       detail = j.errors?.map((e) => e.detail ?? e.title).join('; ') || detail;
     } catch {
-      // not JSON; keep the raw text
+      // Not JSON. An HTML page is from Telnyx's Cloudflare, in front of the API (a firewall block, an
+      // outage). Keep its title, error code and ray id: Telnyx support needs the code and ray to find
+      // the rule that fired. A Kazakh user's requests got "Attention Required! | Cloudflare" pages on
+      // Dec 30, 2026 (Telnyx #1090647), and the raw text was cut off before either.
+      const title = /<title>([^<]*)<\/title>/i.exec(text)?.[1]?.trim();
+      if (title) {
+        const code = /\bError\s*(?:<[^>]*>\s*)*(\d{4})\b/i.exec(text)?.[1];
+        const ray = res.headers.get('cf-ray') ?? /Ray ID:?\s*(?:<[^>]*>\s*)*([0-9a-f]{16})/i.exec(text)?.[1];
+        detail = [title, code && `error ${code}`, ray && `cf-ray ${ray}`].filter(Boolean).join(', ');
+      }
     }
     throw new TelnyxError(`telnyx ${method} ${path}: ${res.status} ${detail}`, res.status, detail);
   }
