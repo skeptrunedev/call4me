@@ -80,7 +80,7 @@ export async function connectorConversions(db: D1Database, from: number, until: 
   const cohort = `
     WITH cohort AS (
       SELECT a.id, a.found_via, CASE WHEN json_valid(a.first_touch) THEN json_extract(a.first_touch, '$.source') END AS source,
-        COALESCE((SELECT cl.name FROM oauthConsent oc JOIN oauthClient cl ON cl.clientId = oc.clientId WHERE oc.userId = a.user_id ORDER BY oc.createdAt LIMIT 1), '(no connector)') AS connector
+        COALESCE((SELECT cl.name FROM "oauthConsent" oc JOIN "oauthClient" cl ON cl."clientId" = oc."clientId" WHERE oc."userId" = a.user_id ORDER BY oc."createdAt" LIMIT 1), '(no connector)') AS connector
       FROM accounts a WHERE a.created_at >= ? AND a.created_at < ? ${exclusions}
     )`;
   const connectors = (await db.prepare(`${cohort}

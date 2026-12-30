@@ -173,7 +173,8 @@ authRoutes.post('/logout', async (c) => {
 // ---- OAuth consent (the provider redirects here with a signed query; we answer through its consent endpoint)
 
 async function clientName(c: AppContext, clientId: string): Promise<string> {
-  const row = await c.env.DB.prepare(`SELECT name FROM oauthClient WHERE clientId = ?`).bind(clientId).first<{ name: string | null }>();
+  // Better Auth's Postgres tables use quoted camelCase names; unquoted identifiers fold to lowercase.
+  const row = await c.env.DB.prepare(`SELECT name FROM "oauthClient" WHERE "clientId" = ?`).bind(clientId).first<{ name: string | null }>();
   return row?.name || 'an MCP client';
 }
 
