@@ -148,117 +148,122 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog": {
     "html": "/__pages/8caafe4386f95803.html",
     "markdown": "/__pages/8caafe4386f95803.md",
-    "tokens": 2204
+    "tokens": 1925
   },
   "/blog?page=2": {
     "html": "/__pages/0f0b1f7a021f2fa1.html",
     "markdown": "/__pages/0f0b1f7a021f2fa1.md",
-    "tokens": 2508
+    "tokens": 2294
   },
   "/blog?page=3": {
     "html": "/__pages/5d684d96eff29b6f.html",
     "markdown": "/__pages/5d684d96eff29b6f.md",
-    "tokens": 2183
+    "tokens": 2542
   },
   "/blog?page=4": {
     "html": "/__pages/c811387f89d4ec8d.html",
     "markdown": "/__pages/c811387f89d4ec8d.md",
-    "tokens": 2201
+    "tokens": 2215
   },
   "/blog?page=5": {
     "html": "/__pages/6250350dd420f994.html",
     "markdown": "/__pages/6250350dd420f994.md",
-    "tokens": 2138
+    "tokens": 2171
   },
   "/blog?page=6": {
     "html": "/__pages/8686aa3e95f6ad2e.html",
     "markdown": "/__pages/8686aa3e95f6ad2e.md",
-    "tokens": 2170
+    "tokens": 2125
   },
   "/blog?page=7": {
     "html": "/__pages/cee589bf74b1aae3.html",
     "markdown": "/__pages/cee589bf74b1aae3.md",
-    "tokens": 2240
+    "tokens": 2185
   },
   "/blog?page=8": {
     "html": "/__pages/4b966dd372686e87.html",
     "markdown": "/__pages/4b966dd372686e87.md",
-    "tokens": 2031
+    "tokens": 2269
   },
   "/blog?page=9": {
     "html": "/__pages/f52d36eef4f69053.html",
     "markdown": "/__pages/f52d36eef4f69053.md",
-    "tokens": 2144
+    "tokens": 2007
   },
   "/blog?page=10": {
     "html": "/__pages/5f1205fb34b8d1b0.html",
     "markdown": "/__pages/5f1205fb34b8d1b0.md",
-    "tokens": 2149
+    "tokens": 2136
   },
   "/blog?page=11": {
     "html": "/__pages/87f5326c1f6fb37d.html",
     "markdown": "/__pages/87f5326c1f6fb37d.md",
-    "tokens": 2280
+    "tokens": 2119
   },
   "/blog?page=12": {
     "html": "/__pages/bc2a4f64b3070cee.html",
     "markdown": "/__pages/bc2a4f64b3070cee.md",
-    "tokens": 2154
+    "tokens": 2300
   },
   "/blog?page=13": {
     "html": "/__pages/bb152f4013a0c3c7.html",
     "markdown": "/__pages/bb152f4013a0c3c7.md",
-    "tokens": 2142
+    "tokens": 2196
   },
   "/blog?page=14": {
     "html": "/__pages/4ab1c8245737bad9.html",
     "markdown": "/__pages/4ab1c8245737bad9.md",
-    "tokens": 1819
+    "tokens": 2099
   },
   "/blog?page=15": {
     "html": "/__pages/812ea472621cede4.html",
     "markdown": "/__pages/812ea472621cede4.md",
-    "tokens": 2083
+    "tokens": 1853
   },
   "/blog?page=16": {
     "html": "/__pages/4041688d0fbb916d.html",
     "markdown": "/__pages/4041688d0fbb916d.md",
-    "tokens": 1871
+    "tokens": 2072
   },
   "/blog?page=17": {
     "html": "/__pages/bb19693a4c4cba66.html",
     "markdown": "/__pages/bb19693a4c4cba66.md",
-    "tokens": 1749
+    "tokens": 1895
   },
   "/blog?page=18": {
     "html": "/__pages/ccf83eb6730467b6.html",
     "markdown": "/__pages/ccf83eb6730467b6.md",
-    "tokens": 1813
+    "tokens": 1757
   },
   "/blog?page=19": {
     "html": "/__pages/bcb642deee219a0c.html",
     "markdown": "/__pages/bcb642deee219a0c.md",
-    "tokens": 1920
+    "tokens": 1799
   },
   "/blog?page=20": {
     "html": "/__pages/cdbb74b6d785b988.html",
     "markdown": "/__pages/cdbb74b6d785b988.md",
-    "tokens": 1873
+    "tokens": 1923
   },
   "/blog?page=21": {
     "html": "/__pages/a483033cd4a02de8.html",
     "markdown": "/__pages/a483033cd4a02de8.md",
-    "tokens": 2076
+    "tokens": 1867
   },
   "/blog?page=22": {
     "html": "/__pages/2f13e0b1f5c7c0de.html",
     "markdown": "/__pages/2f13e0b1f5c7c0de.md",
-    "tokens": 1583
+    "tokens": 2030
+  },
+  "/blog?page=23": {
+    "html": "/__pages/9132ed30ec0aded4.html",
+    "markdown": "/__pages/9132ed30ec0aded4.md",
+    "tokens": 1757
   },
   "/blog/archive": {
     "html": "/__pages/555fc3431f69699a.html",
     "markdown": "/__pages/555fc3431f69699a.md",
-    "tokens": 25049
+    "tokens": 26280
   },
   "/blog/characterquilt-executive-dinner-venues": {
     "html": "/__pages/7fbb864de60fdcd5.html",
@@ -288,12 +293,77 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/richard-dumelle-lease-amendment-calls": {
     "html": "/__pages/9e0c0f07cb18d2ad.html",
     "markdown": "/__pages/9e0c0f07cb18d2ad.md",
-    "tokens": 1728
+    "tokens": 1719
+  },
+  "/blog/walmart-rosemere": {
+    "html": "/__pages/4e7811cb06ccf245.html",
+    "markdown": "/__pages/4e7811cb06ccf245.md",
+    "tokens": 2216
+  },
+  "/blog/walmart-blainville": {
+    "html": "/__pages/d7d8626fe79c7392.html",
+    "markdown": "/__pages/d7d8626fe79c7392.md",
+    "tokens": 2254
+  },
+  "/blog/best-buy-rosemere": {
+    "html": "/__pages/b996992e766f8197.html",
+    "markdown": "/__pages/b996992e766f8197.md",
+    "tokens": 2157
+  },
+  "/blog/costco-saint-jerome": {
+    "html": "/__pages/c7837d475dd72de9.html",
+    "markdown": "/__pages/c7837d475dd72de9.md",
+    "tokens": 3045
+  },
+  "/blog/used-tires-toronto-mississauga": {
+    "html": "/__pages/50135b6551ef627d.html",
+    "markdown": "/__pages/50135b6551ef627d.md",
+    "tokens": 3477
+  },
+  "/blog/monthly-parking-san-francisco": {
+    "html": "/__pages/f55fe1c58bbbe701.html",
+    "markdown": "/__pages/f55fe1c58bbbe701.md",
+    "tokens": 2447
+  },
+  "/blog/urgent-care-san-francisco": {
+    "html": "/__pages/972bf60a56cc9047.html",
+    "markdown": "/__pages/972bf60a56cc9047.md",
+    "tokens": 2930
+  },
+  "/blog/private-dining-nyc": {
+    "html": "/__pages/a58da86269dde8bb.html",
+    "markdown": "/__pages/a58da86269dde8bb.md",
+    "tokens": 2788
+  },
+  "/blog/private-dining-london": {
+    "html": "/__pages/737b869eb0088b8b.html",
+    "markdown": "/__pages/737b869eb0088b8b.md",
+    "tokens": 2647
+  },
+  "/blog/private-dining-houston": {
+    "html": "/__pages/5d146348cff22288.html",
+    "markdown": "/__pages/5d146348cff22288.md",
+    "tokens": 2991
+  },
+  "/blog/private-dining-san-francisco": {
+    "html": "/__pages/d7e90d694ca0c5e4.html",
+    "markdown": "/__pages/d7e90d694ca0c5e4.md",
+    "tokens": 2949
+  },
+  "/blog/emergency-dentist-south-florida": {
+    "html": "/__pages/526bdce6f4374676.html",
+    "markdown": "/__pages/526bdce6f4374676.md",
+    "tokens": 3872
+  },
+  "/blog/iberia-telefono-atencion-al-cliente": {
+    "html": "/__pages/1072943de9284411.html",
+    "markdown": "/__pages/1072943de9284411.md",
+    "tokens": 3131
   },
   "/blog/instinct-google-sheet-custom-integrations": {
     "html": "/__pages/633242c07fca342c.html",
     "markdown": "/__pages/633242c07fca342c.md",
-    "tokens": 3854
+    "tokens": 3858
   },
   "/blog/firewood-delivery-truckee": {
     "html": "/__pages/2891b06489407d01.html",
@@ -368,7 +438,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/ps5-in-stock-near-me": {
     "html": "/__pages/6d59456b370471f7.html",
     "markdown": "/__pages/6d59456b370471f7.md",
-    "tokens": 7619
+    "tokens": 7589
   },
   "/blog/how-far-in-advance-to-order-catering": {
     "html": "/__pages/dc826468df108ca7.html",
@@ -378,7 +448,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/call-a-store-to-check-stock": {
     "html": "/__pages/bd172c38cf8ad0a3.html",
     "markdown": "/__pages/bd172c38cf8ad0a3.md",
-    "tokens": 9357
+    "tokens": 9313
   },
   "/blog/iphone-duo-in-stock": {
     "html": "/__pages/05985595b7754249.html",
@@ -388,12 +458,12 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/winter-tire-prices": {
     "html": "/__pages/89e3ef237de9ec58.html",
     "markdown": "/__pages/89e3ef237de9ec58.md",
-    "tokens": 7235
+    "tokens": 7274
   },
   "/blog/frontier-airlines-refund": {
     "html": "/__pages/3ac1ee515eb5a0f7.html",
     "markdown": "/__pages/3ac1ee515eb5a0f7.md",
-    "tokens": 7321
+    "tokens": 7495
   },
   "/blog/out-the-door-price": {
     "html": "/__pages/9e2840a343977310.html",
@@ -428,7 +498,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/united-airlines-customer-service-number": {
     "html": "/__pages/94971fb4c1a55388.html",
     "markdown": "/__pages/94971fb4c1a55388.md",
-    "tokens": 3368
+    "tokens": 3392
   },
   "/blog/chase-credit-card-customer-service-number": {
     "html": "/__pages/6d40fb98f318a4d4.html",
@@ -468,7 +538,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/booking-com-customer-service-number": {
     "html": "/__pages/2a784f6bea54241d.html",
     "markdown": "/__pages/2a784f6bea54241d.md",
-    "tokens": 4679
+    "tokens": 4694
   },
   "/blog/uber-eats-customer-service-number": {
     "html": "/__pages/82fa56011ab9fbce.html",
@@ -633,22 +703,22 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/fort-leonard-wood-dental-clinic": {
     "html": "/__pages/194c19a5cbceb064.html",
     "markdown": "/__pages/194c19a5cbceb064.md",
-    "tokens": 4796
+    "tokens": 4818
   },
   "/blog/san-francisco-oral-surgeon-consultation": {
     "html": "/__pages/2d8cd4e1f08c5cb5.html",
     "markdown": "/__pages/2d8cd4e1f08c5cb5.md",
-    "tokens": 4178
+    "tokens": 4209
   },
   "/blog/global-blue-customer-service-number": {
     "html": "/__pages/467e523e914349f5.html",
     "markdown": "/__pages/467e523e914349f5.md",
-    "tokens": 3429
+    "tokens": 3603
   },
   "/blog/mount-sinai-doctors-phone-number": {
     "html": "/__pages/98ecb1a0ba10cff1.html",
     "markdown": "/__pages/98ecb1a0ba10cff1.md",
-    "tokens": 7997
+    "tokens": 7993
   },
   "/blog/piedmont-natural-gas-customer-service": {
     "html": "/__pages/588950046a3fe657.html",
@@ -708,12 +778,12 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/ugly-baby-brooklyn-reservations": {
     "html": "/__pages/18af9e6d7e13dee6.html",
     "markdown": "/__pages/18af9e6d7e13dee6.md",
-    "tokens": 3203
+    "tokens": 3163
   },
   "/blog/lincoln-urgent-care": {
     "html": "/__pages/9379f6ba5a43af91.html",
     "markdown": "/__pages/9379f6ba5a43af91.md",
-    "tokens": 2953
+    "tokens": 3105
   },
   "/blog/samsung-oven-door-glass-repair-sacramento": {
     "html": "/__pages/4dddb6dfe5e4c86b.html",
@@ -733,7 +803,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/zessan-otemachi-private-room": {
     "html": "/__pages/24d8ff4fc4fc3fd3.html",
     "markdown": "/__pages/24d8ff4fc4fc3fd3.md",
-    "tokens": 4182
+    "tokens": 4211
   },
   "/blog/the-base-glamping-yugawara": {
     "html": "/__pages/6a0ebcfc54e3cd77.html",
@@ -743,12 +813,12 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/m-hansik-durham-private-dining": {
     "html": "/__pages/8f9904998e34e04e.html",
     "markdown": "/__pages/8f9904998e34e04e.md",
-    "tokens": 6703
+    "tokens": 6721
   },
   "/blog/co2-tank-exchange-san-juan": {
     "html": "/__pages/c7de178155fb5365.html",
     "markdown": "/__pages/c7de178155fb5365.md",
-    "tokens": 10030
+    "tokens": 10162
   },
   "/blog/bonner-springs-ymca-swim-lessons": {
     "html": "/__pages/629aac246ffff035.html",
@@ -758,7 +828,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/palmeri-brentwood-private-dining": {
     "html": "/__pages/a856825addf77839.html",
     "markdown": "/__pages/a856825addf77839.md",
-    "tokens": 5907
+    "tokens": 5900
   },
   "/blog/aaa-tow-reimbursement": {
     "html": "/__pages/17f4469d31037469.html",
@@ -783,7 +853,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/virgin-hotels-new-york-parking": {
     "html": "/__pages/fff4dd4a906f9d0d.html",
     "markdown": "/__pages/fff4dd4a906f9d0d.md",
-    "tokens": 5046
+    "tokens": 5202
   },
   "/blog/moxy-st-petersburg-downtown": {
     "html": "/__pages/6a400c20fc16bbf9.html",
@@ -798,7 +868,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/same-day-eye-exam-brooklyn": {
     "html": "/__pages/1d567a0c8e351b3b.html",
     "markdown": "/__pages/1d567a0c8e351b3b.md",
-    "tokens": 4628
+    "tokens": 4612
   },
   "/blog/adobe-animal-hospital-los-altos": {
     "html": "/__pages/a64e5d9201203ce9.html",
@@ -808,7 +878,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/capital-grille-wall-street-private-dining": {
     "html": "/__pages/40a20ad9783237a7.html",
     "markdown": "/__pages/40a20ad9783237a7.md",
-    "tokens": 6992
+    "tokens": 6994
   },
   "/blog/justworks-customer-service": {
     "html": "/__pages/ecea2dccd467201b.html",
@@ -818,12 +888,12 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/town-fair-tire-manchester-ct": {
     "html": "/__pages/d25e218c7665add4.html",
     "markdown": "/__pages/d25e218c7665add4.md",
-    "tokens": 8233
+    "tokens": 8272
   },
   "/blog/sassafraz-private-dining": {
     "html": "/__pages/2e78db2198e5e261.html",
     "markdown": "/__pages/2e78db2198e5e261.md",
-    "tokens": 8880
+    "tokens": 8882
   },
   "/blog/vitalant-phone-number": {
     "html": "/__pages/f54f1a1afeffcaa3.html",
@@ -873,7 +943,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/simonmed-imaging-phone-number": {
     "html": "/__pages/910c15dfc7d19508.html",
     "markdown": "/__pages/910c15dfc7d19508.md",
-    "tokens": 12443
+    "tokens": 12594
   },
   "/blog/capital-one-customer-service": {
     "html": "/__pages/a385bedc31555638.html",
@@ -908,7 +978,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/airbnb-customer-service-number": {
     "html": "/__pages/e392dafb7481d910.html",
     "markdown": "/__pages/e392dafb7481d910.md",
-    "tokens": 5892
+    "tokens": 5907
   },
   "/blog/expedia-customer-service-number": {
     "html": "/__pages/adc39c755249459c.html",
@@ -1063,7 +1133,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/lai-wah-heen-private-dining": {
     "html": "/__pages/f2e99abd9b301d1a.html",
     "markdown": "/__pages/f2e99abd9b301d1a.md",
-    "tokens": 3481
+    "tokens": 3455
   },
   "/blog/pin-on-grand-reservations": {
     "html": "/__pages/4516c0f5bee1ab82.html",
@@ -1088,7 +1158,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/customer-story-flight-credit": {
     "html": "/__pages/4d462d33064c5ddf.html",
     "markdown": "/__pages/4d462d33064c5ddf.md",
-    "tokens": 1561
+    "tokens": 1735
   },
   "/blog/customer-story-rick-dinner-reservation": {
     "html": "/__pages/5023fc4d4837d0ba.html",
@@ -1483,7 +1553,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/how-to-find-a-new-primary-care-doctor": {
     "html": "/__pages/035614e93447d90b.html",
     "markdown": "/__pages/035614e93447d90b.md",
-    "tokens": 22561
+    "tokens": 22549
   },
   "/blog/usaa-phone-number": {
     "html": "/__pages/a70b41d595149573.html",

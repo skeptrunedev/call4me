@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">Sutter-Stockton monthly parking</title>
+  <desc id="desc">$400 a month · 24/7 access</desc>
+  <rect width="1200" height="630" fill="#f6f6f2"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="80" y="120" font-size="32" fill="#866000">call4me regional call notes · December 2026</text>
+    <text x="80" y="225" font-size="54" font-weight="700" fill="#151515">Sutter-Stockton monthly parking</text>
+    <text x="80" y="300" font-size="36" fill="#64645f">$400 a month · 24/7 access</text>
+    <g fill="#ffb000">
+      <rect x="80" y="390" width="18" height="70"/>
+      <rect x="110" y="365" width="18" height="95"/>
+      <rect x="140" y="405" width="18" height="55"/>
+      <rect x="170" y="375" width="18" height="85"/>
+      <rect x="200" y="415" width="18" height="45"/>
+      <rect x="230" y="385" width="18" height="75"/>
+      <rect x="260" y="400" width="18" height="60"/>
+    </g>
+    <text x="320" y="445" font-size="32" fill="#151515">real recorded phone calls</text>
+    <text x="80" y="565" font-size="28" fill="#866000">call4.me · call4me</text>
+  </g>
+</svg>

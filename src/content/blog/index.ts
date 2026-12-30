@@ -88,6 +88,19 @@ import morphFreightProcurementCalls from './morph-freight-procurement-calls.md';
 import acacioExecutiveAssistantCalls from './acacio-executive-assistant-calls.md';
 import rodrigoPhotoShootCoordination from './rodrigo-photo-shoot-coordination.md';
 import richardDumelleLeaseAmendmentCalls from './richard-dumelle-lease-amendment-calls.md';
+import walmartRosemere from './walmart-rosemere.md';
+import walmartBlainville from './walmart-blainville.md';
+import bestBuyRosemere from './best-buy-rosemere.md';
+import costcoSaintJerome from './costco-saint-jerome.md';
+import usedTiresTorontoMississauga from './used-tires-toronto-mississauga.md';
+import monthlyParkingSanFrancisco from './monthly-parking-san-francisco.md';
+import urgentCareSanFrancisco from './urgent-care-san-francisco.md';
+import privateDiningNyc from './private-dining-nyc.md';
+import privateDiningLondon from './private-dining-london.md';
+import privateDiningHouston from './private-dining-houston.md';
+import privateDiningSanFrancisco from './private-dining-san-francisco.md';
+import emergencyDentistSouthFlorida from './emergency-dentist-south-florida.md';
+import iberiaTelefonoAtencionCliente from './iberia-telefono-atencion-al-cliente.md';
 import everythingImprovedSinceLaunch from './everything-we-have-improved-since-launch.md';
 import vapiAlternatives from './vapi-alternatives.md';
 import blandAiAlternatives from './bland-ai-alternatives.md';
@@ -359,6 +372,19 @@ export const POST_SOURCES: PostSource[] = [
   { slug: 'acacio-executive-assistant-calls', markdown: acacioExecutiveAssistantCalls },
   { slug: 'rodrigo-photo-shoot-coordination', markdown: rodrigoPhotoShootCoordination },
   { slug: 'richard-dumelle-lease-amendment-calls', markdown: richardDumelleLeaseAmendmentCalls },
+  { slug: 'walmart-rosemere', markdown: walmartRosemere },
+  { slug: 'walmart-blainville', markdown: walmartBlainville },
+  { slug: 'best-buy-rosemere', markdown: bestBuyRosemere },
+  { slug: 'costco-saint-jerome', markdown: costcoSaintJerome },
+  { slug: 'used-tires-toronto-mississauga', markdown: usedTiresTorontoMississauga },
+  { slug: 'monthly-parking-san-francisco', markdown: monthlyParkingSanFrancisco },
+  { slug: 'urgent-care-san-francisco', markdown: urgentCareSanFrancisco },
+  { slug: 'private-dining-nyc', markdown: privateDiningNyc },
+  { slug: 'private-dining-london', markdown: privateDiningLondon },
+  { slug: 'private-dining-houston', markdown: privateDiningHouston },
+  { slug: 'private-dining-san-francisco', markdown: privateDiningSanFrancisco },
+  { slug: 'emergency-dentist-south-florida', markdown: emergencyDentistSouthFlorida },
+  { slug: 'iberia-telefono-atencion-al-cliente', markdown: iberiaTelefonoAtencionCliente },
   { slug: 'everything-we-have-improved-since-launch', markdown: everythingImprovedSinceLaunch },
   { slug: 'vapi-alternatives', markdown: vapiAlternatives },
   { slug: 'bland-ai-alternatives', markdown: blandAiAlternatives },
