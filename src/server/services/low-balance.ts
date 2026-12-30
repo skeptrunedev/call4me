@@ -98,7 +98,7 @@ export async function emailLowBalanceRefusals(env: Env, messenger: Messenger = m
       }
       const link = `https://${env.CANONICAL_HOST}${await addCreditsPath(env.BETTER_AUTH_SECRET, id)}`;
       const held = inbound
-        ? ((await db.prepare(`SELECT COUNT(*) AS calls, COALESCE(SUM(hold_cents), 0) AS cents FROM calls WHERE calls.account_id = ? AND ${LIVE_HOLDS}`).bind(id).first<{ calls: number; cents: number }>()) ?? { calls: 0, cents: 0 })
+        ? ((await db.prepare(`SELECT COUNT(*) AS calls, CAST(COALESCE(SUM(hold_cents), 0) AS BIGINT) AS cents FROM calls WHERE calls.account_id = ? AND ${LIVE_HOLDS}`).bind(id).first<{ calls: number; cents: number }>()) ?? { calls: 0, cents: 0 })
         : null;
       const { subject, text, html } = lowBalanceEmail(await accounts(db).balanceCents(id), link, held && { held, pricePerMinuteCents: pricePerMinute(env) });
       await messenger.sendEmail(email, subject, text, html);

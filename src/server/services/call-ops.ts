@@ -222,8 +222,8 @@ export async function usageView(env: Env, accountId: string, days: number, timez
       .bind(accountId, since)
       .all<{ business: string; created_at: number; cost_cents: number; billed_seconds: number | null; hold_seconds: number }>(),
     env.DB.prepare(
-      `SELECT COALESCE(SUM(CASE WHEN kind = 'number' THEN -amount_cents ELSE 0 END), 0) AS numbers_cents,
-              COALESCE(SUM(CASE WHEN kind IN ('topup', 'reload', 'adjustment', 'refund') AND amount_cents > 0 THEN amount_cents ELSE 0 END), 0) AS added_cents
+      `SELECT CAST(COALESCE(SUM(CASE WHEN kind = 'number' THEN -amount_cents ELSE 0 END), 0) AS BIGINT) AS numbers_cents,
+              CAST(COALESCE(SUM(CASE WHEN kind IN ('topup', 'reload', 'adjustment', 'refund') AND amount_cents > 0 THEN amount_cents ELSE 0 END), 0) AS BIGINT) AS added_cents
        FROM ledger WHERE account_id = ? AND created_at >= ?`,
     ).bind(accountId, since).first<{ numbers_cents: number; added_cents: number }>(),
     accounts(env.DB).balanceCents(accountId),

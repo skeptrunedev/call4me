@@ -172,7 +172,7 @@ async function accountPage(
     profiles(c.env.DB).get(account.id),
     usageView(c.env, account.id, 30),
     // Dawid asked why $7.50 was missing: it was held for a call still going.
-    c.env.DB.prepare(`SELECT COALESCE(SUM(hold_cents), 0) AS cents FROM calls WHERE account_id = ? AND status IN ('queued', 'dialing', 'in_progress')`).bind(account.id).first<{ cents: number }>(),
+    c.env.DB.prepare(`SELECT CAST(COALESCE(SUM(hold_cents), 0) AS BIGINT) AS cents FROM calls WHERE account_id = ? AND status IN ('queued', 'dialing', 'in_progress')`).bind(account.id).first<{ cents: number }>(),
     autoTopups(c.env.DB, stripeFor(c)).get(account.id),
     textInboxes(c.env.DB, account.id),
   ]);

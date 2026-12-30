@@ -1,6 +1,9 @@
 import { Client, types } from "pg";
 
+// SUM(bigint) returns numeric (OID 1700), which node-postgres delivers as a string; the shared
+// metric types expect numbers for cents and counts.
 types.setTypeParser(20, (value) => Number(value));
+types.setTypeParser(1700, (value) => Number(value));
 
 /** Run the dashboard's read queries in one transaction on Hyperdrive. */
 export async function postgresBatch(connectionString: string, queries: string[]): Promise<unknown[][]> {

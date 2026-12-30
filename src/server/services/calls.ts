@@ -214,7 +214,7 @@ export function calls(db: D1Database) {
         // Calls in progress hold their maximum cost until they end: say so, or a third parallel call
         // reads "$0.00" while two live calls hold the account's last $4 (wjbono's ChatGPT).
         const live = await db
-          .prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(hold_cents), 0) AS cents FROM calls WHERE account_id = ? AND status IN ('queued','dialing','in_progress') AND hold_cents > 0`)
+          .prepare(`SELECT COUNT(*) AS n, CAST(COALESCE(SUM(hold_cents), 0) AS BIGINT) AS cents FROM calls WHERE account_id = ? AND status IN ('queued','dialing','in_progress') AND hold_cents > 0`)
           .bind(account.id)
           .first<{ n: number; cents: number }>();
         const held = live?.n ? `, with $${(live.cents / 100).toFixed(2)} held for ${live.n} call${live.n === 1 ? '' : 's'} in progress until ${live.n === 1 ? 'it ends' : 'they end'}; wait for ${live.n === 1 ? 'it' : 'them'} to finish, or ` : '; '

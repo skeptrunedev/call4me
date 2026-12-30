@@ -395,7 +395,7 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
       const tally = { paid: 0, failed: 0, pending: 0 };
       const { results } = await db
         .prepare(
-          `SELECT id, auto_topup_below_cents AS below, (SELECT COALESCE(SUM(amount_cents), 0) FROM ledger WHERE ledger.account_id = accounts.id) AS balance,
+          `SELECT id, auto_topup_below_cents AS below, (SELECT CAST(COALESCE(SUM(amount_cents), 0) AS BIGINT) FROM ledger WHERE ledger.account_id = accounts.id) AS balance,
              EXISTS (SELECT 1 FROM auto_topups t WHERE t.account_id = accounts.id AND t.status = 'pending') AS pending
            FROM accounts WHERE ${DUE}`,
         )

@@ -1,4 +1,4 @@
-// Rows read from the callbay D1 database (all times are ms since epoch).
+// Rows read from the callbay Postgres database (all times are ms since epoch).
 export interface AccountRow {
   id: string;
   email: string | null;

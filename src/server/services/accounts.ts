@@ -143,13 +143,13 @@ export function accounts(db: D1Database) {
 
     /** balanceCents's statement, to read in a batch with others: one row, the balance as b. */
     balanceStatement(accountId: string): D1PreparedStatement {
-      return db.prepare(`SELECT COALESCE(SUM(amount_cents), 0) AS b FROM ledger WHERE account_id = ?`).bind(accountId);
+      return db.prepare(`SELECT CAST(COALESCE(SUM(amount_cents), 0) AS BIGINT) AS b FROM ledger WHERE account_id = ?`).bind(accountId);
     },
 
     /** fundsOf for an account known only by id: what it can spend now. */
     async fundsCents(accountId: string): Promise<number> {
       const row = await db
-        .prepare(`SELECT (SELECT unmetered FROM accounts WHERE id = ?1) AS unmetered, COALESCE(SUM(amount_cents), 0) AS b FROM ledger WHERE account_id = ?1`)
+        .prepare(`SELECT (SELECT unmetered FROM accounts WHERE id = ?1) AS unmetered, CAST(COALESCE(SUM(amount_cents), 0) AS BIGINT) AS b FROM ledger WHERE account_id = ?1`)
         .bind(accountId)
         .first<{ unmetered: number | null; b: number }>();
       return fundsOf({ unmetered: row?.unmetered ?? 0 }, row?.b ?? 0);

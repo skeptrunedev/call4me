@@ -11,9 +11,10 @@
  */
 import { Client, Pool, types } from 'pg';
 
-// PostgreSQL int8 (OID 20) normally arrives as a string; the app expects numbers for ms epochs,
-// counts and row ids.
+// PostgreSQL int8 (OID 20) and numeric (OID 1700, which SUM(bigint) returns) arrive as strings by
+// default; the app expects numbers for ms epochs, counts, cents and row ids.
 types.setTypeParser(20, (value) => Number(value));
+types.setTypeParser(1700, (value) => Number(value));
 
 type QueryClient = Pick<Client, 'query'>;
 type RawResult = { rows: Record<string, unknown>[]; fields: unknown[]; rowCount: number | null; command: string };
