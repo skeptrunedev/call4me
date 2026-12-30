@@ -185,8 +185,11 @@ export function postgresDatabase(source: string | Pool): D1Database {
       // queryable") never recovers. When the database restarted at 10:37 on Dec 30, 2026, a voice
       // session kept its dead client and every transcript and hold write after it failed.
       next.on('error', (err) => {
+        // A client already ended (closeClient) can still report its socket closing ("This socket
+        // has been closed"); that is its own close, not a lost connection.
+        if (client !== next) return;
         console.error('postgres connection lost', err.message);
-        if (client === next) client = null;
+        client = null;
       });
       await next.connect();
       client = next;
