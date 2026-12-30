@@ -54,26 +54,41 @@ interface TelnyxFailure extends Error {
   detail?: string;
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Telnyx allows 10 requests per second; reserve evenly spaced slots across concurrent callers. */
+let nextSlot = 0;
+
 /** Telnyx errors carry a monetary/tax detail; keep the message short and never log profile credentials. */
 async function tx<T>(env: ProvisionEnv, method: string, path: string, body?: unknown): Promise<T> {
   if (!env.TELNYX_API_KEY) throw new Error('TELNYX_API_KEY must be set');
-  const res = await fetch(API + path, {
-    method,
-    headers: { authorization: `Bearer ${env.TELNYX_API_KEY}`, 'content-type': 'application/json', accept: 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(30_000),
-  });
-  const raw = await res.text();
-  let payload: { data?: T; errors?: { title?: string; detail?: string }[] } = {};
-  try { payload = raw ? JSON.parse(raw) : {}; } catch { /* leave empty; status decides */ }
-  if (!res.ok) {
-    const detail = payload.errors?.map((e) => e.detail ?? e.title).filter(Boolean).join('; ') || raw.slice(0, 300);
-    const error = new Error(`Telnyx ${method} ${path}: HTTP ${res.status} ${detail}`) as TelnyxFailure;
-    error.status = res.status;
-    error.detail = detail;
-    throw error;
+  for (let attempt = 0; ; attempt++) {
+    const now = Date.now();
+    const slot = Math.max(now, nextSlot);
+    nextSlot = slot + 110;
+    if (slot > now) await sleep(slot - now);
+    const res = await fetch(API + path, {
+      method,
+      headers: { authorization: `Bearer ${env.TELNYX_API_KEY}`, 'content-type': 'application/json', accept: 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const raw = await res.text();
+    if (res.status === 429 && attempt < 5) {
+      const reset = Number(res.headers.get('x-ratelimit-reset') ?? res.headers.get('retry-after') ?? 1);
+      await sleep(Math.max(750, (Number.isFinite(reset) ? reset : 1) * 1000) + attempt * 500 + Math.random() * 150);
+      continue;
+    }
+    let payload: { data?: T; errors?: { title?: string; detail?: string }[] } = {};
+    try { payload = raw ? JSON.parse(raw) : {}; } catch { /* leave empty; status decides */ }
+    if (!res.ok) {
+      const detail = payload.errors?.map((e) => e.detail ?? e.title).filter(Boolean).join('; ') || raw.slice(0, 300);
+      const error = new Error(`Telnyx ${method} ${path}: HTTP ${res.status} ${detail}`) as TelnyxFailure;
+      error.status = res.status;
+      error.detail = detail;
+      throw error;
+    }
+    return (payload.data !== undefined ? payload.data : payload) as T;
   }
-  return (payload.data !== undefined ? payload.data : payload) as T;
 }
 
 const webhookFor = (env: ProvisionEnv) => `https://${env.CANONICAL_HOST}/webhooks/telnyx/messages`;
