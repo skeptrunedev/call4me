@@ -45,7 +45,7 @@ const balanceOf = `SELECT COALESCE(SUM(amount_cents), 0) FROM ledger WHERE accou
 d1(
   `INSERT INTO ledger (id, account_id, amount_cents, kind, ref, note, created_at)
    SELECT ${sqlString(id)}, ${sqlString(found.id)}, ${take ? -cents : cents}, 'adjustment', ${sqlString(`${take ? 'take' : 'grant'}:${id}`)}, ${sqlString(note)}, ${Date.now()}
-   WHERE ${take ? `(${balanceOf}) >= ${cents}` : '1'}`,
+   WHERE ${take ? `(${balanceOf}) >= ${cents}` : 'TRUE'}`,
 );
 const [{ b, done }] = d1(`SELECT (${balanceOf}) AS b, EXISTS (SELECT 1 FROM ledger WHERE id = ${sqlString(id)}) AS done`);
 const balance = `$${(b / 100).toFixed(2)}`;
