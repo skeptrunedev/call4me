@@ -10,7 +10,7 @@
  * are inserted from the SQLite copy, then constraints/triggers are restored and serial sequences
  * are advanced past the copied rows. The whole load runs in one Postgres transaction.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { Client } from 'pg';
 import { parseArgs } from 'node:util';
@@ -18,6 +18,7 @@ import { parseArgs } from 'node:util';
 const { values } = parseArgs({
   options: {
     schema: { type: 'boolean', default: false },
+    migrate: { type: 'boolean', default: false },
     snapshot: { type: 'string' },
     url: { type: 'string' },
   },
@@ -32,8 +33,30 @@ const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
 if (values.schema) {
   await client.query(readFileSync(new URL('../postgres/schema.sql', import.meta.url), 'utf8'));
+  await client.query(`CREATE TABLE IF NOT EXISTS pg_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`);
   console.log('postgres schema applied');
 }
+
+if (values.migrate) {
+  await client.query(`CREATE TABLE IF NOT EXISTS pg_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`);
+  const applied = new Set((await client.query<{ name: string }>(`SELECT name FROM pg_migrations`)).rows.map((r) => r.name));
+  const files = readdirSync(new URL('../postgres/migrations', import.meta.url)).filter((f) => f.endsWith('.sql')).sort();
+  for (const file of files) {
+    if (applied.has(file)) continue;
+    const sql = readFileSync(new URL(`../postgres/migrations/${file}`, import.meta.url), 'utf8');
+    await client.query('BEGIN');
+    try {
+      await client.query(sql);
+      await client.query(`INSERT INTO pg_migrations (name) VALUES ($1)`, [file]);
+      await client.query('COMMIT');
+      console.log(`applied postgres migration ${file}`);
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    }
+  }
+}
+
 
 interface PgColumn {
   table_name: string;
@@ -88,7 +111,7 @@ async function loadSnapshot(file: string) {
   const hasMeta = local.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = '_snapshot'`).get();
   if (!hasMeta) throw new Error(`${file} was not made by npm run d1:snapshot`);
   const snapshotTables = (local.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('_snapshot', 'd1_migrations') ORDER BY name`).all() as { name: string }[]).map((r) => r.name);
-  const pgTables = (await client.query<{ table_name: string }>(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name`)).rows.map((r) => r.table_name);
+  const pgTables = (await client.query<{ table_name: string }>(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'pg_migrations' ORDER BY table_name`)).rows.map((r) => r.table_name);
   const missingInSnapshot = pgTables.filter((t) => !snapshotTables.includes(t));
   const missingInPg = snapshotTables.filter((t) => !pgTables.includes(t));
   if (missingInSnapshot.length) throw new Error(`snapshot is missing tables: ${missingInSnapshot.join(', ')}`);

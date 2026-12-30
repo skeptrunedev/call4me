@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { translateSql } from '../src/server/lib/db';
+import { isWriteSql, translateSql } from '../src/server/lib/db';
 
 test('Postgres translator rewrites placeholders, INSERT OR IGNORE and SQLite JSON helpers', () => {
   assert.equal(
@@ -24,4 +24,11 @@ test('Postgres translator rewrites placeholders, INSERT OR IGNORE and SQLite JSO
     `SELECT 1 WHERE ((($1)::jsonb ->> 'zero_data_retention') IN ('true', '1'))`,
   );
   assert.match(translateSql(`SELECT DISTINCT date(created_at / 1000, 'unixepoch') FROM calls`, 0), /to_char\(to_timestamp/);
+});
+
+test('cutover gate classifies reads and writes', () => {
+  assert.equal(isWriteSql('SELECT * FROM accounts'), false);
+  assert.equal(isWriteSql('WITH x AS (SELECT 1) SELECT * FROM x'), false);
+  assert.equal(isWriteSql('UPDATE calls SET status = ? WHERE id = ?'), true);
+  assert.equal(isWriteSql('/* c */ INSERT INTO accounts (id) VALUES (?)'), true);
 });

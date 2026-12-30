@@ -7,7 +7,7 @@ import { authOptions, DIRECTORY_SERVERS, mcpResource, mcpResourceAt as resourceA
 import { origin, type AppContext, type AppEnv } from './context';
 import { messengerFor } from './messaging';
 import { ACCOUNT_COLUMNS, accounts, type Account } from '../services/accounts';
-import { databaseForAuth } from './db';
+import { cutoverMode, databaseForAuth } from './db';
 
 /**
  * The email-sign-in email: a code to type on the page that asked for it, and a link that signs in
@@ -61,7 +61,8 @@ const pgInstances = new Map<string, ReturnType<typeof buildAuth>>();
 export function createAuth(c: AppContext) {
   const baseURL = origin(c);
   const hyperdrive = (c.env as Env & { HYPERDRIVE?: { connectionString?: string } }).HYPERDRIVE?.connectionString;
-  const pgKey = hyperdrive ? `${hyperdrive}|${baseURL}` : null;
+  const mode = cutoverMode(c.env as Env & { HYPERDRIVE?: { connectionString?: string } });
+  const pgKey = mode ? `cutover:${mode}|${baseURL}` : hyperdrive ? `${hyperdrive}|${baseURL}` : null;
   if (pgKey) {
     const shared = pgInstances.get(pgKey);
     if (shared) return shared;

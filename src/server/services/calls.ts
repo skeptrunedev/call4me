@@ -136,7 +136,7 @@ export function calls(db: D1Database) {
       const networkBlocked = await db
         .prepare(
           `SELECT c.created_at FROM calls c WHERE c.to_number = ?1 AND c.created_at > ?2 AND c.account_id = ?3 AND c.hangup_cause = 'network_blocked'
-             AND (CASE WHEN ?4 IS NOT NULL THEN c.from_number = ?4
+             AND (CASE WHEN CAST(?4 AS TEXT) IS NOT NULL THEN c.from_number = ?4
                   ELSE EXISTS (SELECT 1 FROM numbers n WHERE n.phone_number = c.from_number AND n.status = 'active' AND (n.account_id = ?3 OR n.shared = 1)) END)
            ORDER BY c.created_at DESC LIMIT 1`,
         )

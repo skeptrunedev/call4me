@@ -23,6 +23,15 @@ export interface DbBackend {
   exec(sql: string): Promise<void>;
 }
 
+const pgAdapters = new WeakSet<object>();
+const closeHooks = new WeakMap<object, () => Promise<void>>();
+
+/** Close a Worker request adapter's lazily opened Postgres client after the response is sent. */
+export function closeDatabase(env: HyperdriveEnv): Promise<void> {
+  const hook = env.DB ? closeHooks.get(env.DB as object) : undefined;
+  return hook ? hook() : Promise.resolve();
+}
+
 /** Translate the SQLite spellings used by the app into PostgreSQL SQL. */
 export function translateSql(sql: string, argsCount: number): string {
   let out = sql.replace(/\r\n/g, '\n');
@@ -135,39 +144,67 @@ function makeStatement(backend: DbBackend, sql: string, args: unknown[] = []) {
 export function postgresDatabase(source: string | Pool): D1Database {
   const isPool = source instanceof Pool;
   const connectionString = isPool ? '' : source;
+  let client: Client | null = null;
+  let queue: Promise<void> = Promise.resolve();
 
-  async function withClient<T>(fn: (client: QueryClient) => Promise<T>): Promise<T> {
-    if (isPool) return fn(source);
-    const client = new Client({ connectionString });
-    await client.connect();
-    try {
-      return await fn(client);
-    } finally {
-      await client.end().catch(() => {});
+  async function ensureClient(): Promise<Client> {
+    if (!client) {
+      const next = new Client({ connectionString });
+      await next.connect();
+      client = next;
     }
+    return client;
+  }
+
+  async function endClientNow(): Promise<void> {
+    const old = client;
+    client = null;
+    if (old) await old.end().catch(() => {});
+  }
+
+  async function closeClient(): Promise<void> {
+    await queue.catch(() => {});
+    await endClientNow();
+  }
+
+  function run<T>(fn: (client: QueryClient) => Promise<T>): Promise<T> {
+    if (isPool) return fn(source);
+    const runNext = queue.then(async () => {
+      const c = await ensureClient();
+      try {
+        return await fn(c);
+      } catch (err) {
+        const code = (err as { code?: string }).code;
+        if (code === 'ECONNRESET' || code === 'EPIPE' || code === '57P01' || /terminat/i.test(String((err as Error).message))) {
+          await endClientNow();
+        }
+        throw err;
+      }
+    });
+    queue = runNext.then(() => undefined, () => undefined);
+    return runNext;
   }
 
   const backend: DbBackend = {
-    query: (sql, params) =>
-      withClient(async (client) => toRaw(await client.query(sql, params as never[]))),
+    query: (sql, params) => run(async (c) => toRaw(await c.query(sql, params as never[]))),
     batchStatements: (statements) =>
-      withClient(async (client) => {
-        await client.query('BEGIN');
+      run(async (c) => {
+        await c.query('BEGIN');
         try {
           const results: RawResult[] = [];
-          for (const s of statements) {
-            results.push(toRaw(await client.query(translateSql(s.sql, s.args.length), normalizeArgs(s.args) as never[])));
+          for (const st of statements) {
+            results.push(toRaw(await c.query(translateSql(st.sql, st.args.length), normalizeArgs(st.args) as never[])));
           }
-          await client.query('COMMIT');
+          await c.query('COMMIT');
           return results;
         } catch (err) {
-          await client.query('ROLLBACK').catch(() => {});
+          await c.query('ROLLBACK').catch(() => {});
           throw err;
         }
       }),
     exec: async (sql) => {
-      await withClient(async (client) => {
-        await client.query(sql);
+      await run(async (c) => {
+        await c.query(sql);
       });
     },
   };
@@ -176,7 +213,7 @@ export function postgresDatabase(source: string | Pool): D1Database {
     prepare: (sql: string) => makeStatement(backend, sql) as unknown as D1PreparedStatement,
     batch: async (statements: D1PreparedStatement[]) => {
       const list = statements as unknown as { sql: string; args: unknown[] }[];
-      const results = await backend.batchStatements(list.map((s) => ({ sql: s.sql, args: s.args ?? [] })));
+      const results = await backend.batchStatements(list.map((st) => ({ sql: st.sql, args: st.args ?? [] })));
       return results.map((r) => ({
         results: r.fields.length > 0 ? r.rows : [],
         meta: { changes: r.rowCount ?? 0 },
@@ -195,7 +232,116 @@ export function postgresDatabase(source: string | Pool): D1Database {
     getBookmark: () => null,
   } as unknown as D1DatabaseSession;
 
+  pgAdapters.add(adapter);
+  if (!isPool) closeHooks.set(adapter, closeClient);
   return adapter;
+}
+
+type CutoverMode = 'd1' | 'gate' | 'pg';
+const WRITE_SQL = /^\s*(?:--[^\n]*\n|\/\*[\s\S]*?\*\/|\s)*(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|TRUNCATE|VACUUM|ANALYZE)\b/i;
+const READ_SQL = /^\s*(?:--[^\n]*\n|\/\*[\s\S]*?\*\/|\s)*(SELECT|PRAGMA|EXPLAIN|SHOW|VALUES)\b/i;
+export function isWriteSql(sql: string): boolean {
+  if (READ_SQL.test(sql)) return false;
+  if (/^\s*(?:--[^\n]*\n|\/\*[\s\S]*?\*\/|\s)*WITH\b/i.test(sql)) return /\b(INSERT|UPDATE|DELETE)\b/i.test(sql);
+  return WRITE_SQL.test(sql);
+}
+
+type ControlledMeta = { mode: CutoverMode | null; raw: D1Database; pg: D1Database; conn: string };
+const controlledMeta = new WeakMap<object, ControlledMeta>();
+const GATE_TIMEOUT_MS = Number((globalThis as unknown as { CUTOVER_GATE_TIMEOUT_MS?: number }).CUTOVER_GATE_TIMEOUT_MS) || 300_000;
+
+async function readModeFromD1(raw: D1Database): Promise<CutoverMode> {
+  const row = await raw.prepare(`SELECT value FROM settings WHERE key = 'db_mode'`).first<{ value?: string }>();
+  const value = row?.value;
+  return value === 'pg' || value === 'gate' || value === 'd1' ? value : 'd1';
+}
+
+async function modeFor(meta: { mode: CutoverMode | null; raw: D1Database }): Promise<CutoverMode> {
+  meta.mode = await readModeFromD1(meta.raw);
+  return meta.mode;
+}
+
+async function targetFor(meta: ControlledMeta, write: boolean): Promise<D1Database> {
+  let mode = await modeFor(meta);
+  if (write && mode === 'gate') {
+    const started = Date.now();
+    while (mode === 'gate') {
+      if (Date.now() - started > GATE_TIMEOUT_MS) throw new Error('database cutover gate has been holding writes for too long; try again in a moment');
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      mode = await readModeFromD1(meta.raw);
+    }
+  }
+  return mode === 'pg' ? meta.pg : meta.raw;
+}
+
+/** A database that follows the D1 settings row `db_mode`: d1, gate (reads D1, writes wait) or pg. */
+export function controlledDatabase(raw: D1Database, connectionString: string): D1Database {
+  const pg = postgresDatabase(connectionString);
+  const meta: ControlledMeta = { mode: null, raw, pg, conn: connectionString };
+  const prepare = (sql: string, args: unknown[] = []) => ({
+    sql,
+    args,
+    bind: (...next: unknown[]) => prepare(sql, next),
+    first: async <T>() => {
+      const target = await targetFor(meta, isWriteSql(sql));
+      return target.prepare(sql).bind(...args).first<T>();
+    },
+    all: async <T>() => {
+      const target = await targetFor(meta, isWriteSql(sql));
+      return target.prepare(sql).bind(...args).all<T>();
+    },
+    run: async () => {
+      const target = await targetFor(meta, true);
+      return target.prepare(sql).bind(...args).run();
+    },
+  });
+  const adapter = {
+    prepare: (sql: string) => prepare(sql) as unknown as D1PreparedStatement,
+    batch: async (statements: D1PreparedStatement[]) => {
+      const list = statements as unknown as { sql: string; args: unknown[] }[];
+      const write = list.some((s) => isWriteSql(s.sql));
+      const target = await targetFor(meta, write);
+      return target.batch(list.map((s) => target.prepare(s.sql).bind(...(s.args ?? []))));
+    },
+    exec: async (sql: string) => {
+      const target = await targetFor(meta, isWriteSql(sql));
+      return target.exec(sql);
+    },
+    withSession: () => adapter,
+    getBookmark: () => null,
+    dump: async () => {
+      throw new Error('D1 dump is not available on Postgres');
+    },
+  } as unknown as D1Database;
+  controlledMeta.set(adapter, meta);
+  closeHooks.set(adapter, () => closeHooks.get(pg)?.() ?? Promise.resolve());
+  return adapter;
+}
+
+/** Read the cutover mode once for a request before auth builds its database handle. */
+export async function primeDatabase(env: HyperdriveEnv): Promise<CutoverMode | null> {
+  if (!env.DB) return null;
+  const meta = controlledMeta.get(env.DB as object);
+  if (!meta) return null;
+  return modeFor(meta);
+}
+
+/** Hold non-GET site requests while the cutover gate is closed; returns false if it timed out. */
+export function cutoverMode(env: HyperdriveEnv): CutoverMode | null {
+  if (!env.DB) return null;
+  return controlledMeta.get(env.DB as object)?.mode ?? null;
+}
+
+export async function waitWritable(env: HyperdriveEnv): Promise<boolean> {
+  if (!env.DB) return true;
+  const meta = controlledMeta.get(env.DB as object);
+  if (!meta) return true;
+  const started = Date.now();
+  while ((await readModeFromD1(meta.raw)) === 'gate') {
+    if (Date.now() - started > GATE_TIMEOUT_MS) return false;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  return true;
 }
 
 export interface HyperdriveEnv {
@@ -215,7 +361,10 @@ export function databaseFor(env: HyperdriveEnv): D1Database {
 export function withPostgres<T extends HyperdriveEnv>(env: T): T {
   const connectionString = env.HYPERDRIVE?.connectionString;
   if (!connectionString) return env;
-  return { ...env, DB: postgresDatabase(connectionString) } as T;
+  if (env.DB && (controlledMeta.has(env.DB as object) || pgAdapters.has(env.DB as object))) return env;
+  const cutover = (env as T & { CUTOVER_CONTROL?: string }).CUTOVER_CONTROL === '1' && !!env.DB;
+  const DB = cutover ? controlledDatabase(env.DB!, connectionString) : postgresDatabase(connectionString);
+  return { ...env, DB } as T;
 }
 
 type AuthPool = {
@@ -256,7 +405,11 @@ export function authPool(connectionString: string): AuthPool {
 /** The database handle for better-auth: the stable pool-like handle on Postgres, D1 otherwise. */
 export function databaseForAuth(env: HyperdriveEnv): D1Database | AuthPool {
   const connectionString = env.HYPERDRIVE?.connectionString;
-  if (connectionString) return authPool(connectionString);
+  if (connectionString) {
+    const meta = env.DB ? controlledMeta.get(env.DB as object) : undefined;
+    if (meta) return meta.mode === 'pg' ? authPool(meta.conn) : meta.raw;
+    return authPool(connectionString);
+  }
   if (!env.DB) throw new Error('no DB binding or HYPERDRIVE connection string configured');
   return env.DB;
 }

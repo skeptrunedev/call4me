@@ -187,9 +187,9 @@ export function accounts(db: D1Database) {
       return db
         .prepare(
           `INSERT OR IGNORE INTO ledger (id, account_id, amount_cents, kind, ref, note, created_at)
-           SELECT ?1, ?2, -?3, ?4, ?5, ?6, ?7
+           SELECT ?1, ?2, -CAST(?3 AS BIGINT), ?4, ?5, ?6, ?7
            WHERE (SELECT unmetered FROM accounts WHERE id = ?2) = 1
-              OR (SELECT COALESCE(SUM(amount_cents), 0) FROM ledger WHERE account_id = ?2) >= ?3`,
+              OR (SELECT COALESCE(SUM(amount_cents), 0) FROM ledger WHERE account_id = ?2) >= CAST(?3 AS BIGINT)`,
         )
         .bind(newId(), accountId, cents, kind, ref, note, now());
     },

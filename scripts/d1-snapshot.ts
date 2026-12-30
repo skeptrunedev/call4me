@@ -12,6 +12,7 @@
  *   npm run d1:snapshot                                     # every table, to /tmp/callbay-snapshot.db
  *   npm run d1:snapshot -- --table calls --table accounts   # just those tables
  *   npm run d1:snapshot -- --out /tmp/opencode/callbay.db   # somewhere else
+ *   npm run d1:snapshot -- --fast --out /tmp/cutover.db      # no inter-page pause; cutover gate only
  *
  * The file holds customer data: delete it when you are done.
  */
@@ -21,18 +22,19 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { SNAPSHOT_FILE } from './d1-cli';
 
-const { values } = parseArgs({ options: { table: { type: 'string', multiple: true }, out: { type: 'string' }, database: { type: 'string', default: 'callbay' } } });
+const { values } = parseArgs({ options: { table: { type: 'string', multiple: true }, out: { type: 'string' }, database: { type: 'string', default: 'callbay' }, fast: { type: 'boolean', default: false } } });
 const out = values.out ?? SNAPSHOT_FILE;
 const token = process.env.CLOUDFLARE_API_TOKEN;
 const account = process.env.CLOUDFLARE_ACCOUNT_ID;
 if (!token || !account) throw new Error('CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required');
 
 /** Response size a page aims for: a page outside it halves or doubles the next page's row count. */
-const PAGE_BYTES = { min: 256 * 1024, max: 1024 * 1024 };
-const FIRST_PAGE_ROWS = 100;
+const FAST = values.fast === true;
+const PAGE_BYTES = FAST ? { min: 1024 * 1024, max: 4 * 1024 * 1024 } : { min: 256 * 1024, max: 1024 * 1024 };
+const FIRST_PAGE_ROWS = FAST ? 1000 : 100;
 const MAX_PAGE_ROWS = 5000;
 /** Gap between pages, so live requests always find the database free. */
-const PAUSE_MS = 100;
+const PAUSE_MS = FAST ? 0 : 100;
 const ROWID = '__snapshot_rowid';
 
 const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;

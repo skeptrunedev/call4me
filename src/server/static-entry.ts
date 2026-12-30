@@ -7,7 +7,7 @@ import { hasCredentials } from './lib/session-credentials';
 import { redditCookies, redditVisitOf, saveRedditVisit } from './lib/reddit-visit';
 import { STATIC_PAGES } from './static-manifest.generated';
 import { cachedUsage, fillUsage } from './lib/usage-cache';
-import { withPostgres } from './lib/db';
+import { closeDatabase, primeDatabase, withPostgres } from './lib/db';
 
 /** Null delegates to the existing authenticated server. No response cache contains user data. */
 export async function staticResponse(request: Request, env: Env): Promise<Response | null> {
@@ -93,10 +93,17 @@ export async function withUsage(response: Response, url: string): Promise<Respon
 export default {
   async fetch(request, rawEnv, ctx) {
     const env = withPostgres(rawEnv);
+    await primeDatabase(env as Env & { HYPERDRIVE?: { connectionString?: string } });
     const response = await staticResponse(request, env);
-    if (response) return withUsage(response, request.url);
+    if (response) {
+      const out = await withUsage(response, request.url);
+      ctx.waitUntil(closeDatabase(env as Env & { HYPERDRIVE?: { connectionString?: string } }));
+      return out;
+    }
     const { default: app } = await import('./index');
-    return app.fetch(request, env, ctx);
+    const out = await app.fetch(request, env, ctx);
+    ctx.waitUntil(closeDatabase(env as Env & { HYPERDRIVE?: { connectionString?: string } }));
+    return out;
   },
   async scheduled(event, env, ctx) {
     const { default: app } = await import('./index');

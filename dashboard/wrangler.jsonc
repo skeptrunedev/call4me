@@ -18,6 +18,8 @@
   // The callbay production database, read only from here. "remote" makes local dev (npm run dev) read
   // the real data too, since a local copy would be empty.
   "d1_databases": [{ "binding": "DB", "database_name": "callbay", "database_id": "34bce7a3-4d5d-46cf-af21-bddecf0c1f93", "remote": true }],
+  // Uncomment at production cutover (docs/postgres-cutover.md) to read Postgres via Hyperdrive.
+  // "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "5e42cc682a0741879ba77a0706270461" }],
   "observability": { "enabled": true },
   "vars": {
     // Public values: the Access team's issuer and this app's audience tag (npm run access:configure).

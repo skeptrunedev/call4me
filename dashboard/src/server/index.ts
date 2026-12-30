@@ -1,10 +1,12 @@
 import { Hono } from "hono";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { computeMetrics } from "./metrics";
+import { postgresBatch } from "./pg";
 import type { AccountRow, CallRow, LedgerRow, RedditConversionRow, RedditSpendRow, RedditVisitRow, TopupRow } from "../shared/types";
 
 export interface Env {
   DB: D1Database;
+  HYPERDRIVE?: { connectionString?: string };
   ASSETS: Fetcher;
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;
@@ -58,34 +60,42 @@ app.use("*", async (c, next) => {
   await next();
 });
 
+const dashboardQueries = [
+  `SELECT a.id, a.email, a.created_at,
+     (SELECT r.status FROM reloads r WHERE r.account_id = a.id
+        ORDER BY CASE WHEN r.status IN ('canceled', 'incomplete_expired') THEN 1 ELSE 0 END, r.renews_at DESC LIMIT 1) AS reload_status,
+     (SELECT SUM(r.cents) FROM reloads r WHERE r.account_id = a.id AND r.status NOT IN ('canceled', 'incomplete_expired')) AS reload_cents,
+     (SELECT MIN(r.renews_at) FROM reloads r WHERE r.account_id = a.id AND r.status NOT IN ('canceled', 'incomplete_expired')) AS reload_renews_at,
+     a.reddit_first_visit_id, a.reddit_last_visit_id
+   FROM accounts a`,
+  "SELECT account_id, amount_cents, paid_at, monthly, reddit_visit_id FROM topups WHERE status = 'paid' AND account_id IS NOT NULL",
+  "SELECT account_id, created_at, direction, status, billed_seconds, cost_cents, json_extract(outcome, '$.result') AS result FROM calls",
+  `SELECT account_id, SUM(amount_cents) AS balance_cents,
+     SUM(CASE WHEN kind = 'adjustment' THEN amount_cents ELSE 0 END) AS granted_cents,
+     SUM(CASE WHEN kind IN ('topup', 'reload') THEN amount_cents ELSE 0 END) AS funded_cents,
+     -SUM(CASE WHEN kind IN ('call', 'number', 'refund') THEN amount_cents ELSE 0 END) AS spent_cents
+   FROM ledger GROUP BY account_id`,
+  "SELECT id, visitor_id, account_id, campaign_id, campaign_name, ad_group_id, ad_group_name, audience, ad_id, ad_name, creative_id, creative_name, visited_at FROM reddit_visits",
+  "SELECT campaign_id, campaign_name, ad_group_id, ad_group_name, ad_id, ad_name, creative_id, creative_name, spend_micros FROM reddit_ad_spend",
+  "SELECT conversion_id, event_name, status, attempts, last_http_status, last_error, last_attempt_at, delivered_at, event_at FROM reddit_conversions ORDER BY event_at DESC LIMIT 200",
+];
+
 app.get("/api/metrics", async (c) => {
-  const [accounts, topups, calls, ledger, redditVisits, redditSpend, redditConversions] = await c.env.DB.batch([
-    c.env.DB.prepare("SELECT id, email, created_at, reload_status, reload_cents, reload_renews_at, reddit_first_visit_id, reddit_last_visit_id FROM accounts"),
-    c.env.DB.prepare("SELECT account_id, amount_cents, paid_at, monthly, reddit_visit_id FROM topups WHERE status = 'paid' AND account_id IS NOT NULL"),
-    c.env.DB.prepare(
-      "SELECT account_id, created_at, direction, status, billed_seconds, cost_cents, json_extract(outcome, '$.result') AS result FROM calls",
-    ),
-    c.env.DB.prepare(
-      `SELECT account_id, SUM(amount_cents) AS balance_cents,
-         SUM(CASE WHEN kind = 'adjustment' THEN amount_cents ELSE 0 END) AS granted_cents,
-         SUM(CASE WHEN kind IN ('topup', 'reload') THEN amount_cents ELSE 0 END) AS funded_cents,
-         -SUM(CASE WHEN kind IN ('call', 'number', 'refund') THEN amount_cents ELSE 0 END) AS spent_cents
-       FROM ledger GROUP BY account_id`,
-    ),
-    c.env.DB.prepare("SELECT id, visitor_id, account_id, campaign_id, campaign_name, ad_group_id, ad_group_name, audience, ad_id, ad_name, creative_id, creative_name, visited_at FROM reddit_visits"),
-    c.env.DB.prepare("SELECT campaign_id, campaign_name, ad_group_id, ad_group_name, ad_id, ad_name, creative_id, creative_name, spend_micros FROM reddit_ad_spend"),
-    c.env.DB.prepare("SELECT conversion_id, event_name, status, attempts, last_http_status, last_error, last_attempt_at, delivered_at, event_at FROM reddit_conversions ORDER BY event_at DESC LIMIT 200"),
-  ]);
+  const connectionString = c.env.HYPERDRIVE?.connectionString;
+  const rows = connectionString
+    ? await postgresBatch(connectionString, dashboardQueries)
+    : (await c.env.DB.batch(dashboardQueries.map((sql) => c.env.DB.prepare(sql)))).map((r) => r.results);
+  const [accounts, topups, calls, ledger, redditVisits, redditSpend, redditConversions] = rows;
   return c.json(
     computeMetrics(
       {
-        accounts: accounts.results as unknown as AccountRow[],
-        topups: topups.results as unknown as TopupRow[],
-        calls: calls.results as unknown as CallRow[],
-        ledger: ledger.results as unknown as LedgerRow[],
-        redditVisits: redditVisits.results as unknown as RedditVisitRow[],
-        redditSpend: redditSpend.results as unknown as RedditSpendRow[],
-        redditConversions: redditConversions.results as unknown as RedditConversionRow[],
+        accounts: accounts as unknown as AccountRow[],
+        topups: topups as unknown as TopupRow[],
+        calls: calls as unknown as CallRow[],
+        ledger: ledger as unknown as LedgerRow[],
+        redditVisits: redditVisits as unknown as RedditVisitRow[],
+        redditSpend: redditSpend as unknown as RedditSpendRow[],
+        redditConversions: redditConversions as unknown as RedditConversionRow[],
       },
       list(c.env.INTERNAL_EMAILS),
       Date.now(),

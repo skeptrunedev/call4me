@@ -35,6 +35,34 @@ jobs:
       - run: npx wrangler deploy --dry-run
       - run: npx wrangler deploy -c wrangler.voice.jsonc --dry-run
 
+  postgres-schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: callbay
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply Postgres schema and pending migrations
+        run: npm run db:migrate:pg -- --schema --migrate
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/callbay
+
   migrate:
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

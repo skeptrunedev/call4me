@@ -55,12 +55,24 @@ import { metaConversions } from './lib/meta';
 import { siteData } from './routes/site-data';
 import { errorText } from './lib/errors';
 import { apiLog } from './lib/api-log';
-import { withPostgres } from './lib/db';
+import { closeDatabase, primeDatabase, waitWritable, withPostgres } from './lib/db';
 
 const app = new Hono<AppEnv>();
 
 // Lets the page layout read the signed-in account (GA's user_id, Meta's external_id) and the Pixel id without every page passing them.
 app.use('*', contextStorage());
+
+// During a zero-downtime database cutover, read the control row once per request and hold writes
+// while the gate is closed. Reads keep being served from D1 until the flip.
+app.use('*', async (c, next) => {
+  const mode = await primeDatabase(c.env as Env & { HYPERDRIVE?: { connectionString?: string } });
+  if (mode === 'gate' && !['GET', 'HEAD'].includes(c.req.method)) {
+    if (!(await waitWritable(c.env as Env & { HYPERDRIVE?: { connectionString?: string } }))) {
+      return c.text('database is finishing a short migration; retry in a few seconds', { status: 503, headers: { 'retry-after': '5' } });
+    }
+  }
+  await next();
+});
 
 // Permanent aliases for broken external links (Ahrefs broken-backlinks, December 30, 2026):
 // Postman links /mcp/, Fazier and TalkNexus link /examples., and shouldiuse.io links /security.
@@ -209,8 +221,11 @@ app.onError((err, c) => {
 const EVERY_MINUTE = '* * * * *';
 
 export default {
-  fetch(request, env, ctx) {
-    return app.fetch(request, withPostgres(env), ctx);
+  async fetch(request, rawEnv, ctx) {
+    const env = withPostgres(rawEnv);
+    const response = await app.fetch(request, env, ctx);
+    ctx.waitUntil(closeDatabase(env as Env & { HYPERDRIVE?: { connectionString?: string } }));
+    return response;
   },
   // Every minute, scheduled calls that came due (services/scheduled.ts), the content of zero data
   // retention calls an hour after they end and calls deleted on request (services/zdr.ts), and the email to add credits for a call
