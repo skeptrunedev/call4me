@@ -72,8 +72,15 @@ test('texts rejects a wrong profile, webhook, capability or assignment before en
   const moved = provider({ duringRead: async () => { await db.exec("UPDATE numbers SET account_id = 'acct_bob' WHERE id = 'line'"); } });
   await assert.rejects(enable(moved), /changed/);
   assert.equal(await inbox(), null);
-  for (const change of ['shared = 1', 'shared = 0, included = 1', "included = 0, status = 'pending'", "status = 'active', number_type = 'toll_free'"]) {
+  for (const change of ['shared = 1', "shared = 0, status = 'pending'", "status = 'active', number_type = 'toll_free'"]) {
     await db.exec(`UPDATE numbers SET ${change} WHERE id = 'line'`);
-    await assert.rejects(enable(provider()), /active, paid, unshared US local/);
+    await assert.rejects(enable(provider()), /active, unshared US local/);
   }
+});
+
+test('texts allow the free included US local number', async () => {
+  const { db, run, inbox } = await setup();
+  await db.exec("UPDATE numbers SET included = 1 WHERE id = 'line'");
+  await run('send', ['--yes', '--sender-approved']);
+  assert.equal((await inbox())?.sending, 1);
 });

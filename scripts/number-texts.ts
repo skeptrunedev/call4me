@@ -80,10 +80,10 @@ export async function configureTexts(db: D1Database, args: string[], flags: Set<
 
   // The IN predicate matches the numbers_held partial index. Recheck eligibility and ownership
   // in the write, since a number can move, be shared or be given up during the carrier reads.
-  const eligible = `phone_number = ? AND country = 'US' AND number_type = 'local' AND included = 0 AND shared = 0 AND status = 'active'`;
+  const eligible = `phone_number = ? AND country = 'US' AND number_type = 'local' AND shared = 0 AND status = 'active'`;
   const row = await db.prepare(`SELECT id, account_id FROM numbers WHERE status IN ('pending', 'active') AND ${eligible}`)
     .bind(number).first<{ id: string; account_id: string }>();
-  if (!row) throw new Error('texts require an active, paid, unshared US local number');
+  if (!row) throw new Error('texts require an active, unshared US local number');
   const inbox = await db.prepare('SELECT id, profile_id FROM sms_inboxes WHERE number_id = ?').bind(row.id).first<{ id: string; profile_id: string }>();
   const assignment = `FROM numbers WHERE id = ? AND account_id = ? AND ${eligible}`;
   const owner = [row.id, row.account_id, number];

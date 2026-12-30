@@ -42,6 +42,7 @@ import { notifyPayments } from './services/payments';
 import { grantTopupBonuses } from './services/topup-bonuses';
 import { submitIndexNow } from './services/indexnow';
 import { syncFirstOrionNumbers } from './services/first-orion';
+import { reconcileTextNumbers } from './services/text-provisioning';
 import { sitemapEntries } from './lib/discovery';
 import { blog, posts } from './routes/blog';
 import { admin } from './routes/admin';
@@ -243,6 +244,10 @@ export default {
     ctx.waitUntil(notifySignups({ db: env.DB, messenger, to: adminEmails(env), origin }).then((r) => console.log('signup notices', JSON.stringify(r))));
     if (env.INDEXNOW_KEY) {
       ctx.waitUntil(submitIndexNow({ db: env.DB, site: origin, key: env.INDEXNOW_KEY, entries: sitemapEntries(origin, posts()) }).then((r) => console.log('indexnow', JSON.stringify(r))));
+    }
+    if (env.TEXT_CAMPAIGN_ID) {
+      ctx.waitUntil(reconcileTextNumbers(env).then((r) => (r.checked || r.enabled || r.failed) && console.log('text provisioning', JSON.stringify(r)))
+        .catch((err) => console.error('text provisioning failed', errorText(err))));
     }
     if (env.FIRST_ORION_API_KEY && env.FIRST_ORION_SECRET_KEY && env.FIRST_ORION_BUSINESS_ID) {
       ctx.waitUntil(

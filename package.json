@@ -24,6 +24,7 @@
     "forget-cards": "node scripts/forget-cards.mjs",
     "fernand": "node scripts/fernand-sync.mjs",
     "number": "tsx scripts/number.ts",
+    "texts:enable": "tsx scripts/texts-enable.ts",
     "install-prompt": "tsx scripts/install-prompt.ts",
     "throwaway-domains": "tsx scripts/throwaway-domains.ts",
     "discount": "tsx scripts/discount.ts",

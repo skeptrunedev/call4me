@@ -127,6 +127,15 @@ test('STOP wins over delayed START. A newer START permits a reply. Pausing or mo
   assert.equal((await rows()).length, 0);
 });
 
+test('the free included number keeps its inbox when included is updated', async (t) => {
+  const { browser, db } = await setup(t);
+  assert.equal((await browser()).status, 200);
+  await db.exec("UPDATE numbers SET included = 1 WHERE id = 'n1'");
+  assert.equal((await browser()).status, 200);
+  await db.exec("UPDATE numbers SET included = 0 WHERE id = 'n1'");
+  assert.ok(await db.prepare("SELECT 1 FROM sms_inboxes WHERE id = 'alice'").first());
+});
+
 test('a double submission makes one carrier request. An early delivery receipt survives later queued and sent events', async (t) => {
   const { browser, receipt, outbox, carrier, receive } = await setup(t);
   await receive('hello', 'Your table is held until 7.');

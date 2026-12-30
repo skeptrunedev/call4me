@@ -68,7 +68,7 @@ export const OwnTextsPage: FC<{
       <p>A call4me texting number only replies to people who texted it first. Opting in here lets it text your verified phone too. This is separate from <a href="/sms">text alerts</a>.</p>
       {signedIn && <p>{inboxes.length
         ? <>Your call4me texting {inboxes.length > 1 ? 'numbers' : 'number'}: {inboxes.map(i => formatPhone(i.phone_number)).join(', ')}.</>
-        : 'You have no call4me texting number yet. Texting is available on selected US numbers.'}</p>}
+        : 'You have no call4me texting number yet. Texting is available on active US call4me numbers.'}</p>}
       {error && <p class="err" role="alert">{error}</p>}
       {saved && <p role="status">Your preference has been saved.{texted && ' A confirmation text is on its way to your phone.'}</p>}
       {consent?.active && (

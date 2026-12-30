@@ -60,6 +60,8 @@ interface Env {
   SUPPORTER_PRICE_CENTS?: string;
   /** Comma-separated emails of call4me accounts that may use /admin/blog (newsletter sends, comment moderation) and read paid posts. Unset: nobody. */
   ADMIN_EMAILS?: string;
+  /** Approved 10DLC campaign every eligible US local number is assigned to (services/text-provisioning.ts). Unset skips provisioning. */
+  TEXT_CAMPAIGN_ID?: string;
   /** First Orion Business Registration API credentials (services/first-orion.ts). Unset skips the 15-minute sync. */
   FIRST_ORION_API_KEY?: string;
   FIRST_ORION_SECRET_KEY?: string;

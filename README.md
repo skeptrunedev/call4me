@@ -65,9 +65,10 @@ import { call4meTools } from 'call4me-ai-sdk';
 
 ## Private text messages
 
-SMS is a limited pilot. Start with `call4me_list_text_inboxes` on
-[the general MCP server](https://call4.me/mcp). An empty list means your account
-has no number enabled for texting. Buying a number does not enable it automatically.
+Texting is available on every active, unshared US local call4me number, including the
+free one. Each eligible number is assigned its own Telnyx messaging profile and added
+to our 10DLC campaign automatically. Accounts with zero data retention pause texting.
+Start with `call4me_list_text_inboxes` on [the general MCP server](https://call4.me/mcp).
 You can also read and reply in [your private inbox](https://call4.me/account/texts).
 For each inbox, choose which connected OAuth apps can read or read and send.
 An account API key has full access and is required for REST.
@@ -110,19 +111,21 @@ opt outs that Telnyx does not (Telnyx confirms its standard STOP keywords).
 
 ### Enabling an inbox as an operator
 
-Use an active, paid, unshared US local number with a dedicated Telnyx messaging
-profile. Set its v2 webhook to `https://call4.me/webhooks/telnyx/messages`.
-Confirm carrier approval for this sender and use case before enabling sends.
-The command checks the existing carrier setup and never changes it.
+Every active, unshared US local number gets a dedicated Telnyx messaging profile
+with the v2 webhook to `https://call4.me/webhooks/telnyx/messages`, STOP/START
+confirmations, a campaign assignment and an inbox automatically. To backfill or
+reconcile all of them now, run:
 
 ```sh
-npm run number -- texts <number> receive|send|off [--yes] [--sender-approved] [--local|--staging]
+npm run texts:enable -- [--yes] [--number +1...] [--limit N] [--local|--staging]
 ```
 
-The default is a dry run. Add `--yes` to apply. Use `receive` to keep history and
-disable sending, or `send` with `--sender-approved` for both directions. Zero data
-retention pauses texting. The `off` command permanently deletes the inbox, texts
-and app grants. Releasing, sharing or transferring the number also deletes them.
+`--yes` writes to Telnyx and D1; without it the command is a dry run. For one
+number, `npm run number -- texts <number> receive|send|off [--yes] [--sender-approved] [--local|--staging]`
+checks the existing Telnyx setup. `receive` keeps history and disables sending;
+`send` with `--sender-approved` confirms carrier approval for sends. Zero data
+retention pauses texting. `off` permanently deletes the inbox, texts and app
+grants. Releasing, sharing or transferring the number also deletes them.
 
 ## Call webhooks
 

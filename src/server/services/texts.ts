@@ -9,6 +9,7 @@ import { IDEMPOTENCY_KEY_MAX } from '../lib/idempotency';
 import { normalizeName } from './intake';
 import { profiles } from './profiles';
 import { CONSENT_ACTIVE, latestConsent, OPT_IN_START } from './sms-consent';
+import { TEXT_NUMBER_ELIGIBLE } from '../lib/text-eligibility';
 
 const PAGE_SIZE = 30;
 
@@ -38,8 +39,7 @@ export type TextPage = {
 // Provisioning belongs to this assignment only. Never route a text according to
 // who most recently called the sender, even for an inbound reply to a call.
 const ACTIVE = `FROM sms_inboxes i JOIN numbers n ON n.id = i.number_id JOIN accounts a ON a.id = n.account_id
-  WHERE n.status = 'active' AND n.shared = 0 AND n.included = 0 AND n.country = 'US'
-  AND n.number_type = 'local' AND a.zdr = 0`;
+  WHERE ${TEXT_NUMBER_ELIGIBLE}`;
 
 export async function textInboxes(db: D1Database, accountId: string): Promise<Inbox[]> {
   const { results } = await db.prepare(`SELECT i.id, n.phone_number, i.sending ${ACTIVE} AND n.account_id = ? ORDER BY i.enabled_at, i.id`)
