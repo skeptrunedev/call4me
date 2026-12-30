@@ -26,6 +26,8 @@ interface MessagingNumber {
 
 interface Profile {
   id: string;
+  name?: string;
+  created_at?: string;
   enabled?: boolean;
   webhook_api_version?: string;
   webhook_url?: string | null;
@@ -105,14 +107,19 @@ async function profileNumbers(env: ProvisionEnv, id: string): Promise<MessagingN
   return tx<MessagingNumber[]>(env, 'GET', `/messaging_profiles/${encodeURIComponent(id)}/phone_numbers?page%5Bsize%5D=2`);
 }
 
+const profileName = (number: string) => `call4me inbox ${number.slice(1)}`;
+
+/** The settings a number's own profile needs, whatever numbers are on it. */
+const dedicatedSettings = (env: ProvisionEnv, p: Profile) =>
+  p.enabled === true && p.webhook_api_version === '2' && p.webhook_url === webhookFor(env)
+  && !p.ai_assistant_id && (!p.webhook_failover_url || p.webhook_failover_url === webhookFor(env))
+  && !(p.redaction_enabled && p.redaction_level !== 1)
+  && p.whitelisted_destinations?.some((country) => country === 'US' || country === '*') === true;
+
 async function validDedicatedProfile(env: ProvisionEnv, number: string, id: string): Promise<boolean> {
   try {
     const [p, numbers] = await Promise.all([profile(env, id), profileNumbers(env, id)]);
-    return p.id === id && p.enabled === true && p.webhook_api_version === '2' && p.webhook_url === webhookFor(env)
-      && !p.ai_assistant_id && (!p.webhook_failover_url || p.webhook_failover_url === webhookFor(env))
-      && !(p.redaction_enabled && p.redaction_level !== 1)
-      && p.whitelisted_destinations?.some((country) => country === 'US' || country === '*') === true
-      && numbers.length === 1 && numbers[0].phone_number === number;
+    return p.id === id && dedicatedSettings(env, p) && numbers.length === 1 && numbers[0].phone_number === number;
   } catch (err) {
     if ((err as TelnyxFailure).status === 404) return false;
     throw err;
@@ -121,7 +128,7 @@ async function validDedicatedProfile(env: ProvisionEnv, number: string, id: stri
 
 async function createProfile(env: ProvisionEnv, number: string): Promise<string> {
   const created = await tx<Profile>(env, 'POST', '/messaging_profiles', {
-    name: `call4me inbox ${number.slice(1)}`,
+    name: profileName(number),
     whitelisted_destinations: ['US'],
     enabled: true,
     webhook_url: webhookFor(env),
@@ -144,6 +151,29 @@ async function ensureReplies(env: ProvisionEnv, profileId: string): Promise<void
   }
 }
 
+/**
+ * A profile named for `number` with no number on it, left by an earlier attempt whose assignment
+ * failed, to assign instead of creating another. Each retry used to create a new one: a number
+ * Telnyx refused messaging on (HTTP 409 "Could not enable messaging on the number", Dec 30, 2026)
+ * collected 66 empty profiles in a day, one per 15 minute run. The oldest usable one is kept and
+ * the other empty ones are deleted.
+ */
+async function leftoverProfile(env: ProvisionEnv, number: string): Promise<string | null> {
+  const name = profileName(number);
+  const query = new URLSearchParams({ 'filter[name]': name, 'page[size]': '250' });
+  const named = (await tx<Profile[]>(env, 'GET', `/messaging_profiles?${query}`) ?? []).filter((p) => p.name === name);
+  const empty: Profile[] = [];
+  for (const p of named) if (!(await profileNumbers(env, p.id)).length) empty.push(p);
+  empty.sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''));
+  const keep = empty.find((p) => dedicatedSettings(env, p)) ?? null;
+  for (const p of empty) {
+    if (p === keep) continue;
+    await tx(env, 'DELETE', `/messaging_profiles/${encodeURIComponent(p.id)}`)
+      .catch((err) => console.warn('leftover text profile not deleted', p.id, err instanceof Error ? err.message : String(err)));
+  }
+  return keep?.id ?? null;
+}
+
 async function assignProfile(env: ProvisionEnv, number: string, profileId: string): Promise<void> {
   await tx(env, 'PATCH', `/phone_numbers/${encodeURIComponent(number)}/messaging`, { messaging_profile_id: profileId });
 }
@@ -156,7 +186,7 @@ export async function ensureTextProfile(env: ProvisionEnv, number: string): Prom
   if (line.test_mode) throw new Error(`${number} is in Telnyx test mode`);
   let profileId = typeof line.messaging_profile_id === 'string' && line.messaging_profile_id.trim() ? line.messaging_profile_id : null;
   if (!profileId || !(await validDedicatedProfile(env, number, profileId))) {
-    profileId = await createProfile(env, number);
+    profileId = (await leftoverProfile(env, number)) ?? (await createProfile(env, number));
     await assignProfile(env, number, profileId);
   }
   await ensureReplies(env, profileId);

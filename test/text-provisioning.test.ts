@@ -26,8 +26,16 @@ function fakeTelnyx(opts: { pending?: boolean } = {}) {
     if (method === 'POST' && path === '/v2/messaging_profiles') {
       const id = `profile-${nextProfile++}`;
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      profiles.set(id, { id, ...body });
+      profiles.set(id, { id, created_at: new Date(nextProfile).toISOString(), ...body });
       return Response.json({ data: profiles.get(id) });
+    }
+    if (method === 'GET' && path === '/v2/messaging_profiles') {
+      const name = url.searchParams.get('filter[name]');
+      return Response.json({ data: [...profiles.values()].filter((p) => !name || p.name === name) });
+    }
+    if (method === 'DELETE' && /^\/v2\/messaging_profiles\/[^/]+$/.test(path)) {
+      profiles.delete(decodeURIComponent(path.split('/').pop()!));
+      return Response.json({ data: {} });
     }
     if (method === 'GET' && /^\/v2\/messaging_profiles\/[^/]+$/.test(path)) {
       const id = decodeURIComponent(path.split('/').pop()!);
