@@ -101,6 +101,13 @@ import privateDiningHouston from './private-dining-houston.md';
 import privateDiningSanFrancisco from './private-dining-san-francisco.md';
 import emergencyDentistSouthFlorida from './emergency-dentist-south-florida.md';
 import iberiaTelefonoAtencionCliente from './iberia-telefono-atencion-al-cliente.md';
+import emergencyDentistNyc from './emergency-dentist-nyc.md';
+import urgentCareHouston from './urgent-care-houston.md';
+import emergencyDentistHouston from './emergency-dentist-houston.md';
+import urgentCareMiami from './urgent-care-miami.md';
+import tmjSpecialistNj from './tmj-specialist-nj.md';
+import dentistBergenCounty from './dentist-bergen-county.md';
+import emergencyDentistManchester from './emergency-dentist-manchester.md';
 import everythingImprovedSinceLaunch from './everything-we-have-improved-since-launch.md';
 import vapiAlternatives from './vapi-alternatives.md';
 import blandAiAlternatives from './bland-ai-alternatives.md';
@@ -385,6 +392,13 @@ export const POST_SOURCES: PostSource[] = [
   { slug: 'private-dining-san-francisco', markdown: privateDiningSanFrancisco },
   { slug: 'emergency-dentist-south-florida', markdown: emergencyDentistSouthFlorida },
   { slug: 'iberia-telefono-atencion-al-cliente', markdown: iberiaTelefonoAtencionCliente },
+  { slug: 'emergency-dentist-nyc', markdown: emergencyDentistNyc },
+  { slug: 'urgent-care-houston', markdown: urgentCareHouston },
+  { slug: 'emergency-dentist-houston', markdown: emergencyDentistHouston },
+  { slug: 'urgent-care-miami', markdown: urgentCareMiami },
+  { slug: 'tmj-specialist-nj', markdown: tmjSpecialistNj },
+  { slug: 'dentist-bergen-county', markdown: dentistBergenCounty },
+  { slug: 'emergency-dentist-manchester', markdown: emergencyDentistManchester },
   { slug: 'everything-we-have-improved-since-launch', markdown: everythingImprovedSinceLaunch },
   { slug: 'vapi-alternatives', markdown: vapiAlternatives },
   { slug: 'bland-ai-alternatives', markdown: blandAiAlternatives },

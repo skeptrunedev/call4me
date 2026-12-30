@@ -6,7 +6,7 @@ export const RELATED_METADATA = {
   "prompt": "task: sentence similarity | query: ",
   "recipe": "concise-title-specific-tags-shared-editorial-subject-v1",
   "minimumSimilarity": 0.6,
-  "sourceHash": "9f7e0b69dcdf2e6b480c3989e1304c081516a3d02692ddf7ee1a6e88648b9e3a"
+  "sourceHash": "8a0cf2a3150cf3f36ce1312550275be6ee2c437c4ae7d8610a108fe763f5727e"
 };
 
 export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[]> = {
@@ -60,27 +60,27 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   ],
   "acacio-executive-assistant-calls": [
     {
-      "slug": "ai-personal-assistant-appointment-booking",
-      "similarity": 0.638283
+      "slug": "mandarin-phone-call-scheduling",
+      "similarity": 0.662791
     },
     {
-      "slug": "mandarin-phone-call-scheduling",
-      "similarity": 0.625374
+      "slug": "ai-personal-assistant-appointment-booking",
+      "similarity": 0.661583
     }
   ],
   "adderall-shortage": [],
   "adobe-animal-hospital-los-altos": [
     {
       "slug": "drop-off-vet-appointment",
-      "similarity": 0.807649
+      "similarity": 0.789222
     },
     {
       "slug": "veterinary-behavior-consultation-call",
-      "similarity": 0.683607
+      "similarity": 0.664317
     },
     {
       "slug": "dog-teeth-cleaning-cost",
-      "similarity": 0.631066
+      "similarity": 0.626769
     }
   ],
   "afternic-domain-broker-phone-number": [
@@ -91,12 +91,16 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   ],
   "agent-web-research-phone-calls-sf-private-dining": [
     {
-      "slug": "codex-phone-calls",
-      "similarity": 0.75867
+      "slug": "ai-apps-that-make-calls-for-you",
+      "similarity": 0.768655
     },
     {
-      "slug": "ai-personal-assistant-appointment-booking",
-      "similarity": 0.758419
+      "slug": "ai-agent-that-makes-phone-calls",
+      "similarity": 0.764152
+    },
+    {
+      "slug": "codex-phone-calls",
+      "similarity": 0.75867
     },
     {
       "slug": "openclaw-phone-calls",
@@ -107,122 +111,118 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.756975
     },
     {
+      "slug": "ai-personal-assistant-appointment-booking",
+      "similarity": 0.755757
+    },
+    {
       "slug": "phone-calling-mcp-comparison",
       "similarity": 0.753494
     },
     {
-      "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.747789
-    },
-    {
       "slug": "claude-code-phone-calls",
-      "similarity": 0.74144
-    },
-    {
-      "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.73857
+      "similarity": 0.739787
     }
   ],
   "ai-agent-that-makes-phone-calls": [
     {
       "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.922739
+      "similarity": 0.936991
     },
     {
       "slug": "n8n-mcp-phone-calls",
-      "similarity": 0.826603
+      "similarity": 0.826533
     },
     {
       "slug": "openclaw-phone-calls",
-      "similarity": 0.818339
+      "similarity": 0.820891
     },
     {
       "slug": "gemini-phone-calls",
-      "similarity": 0.815224
+      "similarity": 0.811393
+    },
+    {
+      "slug": "claude-code-phone-calls",
+      "similarity": 0.808118
     },
     {
       "slug": "codex-phone-calls",
-      "similarity": 0.813352
+      "similarity": 0.805883
     },
     {
       "slug": "perplexity-phone-calls",
-      "similarity": 0.801363
-    },
-    {
-      "slug": "grok-connectors-mcp-phone-calls",
-      "similarity": 0.791563
+      "similarity": 0.805722
     },
     {
       "slug": "vercel-ai-sdk-phone-calls",
-      "similarity": 0.790596
+      "similarity": 0.798445
     }
   ],
   "ai-apps-that-make-calls-for-you": [
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.922739
+      "similarity": 0.936991
     },
     {
       "slug": "n8n-mcp-phone-calls",
-      "similarity": 0.837433
-    },
-    {
-      "slug": "gemini-phone-calls",
-      "similarity": 0.822402
+      "similarity": 0.822879
     },
     {
       "slug": "vercel-ai-sdk-phone-calls",
-      "similarity": 0.82209
+      "similarity": 0.811465
     },
     {
       "slug": "openclaw-phone-calls",
-      "similarity": 0.819154
+      "similarity": 0.811298
     },
     {
-      "slug": "grok-connectors-mcp-phone-calls",
-      "similarity": 0.795872
+      "slug": "gemini-phone-calls",
+      "similarity": 0.80651
     },
     {
       "slug": "perplexity-phone-calls",
-      "similarity": 0.791427
+      "similarity": 0.785475
     },
     {
-      "slug": "openai-realtime-voices-phone-calls",
-      "similarity": 0.788318
+      "slug": "grok-connectors-mcp-phone-calls",
+      "similarity": 0.783368
+    },
+    {
+      "slug": "meta-muse-ai-agent-phone-calls",
+      "similarity": 0.7717
     }
   ],
   "ai-personal-assistant-appointment-booking": [
     {
-      "slug": "agent-web-research-phone-calls-sf-private-dining",
-      "similarity": 0.758419
+      "slug": "reschedule-doctor-appointment",
+      "similarity": 0.834847
     },
     {
       "slug": "mandarin-phone-call-scheduling",
-      "similarity": 0.749489
-    },
-    {
-      "slug": "reschedule-doctor-appointment",
-      "similarity": 0.745613
-    },
-    {
-      "slug": "reschedule-dentist-appointment",
-      "similarity": 0.70331
+      "similarity": 0.808436
     },
     {
       "slug": "book-dinner-reservation-by-phone",
-      "similarity": 0.694747
+      "similarity": 0.782934
     },
     {
-      "slug": "follow-up-appointment-telehealth",
-      "similarity": 0.670663
-    },
-    {
-      "slug": "acacio-executive-assistant-calls",
-      "similarity": 0.638283
+      "slug": "agent-web-research-phone-calls-sf-private-dining",
+      "similarity": 0.755757
     },
     {
       "slug": "customer-story-dental-appointments",
-      "similarity": 0.632978
+      "similarity": 0.717463
+    },
+    {
+      "slug": "reschedule-dentist-appointment",
+      "similarity": 0.700489
+    },
+    {
+      "slug": "costco-eye-exam-cost",
+      "similarity": 0.678123
+    },
+    {
+      "slug": "follow-up-appointment-telehealth",
+      "similarity": 0.666252
     }
   ],
   "ai-phone-tree-navigation": [
@@ -243,12 +243,12 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.771312
     },
     {
-      "slug": "claude-code-phone-calls",
-      "similarity": 0.766372
-    },
-    {
       "slug": "cascaded-voice-stack-vs-gpt-live",
       "similarity": 0.748452
+    },
+    {
+      "slug": "claude-code-phone-calls",
+      "similarity": 0.747116
     },
     {
       "slug": "openclaw-phone-calls",
@@ -380,7 +380,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "claude-code-phone-calls",
-      "similarity": 0.686341
+      "similarity": 0.679458
     },
     {
       "slug": "schedule-phone-calls-claude-code-codex",
@@ -422,7 +422,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "customer-story-flight-credit",
-      "similarity": 0.649587
+      "similarity": 0.632014
     },
     {
       "slug": "iberia-telefono-atencion-al-cliente",
@@ -436,7 +436,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "wheel-alignment-cost",
-      "similarity": 0.682315
+      "similarity": 0.682088
     },
     {
       "slug": "winter-tire-prices",
@@ -451,20 +451,15 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.644385
     },
     {
-      "slug": "les-schwab-oil-change",
-      "similarity": 0.622079
-    },
-    {
       "slug": "costco-tire-appointment-cancel-refund",
       "similarity": 0.613308
-    }
-  ],
-  "aquasana-return-exception": [
+    },
     {
-      "slug": "costco-return-policy",
-      "similarity": 0.619983
+      "slug": "les-schwab-oil-change",
+      "similarity": 0.610958
     }
   ],
+  "aquasana-return-exception": [],
   "ask-a-store-to-hold-an-item": [
     {
       "slug": "call-a-store-to-check-stock",
@@ -643,36 +638,36 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   ],
   "bland-ai-alternatives": [
     {
-      "slug": "vapi-alternatives",
-      "similarity": 0.780771
-    },
-    {
       "slug": "claude-code-phone-calls",
-      "similarity": 0.757497
+      "similarity": 0.768461
     },
     {
-      "slug": "phone-calling-mcp-comparison",
-      "similarity": 0.732031
-    },
-    {
-      "slug": "agent-web-research-phone-calls-sf-private-dining",
-      "similarity": 0.730746
-    },
-    {
-      "slug": "cascaded-voice-stack-vs-gpt-live",
-      "similarity": 0.720377
-    },
-    {
-      "slug": "codex-phone-calls",
-      "similarity": 0.69111
-    },
-    {
-      "slug": "ai-phone-tree-navigation",
-      "similarity": 0.685028
+      "slug": "vapi-alternatives",
+      "similarity": 0.766895
     },
     {
       "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.681933
+      "similarity": 0.745091
+    },
+    {
+      "slug": "agent-web-research-phone-calls-sf-private-dining",
+      "similarity": 0.737252
+    },
+    {
+      "slug": "ai-agent-that-makes-phone-calls",
+      "similarity": 0.730113
+    },
+    {
+      "slug": "phone-calling-mcp-comparison",
+      "similarity": 0.725704
+    },
+    {
+      "slug": "cascaded-voice-stack-vs-gpt-live",
+      "similarity": 0.715165
+    },
+    {
+      "slug": "codex-phone-calls",
+      "similarity": 0.687045
     }
   ],
   "blue-shield-of-california-dental-phone-number": [
@@ -697,70 +692,70 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.64593
     },
     {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.640926
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.633856
+    },
+    {
       "slug": "unitedhealthcare-phone-number",
       "similarity": 0.623914
-    },
-    {
-      "slug": "customer-story-dental-appointments",
-      "similarity": 0.62382
-    },
-    {
-      "slug": "usaa-phone-number",
-      "similarity": 0.623252
     }
   ],
   "bonner-springs-ymca-swim-lessons": [
     {
       "slug": "gym-day-pass",
-      "similarity": 0.660081
+      "similarity": 0.64672
     }
   ],
   "book-dinner-reservation-by-phone": [
     {
-      "slug": "customer-story-rick-dinner-reservation",
-      "similarity": 0.745068
-    },
-    {
-      "slug": "la-mar-san-francisco-reservations",
-      "similarity": 0.706375
-    },
-    {
-      "slug": "pin-on-grand-reservations",
-      "similarity": 0.701474
-    },
-    {
-      "slug": "sabai-eugene-reservations",
-      "similarity": 0.694791
-    },
-    {
       "slug": "ai-personal-assistant-appointment-booking",
-      "similarity": 0.694747
+      "similarity": 0.782934
     },
     {
-      "slug": "equal-parts-sf-reservations",
-      "similarity": 0.680103
+      "slug": "customer-story-rick-dinner-reservation",
+      "similarity": 0.733683
     },
     {
       "slug": "agent-web-research-phone-calls-sf-private-dining",
-      "similarity": 0.673568
+      "similarity": 0.716794
+    },
+    {
+      "slug": "la-mar-san-francisco-reservations",
+      "similarity": 0.689714
+    },
+    {
+      "slug": "pin-on-grand-reservations",
+      "similarity": 0.684467
     },
     {
       "slug": "lai-wah-heen-private-dining",
-      "similarity": 0.67184
+      "similarity": 0.677975
+    },
+    {
+      "slug": "zessan-otemachi-private-room",
+      "similarity": 0.67654
+    },
+    {
+      "slug": "sabai-eugene-reservations",
+      "similarity": 0.671368
     }
   ],
   "book-haircut-appointment": [
     {
       "slug": "running-late-to-barber",
-      "similarity": 0.787512
+      "similarity": 0.825154
     },
     {
       "slug": "salon-per-se-bellaire",
-      "similarity": 0.688543
+      "similarity": 0.691097
     },
     {
       "slug": "fresh-blades-barbershop-divisadero",
-      "similarity": 0.661009
+      "similarity": 0.667991
     }
   ],
   "booking-com-customer-service-number": [
@@ -835,7 +830,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "cancel-audible": [
     {
       "slug": "how-to-cancel-siriusxm",
-      "similarity": 0.812485
+      "similarity": 0.800926
     },
     {
       "slug": "cancel-planet-fitness",
@@ -843,7 +838,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "cancel-la-fitness",
-      "similarity": 0.692477
+      "similarity": 0.6876
     },
     {
       "slug": "cancel-fubo",
@@ -851,7 +846,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "cancel-crunch",
-      "similarity": 0.681867
+      "similarity": 0.680419
     },
     {
       "slug": "cancel-factor",
@@ -868,36 +863,36 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   ],
   "cancel-crunch": [
     {
-      "slug": "cancel-planet-fitness",
-      "similarity": 0.790694
-    },
-    {
       "slug": "cancel-la-fitness",
-      "similarity": 0.770519
+      "similarity": 0.817234
     },
     {
-      "slug": "cancel-factor",
-      "similarity": 0.730526
-    },
-    {
-      "slug": "cancel-hellofresh",
-      "similarity": 0.723987
+      "slug": "cancel-planet-fitness",
+      "similarity": 0.777146
     },
     {
       "slug": "how-to-cancel-siriusxm",
-      "similarity": 0.696013
+      "similarity": 0.758144
     },
     {
-      "slug": "cancel-fubo",
-      "similarity": 0.68788
+      "slug": "cancel-hellofresh",
+      "similarity": 0.736885
+    },
+    {
+      "slug": "cancel-factor",
+      "similarity": 0.729277
     },
     {
       "slug": "cancel-audible",
-      "similarity": 0.681867
+      "similarity": 0.680419
+    },
+    {
+      "slug": "cancel-fubo",
+      "similarity": 0.669487
     },
     {
       "slug": "fabletics-customer-service",
-      "similarity": 0.63632
+      "similarity": 0.646953
     }
   ],
   "cancel-factor": [
@@ -907,11 +902,11 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "cancel-crunch",
-      "similarity": 0.730526
+      "similarity": 0.729277
     },
     {
       "slug": "cancel-fubo",
-      "similarity": 0.694849
+      "similarity": 0.694848
     },
     {
       "slug": "cancel-planet-fitness",
@@ -923,7 +918,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "how-to-cancel-siriusxm",
-      "similarity": 0.658888
+      "similarity": 0.660784
     },
     {
       "slug": "fabletics-customer-service",
@@ -931,25 +926,25 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "cancel-la-fitness",
-      "similarity": 0.628077
+      "similarity": 0.632795
     }
   ],
   "cancel-fubo": [
     {
       "slug": "cancel-factor",
-      "similarity": 0.694849
-    },
-    {
-      "slug": "how-to-cancel-siriusxm",
-      "similarity": 0.691943
-    },
-    {
-      "slug": "cancel-crunch",
-      "similarity": 0.68788
+      "similarity": 0.694848
     },
     {
       "slug": "cancel-audible",
       "similarity": 0.68403
+    },
+    {
+      "slug": "how-to-cancel-siriusxm",
+      "similarity": 0.673972
+    },
+    {
+      "slug": "cancel-crunch",
+      "similarity": 0.669487
     },
     {
       "slug": "cancel-hellofresh",
@@ -975,19 +970,19 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "cancel-crunch",
-      "similarity": 0.723987
+      "similarity": 0.736885
     },
     {
       "slug": "how-to-cancel-siriusxm",
-      "similarity": 0.693294
+      "similarity": 0.707525
+    },
+    {
+      "slug": "cancel-la-fitness",
+      "similarity": 0.691989
     },
     {
       "slug": "cancel-planet-fitness",
       "similarity": 0.689906
-    },
-    {
-      "slug": "cancel-la-fitness",
-      "similarity": 0.679555
     },
     {
       "slug": "cancel-fubo",
@@ -1004,50 +999,50 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   ],
   "cancel-la-fitness": [
     {
-      "slug": "cancel-planet-fitness",
-      "similarity": 0.803885
+      "slug": "cancel-crunch",
+      "similarity": 0.817234
     },
     {
-      "slug": "cancel-crunch",
-      "similarity": 0.770519
+      "slug": "cancel-planet-fitness",
+      "similarity": 0.792727
     },
     {
       "slug": "how-to-cancel-siriusxm",
-      "similarity": 0.746964
-    },
-    {
-      "slug": "cancel-audible",
-      "similarity": 0.692477
+      "similarity": 0.792532
     },
     {
       "slug": "cancel-hellofresh",
-      "similarity": 0.679555
+      "similarity": 0.691989
+    },
+    {
+      "slug": "cancel-audible",
+      "similarity": 0.6876
     },
     {
       "slug": "fabletics-customer-service",
-      "similarity": 0.674841
+      "similarity": 0.670407
+    },
+    {
+      "slug": "gym-day-pass",
+      "similarity": 0.667825
     },
     {
       "slug": "cancel-factor",
-      "similarity": 0.628077
-    },
-    {
-      "slug": "cancel-fubo",
-      "similarity": 0.614321
+      "similarity": 0.632795
     }
   ],
   "cancel-planet-fitness": [
     {
       "slug": "cancel-la-fitness",
-      "similarity": 0.803885
+      "similarity": 0.792727
     },
     {
       "slug": "cancel-crunch",
-      "similarity": 0.790694
+      "similarity": 0.777146
     },
     {
       "slug": "how-to-cancel-siriusxm",
-      "similarity": 0.731434
+      "similarity": 0.730525
     },
     {
       "slug": "cancel-audible",
@@ -1198,12 +1193,12 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.726591
     },
     {
-      "slug": "bland-ai-alternatives",
-      "similarity": 0.720377
-    },
-    {
       "slug": "instinct-ai-phone-calls",
       "similarity": 0.718589
+    },
+    {
+      "slug": "bland-ai-alternatives",
+      "similarity": 0.715165
     }
   ],
   "cash-app-customer-service-number": [
@@ -1337,11 +1332,11 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "chatgpt-phone-calls": [
     {
       "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.783116
+      "similarity": 0.765396
     },
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.769238
+      "similarity": 0.762057
     },
     {
       "slug": "n8n-mcp-phone-calls",
@@ -1405,7 +1400,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "chime-customer-service-number": [
     {
       "slug": "venmo-customer-service-number",
-      "similarity": 0.690259
+      "similarity": 0.690258
     },
     {
       "slug": "bank-of-america-customer-service",
@@ -1472,42 +1467,42 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   ],
   "claude-code-phone-calls": [
     {
+      "slug": "ai-agent-that-makes-phone-calls",
+      "similarity": 0.808118
+    },
+    {
       "slug": "schedule-phone-calls-claude-code-codex",
-      "similarity": 0.818532
+      "similarity": 0.795155
     },
     {
       "slug": "codex-phone-calls",
-      "similarity": 0.790044
-    },
-    {
-      "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.783654
-    },
-    {
-      "slug": "t3-code-phone-calls",
-      "similarity": 0.779131
+      "similarity": 0.780553
     },
     {
       "slug": "claude-agent-sdk-phone-calls",
-      "similarity": 0.778219
+      "similarity": 0.771155
+    },
+    {
+      "slug": "bland-ai-alternatives",
+      "similarity": 0.768461
     },
     {
       "slug": "twilio-mcp-phone-calls",
-      "similarity": 0.777673
+      "similarity": 0.761766
     },
     {
-      "slug": "phone-calling-mcp-comparison",
-      "similarity": 0.770295
+      "slug": "ai-apps-that-make-calls-for-you",
+      "similarity": 0.761004
     },
     {
-      "slug": "openclaw-phone-calls",
-      "similarity": 0.768428
+      "slug": "t3-code-phone-calls",
+      "similarity": 0.757269
     }
   ],
   "claude-phone-calls": [
     {
       "slug": "claude-code-phone-calls",
-      "similarity": 0.765727
+      "similarity": 0.752158
     },
     {
       "slug": "perplexity-phone-calls",
@@ -1705,21 +1700,37 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "costco-eye-exam-cost": [
     {
       "slug": "eye-exam-cost-without-insurance",
-      "similarity": 0.709457
+      "similarity": 0.700999
+    },
+    {
+      "slug": "ai-personal-assistant-appointment-booking",
+      "similarity": 0.678123
+    },
+    {
+      "slug": "reschedule-doctor-appointment",
+      "similarity": 0.64309
     },
     {
       "slug": "sabates-eye-centers-pediatric-eye-exam",
-      "similarity": 0.621841
+      "similarity": 0.627142
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.612184
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.611079
+    },
+    {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.605629
     }
   ],
   "costco-return-policy": [
     {
       "slug": "best-buy-return-policy",
       "similarity": 0.760775
-    },
-    {
-      "slug": "aquasana-return-exception",
-      "similarity": 0.619983
     },
     {
       "slug": "home-depot-customer-service",
@@ -1771,7 +1782,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "costco-tire-appointment-cancel-refund": [
     {
       "slug": "wheel-alignment-cost",
-      "similarity": 0.667456
+      "similarity": 0.657191
     },
     {
       "slug": "americas-tire-fremont",
@@ -1818,42 +1829,50 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   ],
   "customer-story-dental-appointments": [
     {
+      "slug": "ai-personal-assistant-appointment-booking",
+      "similarity": 0.717463
+    },
+    {
       "slug": "follow-up-appointment-telehealth",
-      "similarity": 0.663111
+      "similarity": 0.650659
+    },
+    {
+      "slug": "reschedule-doctor-appointment",
+      "similarity": 0.648209
     },
     {
       "slug": "reschedule-dentist-appointment",
-      "similarity": 0.634867
-    },
-    {
-      "slug": "ai-personal-assistant-appointment-booking",
-      "similarity": 0.632978
+      "similarity": 0.642974
     },
     {
       "slug": "san-francisco-oral-surgeon-consultation",
-      "similarity": 0.629622
-    },
-    {
-      "slug": "fort-leonard-wood-dental-clinic",
-      "similarity": 0.626102
+      "similarity": 0.631006
     },
     {
       "slug": "blue-shield-of-california-dental-phone-number",
-      "similarity": 0.62382
+      "similarity": 0.623195
+    },
+    {
+      "slug": "fort-leonard-wood-dental-clinic",
+      "similarity": 0.621344
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.616852
     }
   ],
   "customer-story-flight-credit": [
     {
       "slug": "frontier-airlines-refund",
-      "similarity": 0.669193
+      "similarity": 0.642486
     },
     {
       "slug": "american-airlines-flight-credit",
-      "similarity": 0.649587
+      "similarity": 0.632014
     },
     {
       "slug": "iberia-telefono-atencion-al-cliente",
-      "similarity": 0.600348
+      "similarity": 0.617475
     }
   ],
   "customer-story-joe-dress-shoes": [
@@ -1873,7 +1892,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "customer-story-rick-dinner-reservation": [
     {
       "slug": "book-dinner-reservation-by-phone",
-      "similarity": 0.745068
+      "similarity": 0.733683
     },
     {
       "slug": "pin-on-grand-reservations",
@@ -1960,6 +1979,40 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.616051
     }
   ],
+  "dentist-bergen-county": [
+    {
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.841186
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.821412
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.819836
+    },
+    {
+      "slug": "urgent-care-miami",
+      "similarity": 0.779856
+    },
+    {
+      "slug": "urgent-care-houston",
+      "similarity": 0.770185
+    },
+    {
+      "slug": "tmj-specialist-nj",
+      "similarity": 0.740222
+    },
+    {
+      "slug": "emergency-dentist-south-florida",
+      "similarity": 0.713703
+    },
+    {
+      "slug": "urgent-care-san-francisco",
+      "similarity": 0.701395
+    }
+  ],
   "devin-phone-calls": [
     {
       "slug": "opencode-phone-calls",
@@ -2001,7 +2054,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "how-to-cancel-siriusxm",
-      "similarity": 0.677263
+      "similarity": 0.678471
     },
     {
       "slug": "spectrum-retention-department",
@@ -2065,15 +2118,15 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "dog-teeth-cleaning-cost": [
     {
       "slug": "veterinary-behavior-consultation-call",
-      "similarity": 0.698975
+      "similarity": 0.746228
     },
     {
       "slug": "drop-off-vet-appointment",
-      "similarity": 0.631705
+      "similarity": 0.680815
     },
     {
       "slug": "adobe-animal-hospital-los-altos",
-      "similarity": 0.631066
+      "similarity": 0.626769
     }
   ],
   "doordash-customer-service-number": [
@@ -2093,18 +2146,136 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "drop-off-vet-appointment": [
     {
       "slug": "adobe-animal-hospital-los-altos",
-      "similarity": 0.807649
+      "similarity": 0.789222
     },
     {
       "slug": "veterinary-behavior-consultation-call",
-      "similarity": 0.705236
+      "similarity": 0.765226
     },
     {
       "slug": "dog-teeth-cleaning-cost",
-      "similarity": 0.631705
+      "similarity": 0.680815
+    }
+  ],
+  "emergency-dentist-houston": [
+    {
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.827631
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.822096
+    },
+    {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.821412
+    },
+    {
+      "slug": "urgent-care-houston",
+      "similarity": 0.747588
+    },
+    {
+      "slug": "emergency-dentist-south-florida",
+      "similarity": 0.735612
+    },
+    {
+      "slug": "urgent-care-miami",
+      "similarity": 0.693954
+    },
+    {
+      "slug": "urgent-care-san-francisco",
+      "similarity": 0.685244
+    },
+    {
+      "slug": "eye-exam-cost-without-insurance",
+      "similarity": 0.683417
+    }
+  ],
+  "emergency-dentist-manchester": [
+    {
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.829436
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.822096
+    },
+    {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.819836
+    },
+    {
+      "slug": "emergency-dentist-south-florida",
+      "similarity": 0.713624
+    },
+    {
+      "slug": "urgent-care-miami",
+      "similarity": 0.698234
+    },
+    {
+      "slug": "urgent-care-houston",
+      "similarity": 0.687632
+    },
+    {
+      "slug": "urgent-care-san-francisco",
+      "similarity": 0.679001
+    },
+    {
+      "slug": "tmj-specialist-nj",
+      "similarity": 0.672637
+    }
+  ],
+  "emergency-dentist-nyc": [
+    {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.841186
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.829436
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.827631
+    },
+    {
+      "slug": "urgent-care-houston",
+      "similarity": 0.739125
+    },
+    {
+      "slug": "urgent-care-miami",
+      "similarity": 0.723501
+    },
+    {
+      "slug": "emergency-dentist-south-florida",
+      "similarity": 0.722881
+    },
+    {
+      "slug": "tmj-specialist-nj",
+      "similarity": 0.714637
+    },
+    {
+      "slug": "urgent-care-san-francisco",
+      "similarity": 0.691421
     }
   ],
   "emergency-dentist-south-florida": [
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.735612
+    },
+    {
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.722881
+    },
+    {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.713703
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.713624
+    },
     {
       "slug": "fort-leonard-wood-dental-clinic",
       "similarity": 0.674571
@@ -2114,20 +2285,12 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.666451
     },
     {
+      "slug": "urgent-care-miami",
+      "similarity": 0.657327
+    },
+    {
       "slug": "blue-shield-of-california-dental-phone-number",
       "similarity": 0.65084
-    },
-    {
-      "slug": "reschedule-dentist-appointment",
-      "similarity": 0.642245
-    },
-    {
-      "slug": "urgent-care-san-francisco",
-      "similarity": 0.630311
-    },
-    {
-      "slug": "same-day-eye-exam-brooklyn",
-      "similarity": 0.620308
     }
   ],
   "enterprise-customer-service-number": [
@@ -2163,7 +2326,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "book-dinner-reservation-by-phone",
-      "similarity": 0.680103
+      "similarity": 0.668564
     },
     {
       "slug": "customer-story-rick-dinner-reservation",
@@ -2263,19 +2426,31 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "costco-eye-exam-cost",
-      "similarity": 0.709457
+      "similarity": 0.700999
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.683417
     },
     {
       "slug": "lincoln-urgent-care",
       "similarity": 0.677467
     },
     {
-      "slug": "urgent-care-san-francisco",
-      "similarity": 0.636093
+      "slug": "dentist-bergen-county",
+      "similarity": 0.665513
     },
     {
-      "slug": "sabates-eye-centers-pediatric-eye-exam",
-      "similarity": 0.632472
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.648781
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.648646
+    },
+    {
+      "slug": "urgent-care-miami",
+      "similarity": 0.647927
     }
   ],
   "fabletics-customer-service": [
@@ -2288,16 +2463,16 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.680269
     },
     {
-      "slug": "cancel-la-fitness",
-      "similarity": 0.674841
-    },
-    {
       "slug": "netflix-customer-service-number",
       "similarity": 0.672088
     },
     {
+      "slug": "cancel-la-fitness",
+      "similarity": 0.670407
+    },
+    {
       "slug": "how-to-cancel-siriusxm",
-      "similarity": 0.65601
+      "similarity": 0.659948
     },
     {
       "slug": "wayfair-customer-service",
@@ -2308,8 +2483,8 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.64699
     },
     {
-      "slug": "cancel-factor",
-      "similarity": 0.643839
+      "slug": "cancel-crunch",
+      "similarity": 0.646953
     }
   ],
   "face-cord-vs-full-cord": [
@@ -2335,7 +2510,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "snow-removal-wellesley-ma",
-      "similarity": 0.641646
+      "similarity": 0.641645
     },
     {
       "slug": "snow-removal-wayzata-orono",
@@ -2527,7 +2702,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "follow-up-appointment-telehealth": [
     {
       "slug": "reschedule-doctor-appointment",
-      "similarity": 0.784507
+      "similarity": 0.770458
     },
     {
       "slug": "reschedule-dentist-appointment",
@@ -2535,11 +2710,11 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ai-personal-assistant-appointment-booking",
-      "similarity": 0.670663
+      "similarity": 0.666252
     },
     {
       "slug": "customer-story-dental-appointments",
-      "similarity": 0.663111
+      "similarity": 0.650659
     },
     {
       "slug": "sabates-eye-centers-pediatric-eye-exam",
@@ -2548,10 +2723,6 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "colonoscopy-screening-san-juan",
       "similarity": 0.608133
-    },
-    {
-      "slug": "running-late-to-appointment",
-      "similarity": 0.603416
     }
   ],
   "fort-leonard-wood-dental-clinic": [
@@ -2568,12 +2739,24 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.658798
     },
     {
-      "slug": "customer-story-dental-appointments",
-      "similarity": 0.626102
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.636482
     },
     {
-      "slug": "sabates-eye-centers-pediatric-eye-exam",
-      "similarity": 0.6205
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.635792
+    },
+    {
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.633659
+    },
+    {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.633059
+    },
+    {
+      "slug": "tmj-specialist-nj",
+      "similarity": 0.624153
     }
   ],
   "fpl-phone-number": [
@@ -2589,21 +2772,21 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "book-haircut-appointment",
-      "similarity": 0.661009
+      "similarity": 0.667991
     },
     {
       "slug": "running-late-to-barber",
-      "similarity": 0.608961
+      "similarity": 0.617287
     }
   ],
   "frontier-airlines-refund": [
     {
-      "slug": "customer-story-flight-credit",
-      "similarity": 0.669193
-    },
-    {
       "slug": "iberia-telefono-atencion-al-cliente",
       "similarity": 0.657305
+    },
+    {
+      "slug": "customer-story-flight-credit",
+      "similarity": 0.642486
     }
   ],
   "geico-customer-service": [
@@ -2642,20 +2825,16 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.838939
     },
     {
-      "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.822402
-    },
-    {
       "slug": "openclaw-phone-calls",
-      "similarity": 0.819611
-    },
-    {
-      "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.815224
+      "similarity": 0.819612
     },
     {
       "slug": "codex-phone-calls",
       "similarity": 0.811793
+    },
+    {
+      "slug": "ai-agent-that-makes-phone-calls",
+      "similarity": 0.811393
     },
     {
       "slug": "n8n-mcp-phone-calls",
@@ -2664,6 +2843,10 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "cline-phone-calls",
       "similarity": 0.809846
+    },
+    {
+      "slug": "ai-apps-that-make-calls-for-you",
+      "similarity": 0.80651
     },
     {
       "slug": "github-copilot-phone-calls",
@@ -2711,7 +2894,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "iberia-telefono-atencion-al-cliente",
-      "similarity": 0.636433
+      "similarity": 0.636434
     }
   ],
   "goose-mcp-phone-calls": [
@@ -2751,15 +2934,11 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "gpt-live-1-1-upgrade": [
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.776798
+      "similarity": 0.772644
     },
     {
       "slug": "openai-realtime-voices-phone-calls",
       "similarity": 0.77248
-    },
-    {
-      "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.765556
     },
     {
       "slug": "grok-connectors-mcp-phone-calls",
@@ -2768,6 +2947,10 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "n8n-mcp-phone-calls",
       "similarity": 0.757739
+    },
+    {
+      "slug": "ai-apps-that-make-calls-for-you",
+      "similarity": 0.749275
     },
     {
       "slug": "chatgpt-phone-calls",
@@ -2785,7 +2968,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "grok-bot-reusable-skills": [
     {
       "slug": "grok-bot-template-troubleshooting",
-      "similarity": 0.862985
+      "similarity": 0.862984
     },
     {
       "slug": "grok-bot-templates",
@@ -2797,19 +2980,19 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "grok-connectors-mcp-phone-calls",
-      "similarity": 0.76976
+      "similarity": 0.769761
     },
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.744535
-    },
-    {
-      "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.712334
+      "similarity": 0.742354
     },
     {
       "slug": "vercel-ai-sdk-phone-calls",
       "similarity": 0.710704
+    },
+    {
+      "slug": "ai-apps-that-make-calls-for-you",
+      "similarity": 0.70861
     },
     {
       "slug": "perplexity-phone-calls",
@@ -2819,7 +3002,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "grok-bot-template-troubleshooting": [
     {
       "slug": "grok-bot-reusable-skills",
-      "similarity": 0.862985
+      "similarity": 0.862984
     },
     {
       "slug": "grok-bot-templates",
@@ -2827,7 +3010,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "grok-connectors-mcp-phone-calls",
-      "similarity": 0.798639
+      "similarity": 0.79864
     },
     {
       "slug": "grok-bot-vs-meta-muse",
@@ -2835,7 +3018,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.768924
+      "similarity": 0.774161
     },
     {
       "slug": "codex-phone-calls",
@@ -2846,8 +3029,8 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.726806
     },
     {
-      "slug": "perplexity-phone-calls",
-      "similarity": 0.723294
+      "slug": "ai-apps-that-make-calls-for-you",
+      "similarity": 0.724701
     }
   ],
   "grok-bot-templates": [
@@ -2869,11 +3052,11 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.764858
+      "similarity": 0.765015
     },
     {
       "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.749419
+      "similarity": 0.740361
     },
     {
       "slug": "vercel-ai-sdk-phone-calls",
@@ -2911,11 +3094,11 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "phone-calling-mcp-comparison",
-      "similarity": 0.750613
+      "similarity": 0.750612
     },
     {
-      "slug": "perplexity-phone-calls",
-      "similarity": 0.74548
+      "slug": "ai-agent-that-makes-phone-calls",
+      "similarity": 0.749787
     }
   ],
   "grok-connectors-mcp-phone-calls": [
@@ -2933,11 +3116,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "grok-bot-template-troubleshooting",
-      "similarity": 0.798639
-    },
-    {
-      "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.795872
+      "similarity": 0.79864
     },
     {
       "slug": "openclaw-phone-calls",
@@ -2945,35 +3124,51 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.791563
+      "similarity": 0.791712
     },
     {
       "slug": "github-copilot-phone-calls",
       "similarity": 0.788063
+    },
+    {
+      "slug": "grok-bot-vs-meta-muse",
+      "similarity": 0.785824
     }
   ],
   "gym-day-pass": [
     {
       "slug": "gyms-with-sauna-near-me",
-      "similarity": 0.810296
-    },
-    {
-      "slug": "bonner-springs-ymca-swim-lessons",
-      "similarity": 0.660081
-    },
-    {
-      "slug": "cancel-planet-fitness",
-      "similarity": 0.617336
+      "similarity": 0.839477
     },
     {
       "slug": "cancel-la-fitness",
-      "similarity": 0.602727
+      "similarity": 0.667825
+    },
+    {
+      "slug": "bonner-springs-ymca-swim-lessons",
+      "similarity": 0.64672
+    },
+    {
+      "slug": "cancel-crunch",
+      "similarity": 0.623858
+    },
+    {
+      "slug": "cancel-planet-fitness",
+      "similarity": 0.616
     }
   ],
   "gyms-with-sauna-near-me": [
     {
       "slug": "gym-day-pass",
-      "similarity": 0.810296
+      "similarity": 0.839477
+    },
+    {
+      "slug": "cancel-la-fitness",
+      "similarity": 0.624231
+    },
+    {
+      "slug": "cancel-crunch",
+      "similarity": 0.609121
     }
   ],
   "hertz-customer-service-number": [
@@ -3057,7 +3252,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "book-dinner-reservation-by-phone",
-      "similarity": 0.602574
+      "similarity": 0.602816
     }
   ],
   "how-long-to-reach-a-human": [],
@@ -3098,35 +3293,35 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "how-to-cancel-siriusxm": [
     {
       "slug": "cancel-audible",
-      "similarity": 0.812485
+      "similarity": 0.800926
     },
     {
       "slug": "cancel-la-fitness",
-      "similarity": 0.746964
-    },
-    {
-      "slug": "cancel-planet-fitness",
-      "similarity": 0.731434
+      "similarity": 0.792532
     },
     {
       "slug": "cancel-crunch",
-      "similarity": 0.696013
+      "similarity": 0.758144
+    },
+    {
+      "slug": "cancel-planet-fitness",
+      "similarity": 0.730525
     },
     {
       "slug": "cancel-hellofresh",
-      "similarity": 0.693294
-    },
-    {
-      "slug": "cancel-fubo",
-      "similarity": 0.691943
+      "similarity": 0.707525
     },
     {
       "slug": "directv-customer-service",
-      "similarity": 0.677263
+      "similarity": 0.678471
+    },
+    {
+      "slug": "cancel-fubo",
+      "similarity": 0.673972
     },
     {
       "slug": "hulu-customer-service-number",
-      "similarity": 0.670765
+      "similarity": 0.662737
     }
   ],
   "how-to-dispute-a-charge": [
@@ -3178,11 +3373,15 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "san-francisco-oral-surgeon-consultation",
-      "similarity": 0.623342
+      "similarity": 0.623343
     },
     {
       "slug": "sabates-eye-centers-pediatric-eye-exam",
       "similarity": 0.613284
+    },
+    {
+      "slug": "urgent-care-miami",
+      "similarity": 0.610849
     },
     {
       "slug": "same-day-eye-exam-brooklyn",
@@ -3200,7 +3399,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "how-to-lower-spectrum-bill",
-      "similarity": 0.789517
+      "similarity": 0.789518
     },
     {
       "slug": "how-to-lower-verizon-bill",
@@ -3248,7 +3447,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "how-to-lower-att-bill",
-      "similarity": 0.789517
+      "similarity": 0.789518
     },
     {
       "slug": "how-to-lower-directv-bill",
@@ -3342,7 +3541,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "how-to-cancel-siriusxm",
-      "similarity": 0.670765
+      "similarity": 0.662737
     },
     {
       "slug": "cancel-audible",
@@ -3372,7 +3571,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "global-blue-customer-service-number",
-      "similarity": 0.636433
+      "similarity": 0.636434
     },
     {
       "slug": "american-airlines-flight-credit",
@@ -3400,7 +3599,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "inn-at-jim-thorpe-reservations": [
     {
       "slug": "ritz-carlton-bachelor-gulch-reservations",
-      "similarity": 0.670148
+      "similarity": 0.670147
     },
     {
       "slug": "booking-com-customer-service-number",
@@ -3440,11 +3639,11 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "instinct-ai-phone-calls": [
     {
       "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.75788
+      "similarity": 0.771188
     },
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.744939
+      "similarity": 0.762175
     },
     {
       "slug": "perplexity-phone-calls",
@@ -3473,16 +3672,20 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   ],
   "instinct-google-sheet-custom-integrations": [
     {
+      "slug": "ai-apps-that-make-calls-for-you",
+      "similarity": 0.709016
+    },
+    {
+      "slug": "ai-agent-that-makes-phone-calls",
+      "similarity": 0.700232
+    },
+    {
       "slug": "instinct-ai-phone-calls",
       "similarity": 0.700203
     },
     {
       "slug": "perplexity-phone-calls",
       "similarity": 0.692529
-    },
-    {
-      "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.688427
     },
     {
       "slug": "gemini-phone-calls",
@@ -3494,15 +3697,11 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "grok-bot-template-troubleshooting",
-      "similarity": 0.680324
+      "similarity": 0.680325
     },
     {
       "slug": "agent-web-research-phone-calls-sf-private-dining",
       "similarity": 0.679275
-    },
-    {
-      "slug": "meta-muse-ai-agent-phone-calls",
-      "similarity": 0.675778
     }
   ],
   "iphone-duo-in-stock": [
@@ -3630,7 +3829,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "book-dinner-reservation-by-phone",
-      "similarity": 0.706375
+      "similarity": 0.689714
     },
     {
       "slug": "palmeri-brentwood-private-dining",
@@ -3724,7 +3923,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "springhill-suites-phoenix-gilbert",
-      "similarity": 0.629854
+      "similarity": 0.629855
     },
     {
       "slug": "moxy-st-petersburg-downtown",
@@ -3743,33 +3942,53 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "les-schwab-oil-change": [
     {
       "slug": "wheel-alignment-cost",
-      "similarity": 0.669422
+      "similarity": 0.731446
     },
     {
       "slug": "walmart-oil-change-prices",
-      "similarity": 0.668979
-    },
-    {
-      "slug": "winter-tire-prices",
-      "similarity": 0.622412
+      "similarity": 0.658364
     },
     {
       "slug": "americas-tire-fremont",
-      "similarity": 0.622079
+      "similarity": 0.610958
     },
     {
-      "slug": "town-fair-tire-manchester-ct",
-      "similarity": 0.613961
+      "slug": "winter-tire-prices",
+      "similarity": 0.600488
     }
   ],
   "lincoln-urgent-care": [
+    {
+      "slug": "urgent-care-miami",
+      "similarity": 0.769647
+    },
+    {
+      "slug": "urgent-care-houston",
+      "similarity": 0.763869
+    },
     {
       "slug": "urgent-care-san-francisco",
       "similarity": 0.759649
     },
     {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.678936
+    },
+    {
       "slug": "eye-exam-cost-without-insurance",
       "similarity": 0.677467
+    },
+    {
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.665114
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.66249
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.651903
     }
   ],
   "lyft-customer-service-number": [
@@ -3845,11 +4064,11 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "mandarin-phone-call-scheduling": [
     {
       "slug": "ai-personal-assistant-appointment-booking",
-      "similarity": 0.749489
+      "similarity": 0.808436
     },
     {
       "slug": "acacio-executive-assistant-calls",
-      "similarity": 0.625374
+      "similarity": 0.662791
     }
   ],
   "marina-traffic-court-phone-number": [
@@ -3957,15 +4176,15 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "mastra-mcp-phone-calls",
-      "similarity": 0.787283
-    },
-    {
-      "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.785673
+      "similarity": 0.787284
     },
     {
       "slug": "codex-phone-calls",
       "similarity": 0.780307
+    },
+    {
+      "slug": "ai-agent-that-makes-phone-calls",
+      "similarity": 0.778564
     }
   ],
   "meta-muse-first-task": [
@@ -3983,11 +4202,11 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.771244
+      "similarity": 0.767635
     },
     {
       "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.753636
+      "similarity": 0.742112
     },
     {
       "slug": "n8n-mcp-phone-calls",
@@ -4073,7 +4292,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "windstream-customer-service",
-      "similarity": 0.614166
+      "similarity": 0.614165
     },
     {
       "slug": "xfinity-customer-service-number",
@@ -4192,10 +4411,6 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.837949
     },
     {
-      "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.837433
-    },
-    {
       "slug": "mastra-mcp-phone-calls",
       "similarity": 0.831327
     },
@@ -4205,11 +4420,15 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.826603
+      "similarity": 0.826533
     },
     {
       "slug": "opencode-phone-calls",
       "similarity": 0.825874
+    },
+    {
+      "slug": "ai-apps-that-make-calls-for-you",
+      "similarity": 0.822879
     },
     {
       "slug": "codex-phone-calls",
@@ -4310,8 +4529,12 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   ],
   "ohio-workers-compensation-insurance": [
     {
+      "slug": "wyoming-registered-agent-consent-form",
+      "similarity": 0.662475
+    },
+    {
       "slug": "aaa-insurance-customer-service",
-      "similarity": 0.626155
+      "similarity": 0.623674
     }
   ],
   "openai-agents-sdk-phone-calls": [
@@ -4354,16 +4577,16 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.817079
     },
     {
-      "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.788318
-    },
-    {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.781195
+      "similarity": 0.776212
     },
     {
       "slug": "gpt-live-1-1-upgrade",
       "similarity": 0.77248
+    },
+    {
+      "slug": "ai-apps-that-make-calls-for-you",
+      "similarity": 0.77101
     },
     {
       "slug": "n8n-mcp-phone-calls",
@@ -4404,16 +4627,16 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.825884
     },
     {
-      "slug": "gemini-phone-calls",
-      "similarity": 0.819611
-    },
-    {
-      "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.819154
-    },
-    {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.818339
+      "similarity": 0.820891
+    },
+    {
+      "slug": "gemini-phone-calls",
+      "similarity": 0.819612
+    },
+    {
+      "slug": "openai-agents-sdk-phone-calls",
+      "similarity": 0.817291
     }
   ],
   "opencode-phone-calls": [
@@ -4602,7 +4825,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.801363
+      "similarity": 0.805722
     },
     {
       "slug": "claude-agent-sdk-phone-calls",
@@ -4668,16 +4891,16 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.704784
     },
     {
-      "slug": "book-dinner-reservation-by-phone",
-      "similarity": 0.701474
-    },
-    {
       "slug": "ugly-baby-brooklyn-reservations",
       "similarity": 0.694079
     },
     {
       "slug": "equal-parts-sf-reservations",
       "similarity": 0.690525
+    },
+    {
+      "slug": "book-dinner-reservation-by-phone",
+      "similarity": 0.684467
     },
     {
       "slug": "customer-story-rick-dinner-reservation",
@@ -4903,7 +5126,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "zessan-otemachi-private-room",
-      "similarity": 0.692074
+      "similarity": 0.692073
     }
   ],
   "private-dining-nyc": [
@@ -5075,45 +5298,69 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "reschedule-dentist-appointment": [
     {
       "slug": "reschedule-doctor-appointment",
-      "similarity": 0.88101
+      "similarity": 0.864728
     },
     {
       "slug": "ai-personal-assistant-appointment-booking",
-      "similarity": 0.70331
+      "similarity": 0.700489
     },
     {
       "slug": "follow-up-appointment-telehealth",
       "similarity": 0.697641
     },
     {
+      "slug": "customer-story-dental-appointments",
+      "similarity": 0.642974
+    },
+    {
       "slug": "emergency-dentist-south-florida",
       "similarity": 0.642245
     },
     {
-      "slug": "customer-story-dental-appointments",
-      "similarity": 0.634867
+      "slug": "dentist-bergen-county",
+      "similarity": 0.614255
     },
     {
-      "slug": "san-francisco-oral-surgeon-consultation",
-      "similarity": 0.602632
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.610915
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.609484
     }
   ],
   "reschedule-doctor-appointment": [
     {
       "slug": "reschedule-dentist-appointment",
-      "similarity": 0.88101
-    },
-    {
-      "slug": "follow-up-appointment-telehealth",
-      "similarity": 0.784507
+      "similarity": 0.864728
     },
     {
       "slug": "ai-personal-assistant-appointment-booking",
-      "similarity": 0.745613
+      "similarity": 0.834847
+    },
+    {
+      "slug": "follow-up-appointment-telehealth",
+      "similarity": 0.770458
     },
     {
       "slug": "running-late-to-appointment",
-      "similarity": 0.610039
+      "similarity": 0.682339
+    },
+    {
+      "slug": "customer-story-dental-appointments",
+      "similarity": 0.648209
+    },
+    {
+      "slug": "costco-eye-exam-cost",
+      "similarity": 0.64309
+    },
+    {
+      "slug": "emergency-dentist-south-florida",
+      "similarity": 0.606686
+    },
+    {
+      "slug": "simonmed-imaging-phone-number",
+      "similarity": 0.605149
     }
   ],
   "richard-dumelle-lease-amendment-calls": [
@@ -5129,7 +5376,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "inn-at-jim-thorpe-reservations",
-      "similarity": 0.670148
+      "similarity": 0.670147
     },
     {
       "slug": "posada-real-los-condestables",
@@ -5180,6 +5427,10 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     {
       "slug": "la-mar-san-francisco-reservations",
       "similarity": 0.60632
+    },
+    {
+      "slug": "book-dinner-reservation-by-phone",
+      "similarity": 0.606105
     }
   ],
   "roku-customer-service-number": [
@@ -5191,25 +5442,29 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "running-late-to-appointment": [
     {
       "slug": "reschedule-doctor-appointment",
-      "similarity": 0.610039
+      "similarity": 0.682339
     },
     {
-      "slug": "follow-up-appointment-telehealth",
-      "similarity": 0.603416
+      "slug": "ai-personal-assistant-appointment-booking",
+      "similarity": 0.651764
+    },
+    {
+      "slug": "customer-story-dental-appointments",
+      "similarity": 0.605165
     }
   ],
   "running-late-to-barber": [
     {
       "slug": "book-haircut-appointment",
-      "similarity": 0.787512
+      "similarity": 0.825154
     },
     {
       "slug": "salon-per-se-bellaire",
-      "similarity": 0.644561
+      "similarity": 0.652311
     },
     {
       "slug": "fresh-blades-barbershop-divisadero",
-      "similarity": 0.608961
+      "similarity": 0.617287
     }
   ],
   "sabai-eugene-reservations": [
@@ -5226,12 +5481,12 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.70121
     },
     {
-      "slug": "book-dinner-reservation-by-phone",
-      "similarity": 0.694791
-    },
-    {
       "slug": "zessan-otemachi-private-room",
       "similarity": 0.680572
+    },
+    {
+      "slug": "book-dinner-reservation-by-phone",
+      "similarity": 0.671368
     },
     {
       "slug": "customer-story-rick-dinner-reservation",
@@ -5257,7 +5512,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "costco-eye-exam-cost",
-      "similarity": 0.621841
+      "similarity": 0.627142
     },
     {
       "slug": "colonoscopy-screening-san-juan",
@@ -5279,7 +5534,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "salon-per-se-bellaire": [
     {
       "slug": "book-haircut-appointment",
-      "similarity": 0.688543
+      "similarity": 0.691097
     },
     {
       "slug": "fresh-blades-barbershop-divisadero",
@@ -5287,7 +5542,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "running-late-to-barber",
-      "similarity": 0.644561
+      "similarity": 0.652311
     }
   ],
   "same-day-eye-exam-brooklyn": [
@@ -5300,6 +5555,18 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.709694
     },
     {
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.669895
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.663867
+    },
+    {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.655784
+    },
+    {
       "slug": "emergency-dentist-south-florida",
       "similarity": 0.620308
     },
@@ -5308,8 +5575,8 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.613155
     },
     {
-      "slug": "how-to-find-a-new-primary-care-doctor",
-      "similarity": 0.607304
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.608851
     }
   ],
   "samsung-oven-door-glass-repair-sacramento": [
@@ -5336,8 +5603,16 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.666451
     },
     {
+      "slug": "tmj-specialist-nj",
+      "similarity": 0.660132
+    },
+    {
       "slug": "urgent-care-san-francisco",
       "similarity": 0.645541
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.633811
     },
     {
       "slug": "sev-skin-sacramento",
@@ -5345,15 +5620,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "customer-story-dental-appointments",
-      "similarity": 0.629622
-    },
-    {
-      "slug": "how-to-find-a-new-primary-care-doctor",
-      "similarity": 0.623342
-    },
-    {
-      "slug": "reschedule-dentist-appointment",
-      "similarity": 0.602632
+      "similarity": 0.631006
     }
   ],
   "sassafraz-private-dining": [
@@ -5401,7 +5668,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "claude-code-phone-calls",
-      "similarity": 0.818532
+      "similarity": 0.795155
     },
     {
       "slug": "t3-code-phone-calls",
@@ -5439,12 +5706,20 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "sfpl-main-library-phone-number": [],
   "simonmed-imaging-phone-number": [
     {
+      "slug": "urgent-care-miami",
+      "similarity": 0.613558
+    },
+    {
       "slug": "colonoscopy-screening-san-juan",
       "similarity": 0.611962
     },
     {
       "slug": "urgent-care-san-francisco",
       "similarity": 0.606786
+    },
+    {
+      "slug": "reschedule-doctor-appointment",
+      "similarity": 0.605149
     }
   ],
   "skip-hire-abingdon": [
@@ -5556,7 +5831,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "face-cord-vs-full-cord",
-      "similarity": 0.641646
+      "similarity": 0.641645
     },
     {
       "slug": "how-much-is-a-cord-of-firewood",
@@ -5674,7 +5949,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "late-checkout-early-check-in",
-      "similarity": 0.629854
+      "similarity": 0.629855
     }
   ],
   "straight-talk-customer-service-number": [
@@ -5688,7 +5963,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "t-mobile-customer-service-number",
-      "similarity": 0.683663
+      "similarity": 0.683662
     },
     {
       "slug": "verizon-customer-service",
@@ -5722,7 +5997,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ps5-in-stock-near-me",
-      "similarity": 0.6292
+      "similarity": 0.629199
     },
     {
       "slug": "pokemon-30th-anniversary-cards-in-stock",
@@ -5760,7 +6035,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "walmart-customer-service-number",
-      "similarity": 0.665718
+      "similarity": 0.665719
     },
     {
       "slug": "best-buy-customer-service-number",
@@ -5774,7 +6049,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "t-mobile-customer-service-number": [
     {
       "slug": "straight-talk-customer-service-number",
-      "similarity": 0.683663
+      "similarity": 0.683662
     },
     {
       "slug": "att-customer-service-number",
@@ -5823,12 +6098,12 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.784875
     },
     {
-      "slug": "claude-code-phone-calls",
-      "similarity": 0.779131
-    },
-    {
       "slug": "openclaw-phone-calls",
       "similarity": 0.775684
+    },
+    {
+      "slug": "codex-phone-calls",
+      "similarity": 0.77363
     }
   ],
   "the-base-glamping-yugawara": [
@@ -5883,6 +6158,40 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.616947
     }
   ],
+  "tmj-specialist-nj": [
+    {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.740222
+    },
+    {
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.714637
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.672637
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.664944
+    },
+    {
+      "slug": "san-francisco-oral-surgeon-consultation",
+      "similarity": 0.660132
+    },
+    {
+      "slug": "urgent-care-houston",
+      "similarity": 0.64104
+    },
+    {
+      "slug": "urgent-care-miami",
+      "similarity": 0.62714
+    },
+    {
+      "slug": "emergency-dentist-south-florida",
+      "similarity": 0.624541
+    }
+  ],
   "town-fair-tire-manchester-ct": [
     {
       "slug": "winter-tire-prices",
@@ -5898,15 +6207,11 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "wheel-alignment-cost",
-      "similarity": 0.698859
+      "similarity": 0.68412
     },
     {
       "slug": "walmart-oil-change-prices",
       "similarity": 0.658209
-    },
-    {
-      "slug": "les-schwab-oil-change",
-      "similarity": 0.613961
     }
   ],
   "twilio-mcp-phone-calls": [
@@ -5932,7 +6237,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "claude-code-phone-calls",
-      "similarity": 0.777673
+      "similarity": 0.761766
     },
     {
       "slug": "muse-code-mcp-phone-calls",
@@ -6001,8 +6306,8 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.648138
     },
     {
-      "slug": "book-dinner-reservation-by-phone",
-      "similarity": 0.645227
+      "slug": "sassafraz-private-dining",
+      "similarity": 0.639475
     }
   ],
   "united-airlines-customer-service-number": [
@@ -6093,38 +6398,106 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.602471
     }
   ],
+  "urgent-care-houston": [
+    {
+      "slug": "urgent-care-miami",
+      "similarity": 0.898948
+    },
+    {
+      "slug": "urgent-care-san-francisco",
+      "similarity": 0.801888
+    },
+    {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.770185
+    },
+    {
+      "slug": "lincoln-urgent-care",
+      "similarity": 0.763869
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.747588
+    },
+    {
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.739125
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.687632
+    },
+    {
+      "slug": "tmj-specialist-nj",
+      "similarity": 0.64104
+    }
+  ],
+  "urgent-care-miami": [
+    {
+      "slug": "urgent-care-houston",
+      "similarity": 0.898948
+    },
+    {
+      "slug": "urgent-care-san-francisco",
+      "similarity": 0.809107
+    },
+    {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.779856
+    },
+    {
+      "slug": "lincoln-urgent-care",
+      "similarity": 0.769647
+    },
+    {
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.723501
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.698234
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.693954
+    },
+    {
+      "slug": "emergency-dentist-south-florida",
+      "similarity": 0.657327
+    }
+  ],
   "urgent-care-san-francisco": [
+    {
+      "slug": "urgent-care-miami",
+      "similarity": 0.809107
+    },
+    {
+      "slug": "urgent-care-houston",
+      "similarity": 0.801888
+    },
     {
       "slug": "lincoln-urgent-care",
       "similarity": 0.759649
     },
     {
+      "slug": "dentist-bergen-county",
+      "similarity": 0.701395
+    },
+    {
+      "slug": "emergency-dentist-nyc",
+      "similarity": 0.691421
+    },
+    {
+      "slug": "emergency-dentist-houston",
+      "similarity": 0.685244
+    },
+    {
+      "slug": "emergency-dentist-manchester",
+      "similarity": 0.679001
+    },
+    {
       "slug": "san-francisco-oral-surgeon-consultation",
       "similarity": 0.645541
-    },
-    {
-      "slug": "eye-exam-cost-without-insurance",
-      "similarity": 0.636093
-    },
-    {
-      "slug": "how-to-find-a-new-primary-care-doctor",
-      "similarity": 0.632384
-    },
-    {
-      "slug": "emergency-dentist-south-florida",
-      "similarity": 0.630311
-    },
-    {
-      "slug": "mount-sinai-doctors-phone-number",
-      "similarity": 0.614873
-    },
-    {
-      "slug": "blue-shield-of-california-dental-phone-number",
-      "similarity": 0.609483
-    },
-    {
-      "slug": "simonmed-imaging-phone-number",
-      "similarity": 0.606786
     }
   ],
   "usaa-phone-number": [
@@ -6205,7 +6578,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "vapi-alternatives": [
     {
       "slug": "bland-ai-alternatives",
-      "similarity": 0.780771
+      "similarity": 0.766895
     },
     {
       "slug": "ai-phone-tree-navigation",
@@ -6229,7 +6602,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "claude-code-phone-calls",
-      "similarity": 0.634079
+      "similarity": 0.61819
     },
     {
       "slug": "t3-code-phone-calls",
@@ -6239,7 +6612,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "venmo-customer-service-number": [
     {
       "slug": "chime-customer-service-number",
-      "similarity": 0.690259
+      "similarity": 0.690258
     },
     {
       "slug": "paypal-customer-service-number",
@@ -6279,7 +6652,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "vercel-ai-sdk-phone-calls": [
     {
       "slug": "ai-apps-that-make-calls-for-you",
-      "similarity": 0.82209
+      "similarity": 0.811465
     },
     {
       "slug": "openai-agents-sdk-phone-calls",
@@ -6287,7 +6660,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "ai-agent-that-makes-phone-calls",
-      "similarity": 0.790596
+      "similarity": 0.798445
     },
     {
       "slug": "claude-agent-sdk-phone-calls",
@@ -6295,7 +6668,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "n8n-mcp-phone-calls",
-      "similarity": 0.783161
+      "similarity": 0.78316
     },
     {
       "slug": "openclaw-phone-calls",
@@ -6347,15 +6720,15 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "veterinary-behavior-consultation-call": [
     {
       "slug": "drop-off-vet-appointment",
-      "similarity": 0.705236
+      "similarity": 0.765226
     },
     {
       "slug": "dog-teeth-cleaning-cost",
-      "similarity": 0.698975
+      "similarity": 0.746228
     },
     {
       "slug": "adobe-animal-hospital-los-altos",
-      "similarity": 0.683607
+      "similarity": 0.664317
     }
   ],
   "victorias-secret-georgetown": [
@@ -6518,7 +6891,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "suitsupply-customer-service",
-      "similarity": 0.665718
+      "similarity": 0.665719
     },
     {
       "slug": "walmart-blainville",
@@ -6536,7 +6909,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "walmart-oil-change-prices": [
     {
       "slug": "wheel-alignment-cost",
-      "similarity": 0.749558
+      "similarity": 0.744719
     },
     {
       "slug": "winter-tire-prices",
@@ -6548,7 +6921,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "les-schwab-oil-change",
-      "similarity": 0.668979
+      "similarity": 0.658364
     },
     {
       "slug": "town-fair-tire-manchester-ct",
@@ -6694,27 +7067,27 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
   "wheel-alignment-cost": [
     {
       "slug": "winter-tire-prices",
-      "similarity": 0.767308
+      "similarity": 0.745688
     },
     {
       "slug": "walmart-oil-change-prices",
-      "similarity": 0.749558
-    },
-    {
-      "slug": "town-fair-tire-manchester-ct",
-      "similarity": 0.698859
-    },
-    {
-      "slug": "americas-tire-fremont",
-      "similarity": 0.682315
+      "similarity": 0.744719
     },
     {
       "slug": "les-schwab-oil-change",
-      "similarity": 0.669422
+      "similarity": 0.731446
+    },
+    {
+      "slug": "town-fair-tire-manchester-ct",
+      "similarity": 0.68412
+    },
+    {
+      "slug": "americas-tire-fremont",
+      "similarity": 0.682088
     },
     {
       "slug": "costco-tire-appointment-cancel-refund",
-      "similarity": 0.667456
+      "similarity": 0.657191
     }
   ],
   "windstream-customer-service": [
@@ -6744,7 +7117,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "monkeybrains-customer-service-number",
-      "similarity": 0.614166
+      "similarity": 0.614165
     },
     {
       "slug": "verizon-customer-service",
@@ -6758,7 +7131,7 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
     },
     {
       "slug": "wheel-alignment-cost",
-      "similarity": 0.767308
+      "similarity": 0.745688
     },
     {
       "slug": "used-tires-toronto-mississauga",
@@ -6773,15 +7146,20 @@ export const RELATED_INDEX: Record<string, { slug: string; similarity: number }[
       "similarity": 0.674833
     },
     {
-      "slug": "les-schwab-oil-change",
-      "similarity": 0.622412
-    },
-    {
       "slug": "costco-tire-appointment-cancel-refund",
       "similarity": 0.606616
+    },
+    {
+      "slug": "les-schwab-oil-change",
+      "similarity": 0.600488
     }
   ],
-  "wyoming-registered-agent-consent-form": [],
+  "wyoming-registered-agent-consent-form": [
+    {
+      "slug": "ohio-workers-compensation-insurance",
+      "similarity": 0.662475
+    }
+  ],
   "xfinity-customer-service-number": [
     {
       "slug": "mediacom-customer-service-number",
