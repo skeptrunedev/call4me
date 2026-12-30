@@ -1,3 +1,4 @@
+import { withPostgres } from '../lib/db';
 import { DurableObject } from 'cloudflare:workers';
 import { ACTIVE, callStore, ceilingAt, LIMITS, lowCreditDeadline, openTaskOf, redact, STREAM_STOPPED, type CallRow, type TranscriptLine } from '../services/call-store';
 import { callEnded, streamSlotTaken, telnyx } from '../lib/telnyx';
@@ -386,6 +387,9 @@ type TelnyxFrame =
   | { event: string };
 
 export class VoiceSession extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, withPostgres(env));
+  }
   private setup: Stored | null = null;
   private phone: WebSocket | null = null;
   private live: WebSocket | null = null;

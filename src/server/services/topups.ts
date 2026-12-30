@@ -181,7 +181,7 @@ export function topups(db: D1Database, stripe: Stripe) {
    */
   async function cancelReloads(accountId: string, keep: string | null = null, strict = false): Promise<void> {
     const { results } = await db
-      .prepare(`SELECT subscription_id FROM reloads WHERE account_id = ? AND ${LIVE_RELOAD} AND subscription_id IS NOT ?`)
+      .prepare(`SELECT subscription_id FROM reloads WHERE account_id = ? AND ${LIVE_RELOAD} AND subscription_id IS DISTINCT FROM ?`)
       .bind(accountId, keep)
       .all<{ subscription_id: string }>();
     for (const r of results) {
@@ -313,7 +313,11 @@ export function topups(db: D1Database, stripe: Stripe) {
       await attach(account, typeof session.customer === 'string' ? session.customer : (session.customer?.id ?? null));
       // An account known only by an X placeholder learns its real email from Checkout.
       const paidEmail = session.customer_details?.email?.toLowerCase();
-      if (paidEmail && !realEmail(account.email)) await db.prepare(`UPDATE OR IGNORE accounts SET email = ? WHERE id = ?`).bind(paidEmail, account.id).run();
+      if (paidEmail && !realEmail(account.email))
+        await db
+          .prepare(`UPDATE accounts SET email = ?1 WHERE id = ?2 AND NOT EXISTS (SELECT 1 FROM accounts other WHERE other.email = ?1 AND other.id <> ?2)`)
+          .bind(paidEmail, account.id)
+          .run();
       // What was actually bought: with an adjustable quantity the buyer may have changed it.
       const creditCents = session.amount_subtotal ?? topup.amount_cents;
       await db
@@ -375,7 +379,8 @@ export function topups(db: D1Database, stripe: Stripe) {
       if (claimed) await cancelReloads(to.id);
       await db.batch([
         ...CLAIM_TABLES.move.map((t) => db.prepare(`UPDATE ${t} SET account_id = ?1 WHERE account_id = ?2`).bind(to.id, fromId)),
-        ...CLAIM_TABLES.merge.map((t) => db.prepare(`UPDATE OR IGNORE ${t} SET account_id = ?1 WHERE account_id = ?2`).bind(to.id, fromId)),
+        db.prepare(`UPDATE drip_sends SET account_id = ?1 WHERE account_id = ?2 AND NOT EXISTS (SELECT 1 FROM drip_sends x WHERE x.account_id = ?1 AND x.step = drip_sends.step)`).bind(to.id, fromId),
+        db.prepare(`UPDATE topup_bonuses SET account_id = ?1 WHERE account_id = ?2 AND NOT EXISTS (SELECT 1 FROM topup_bonuses x WHERE x.account_id = ?1)`).bind(to.id, fromId),
         ...[...CLAIM_TABLES.merge, ...CLAIM_TABLES.drop].map((t) => db.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(fromId)),
         db.prepare(`UPDATE accounts SET stripe_customer_id = COALESCE(stripe_customer_id, ?), reddit_first_visit_id = COALESCE(reddit_first_visit_id, (SELECT reddit_first_visit_id FROM accounts WHERE id = ?)), reddit_last_visit_id = COALESCE((SELECT reddit_last_visit_id FROM accounts WHERE id = ?), reddit_last_visit_id) WHERE id = ?`).bind(from.stripe_customer_id, fromId, fromId, to.id),
         autoTopups(db, stripe).moveStatement(fromId, to.id),

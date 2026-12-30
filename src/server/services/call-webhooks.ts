@@ -186,8 +186,8 @@ async function deliver(env: Env, id: string, at: number) {
 export async function deliverCallWebhooks(env: Env, callId?: string, at?: number) {
   const due = at ?? now();
   const { results } = await (callId
-    ? env.DB.prepare('SELECT id FROM call_webhook_deliveries WHERE call_id = ? AND next_at <= ? ORDER BY rowid LIMIT 20').bind(callId, due)
-    : env.DB.prepare('SELECT id FROM call_webhook_deliveries WHERE next_at <= ? ORDER BY next_at, rowid LIMIT 60').bind(due)
+    ? env.DB.prepare('SELECT id FROM call_webhook_deliveries WHERE call_id = ? AND next_at <= ? ORDER BY occurred_at, id LIMIT 20').bind(callId, due)
+    : env.DB.prepare('SELECT id FROM call_webhook_deliveries WHERE next_at <= ? ORDER BY next_at, occurred_at, id LIMIT 60').bind(due)
   ).all<{ id: string }>();
   // Lease each group when it starts. Earlier groups can spend seconds waiting on slow receivers.
   for (let i = 0; i < results.length; i += 5) {

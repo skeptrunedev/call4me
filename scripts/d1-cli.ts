@@ -8,6 +8,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { Pool } from 'pg';
+import { postgresDatabase } from '../src/server/lib/db';
 
 const literal = (v: unknown): string => {
   if (v === null || v === undefined) return 'NULL';
@@ -34,6 +36,12 @@ function bindAll(sql: string, args: unknown[]): string {
 export type Deployment = 'production' | 'staging';
 
 export function cliD1(where: '--remote' | '--local' = '--remote', deployment: Deployment = 'production'): D1Database {
+  // Staging now runs on PlanetScale Postgres behind Hyperdrive; local scripts can point at it with
+  // STAGING_DATABASE_URL (or DATABASE_URL) while production remains on D1 until cutover.
+  if (deployment === 'staging' && where === '--remote') {
+    const url = process.env.STAGING_DATABASE_URL ?? process.env.DATABASE_URL;
+    if (url?.startsWith('postgres')) return postgresDatabase(new Pool({ connectionString: url }));
+  }
   const target = deployment === 'staging' ? ['callbay-staging', '-c', 'wrangler.staging.jsonc'] : ['callbay'];
   const execute = (sql: string) => {
     const out = execFileSync('npx', ['wrangler', 'd1', 'execute', ...target, where, '--json', '--command', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });

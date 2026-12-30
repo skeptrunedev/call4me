@@ -21,7 +21,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { SNAPSHOT_FILE } from './d1-cli';
 
-const { values } = parseArgs({ options: { table: { type: 'string', multiple: true }, out: { type: 'string' } } });
+const { values } = parseArgs({ options: { table: { type: 'string', multiple: true }, out: { type: 'string' }, database: { type: 'string', default: 'callbay' } } });
 const out = values.out ?? SNAPSHOT_FILE;
 const token = process.env.CLOUDFLARE_API_TOKEN;
 const account = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -50,9 +50,10 @@ async function api<T>(path: string, body?: unknown): Promise<{ result: T; bytes:
   return { result: data.result, bytes: text.length };
 }
 
-const { result: databases } = await api<{ uuid: string; name: string }[]>('?name=callbay');
-const databaseId = databases.find((d) => d.name === 'callbay')?.uuid;
-if (!databaseId) throw new Error('no D1 database named callbay in this account');
+const databaseName = values.database ?? 'callbay';
+const { result: databases } = await api<{ uuid: string; name: string }[]>(`?name=${encodeURIComponent(databaseName)}`);
+const databaseId = databases.find((d) => d.name === databaseName)?.uuid;
+if (!databaseId) throw new Error(`no D1 database named ${databaseName} in this account`);
 
 /** One statement over the raw endpoint: rows as arrays, in column order. */
 async function query(sql: string, params: unknown[] = []) {

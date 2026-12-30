@@ -55,6 +55,7 @@ import { metaConversions } from './lib/meta';
 import { siteData } from './routes/site-data';
 import { errorText } from './lib/errors';
 import { apiLog } from './lib/api-log';
+import { withPostgres } from './lib/db';
 
 const app = new Hono<AppEnv>();
 
@@ -208,7 +209,9 @@ app.onError((err, c) => {
 const EVERY_MINUTE = '* * * * *';
 
 export default {
-  fetch: app.fetch,
+  fetch(request, env, ctx) {
+    return app.fetch(request, withPostgres(env), ctx);
+  },
   // Every minute, scheduled calls that came due (services/scheduled.ts), the content of zero data
   // retention calls an hour after they end and calls deleted on request (services/zdr.ts), and the email to add credits for a call
   // on hold that is about to run out of them (services/low-credits.ts), the one to an account refused a call for
@@ -218,7 +221,8 @@ export default {
   // or whose hangup was lost (services/dialer.ts), signup notices, IndexNow pings for new or changed pages
   // (services/indexnow.ts), First Orion Business Registration sync (services/first-orion.ts), and the
   // signup drip (services/drip.ts), which is off while DRIP_START is empty.
-  async scheduled(event, env, ctx) {
+  async scheduled(event, rawEnv, ctx) {
+    const env = withPostgres(rawEnv);
     if (event.cron === EVERY_MINUTE) {
       ctx.waitUntil(deliverCallWebhooks(env));
       ctx.waitUntil(placeDueCalls(env).then((r) => (r.placed || r.failed || r.missed) && console.log('scheduled calls', JSON.stringify(r))));

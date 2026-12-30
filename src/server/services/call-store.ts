@@ -500,7 +500,7 @@ export function callStore(db: D1Database) {
     /** call4me is about to hang up its side: record why, unless an earlier reason already won, or the other side already hung up (STREAM_STOPPED). */
     async hangingUp(id: string, reason: string): Promise<void> {
       await db
-        .prepare(`UPDATE calls SET end_reason = COALESCE(end_reason, ?1) WHERE id = ?2 AND NOT (?1 = ?3 AND hangup_source IS ${OTHER_SIDE})`)
+        .prepare(`UPDATE calls SET end_reason = COALESCE(end_reason, ?1) WHERE id = ?2 AND NOT (?1 = ?3 AND hangup_source = ${OTHER_SIDE})`)
         .bind(reason, id, STREAM_STOPPED)
         .run();
     },
@@ -563,7 +563,7 @@ export function callStore(db: D1Database) {
           // A hold still open at hangup is billed above; it is closed here too, so the row's totals
           // match the bill (Cody's 37 minutes on hold read as 0 on the account page).
           `UPDATE calls SET status = ?, ended_at = ?, billed_seconds = ?, cost_cents = ?, hangup_cause = COALESCE(?, hangup_cause), sip_hangup_cause = COALESCE(?, sip_hangup_cause), hangup_source = COALESCE(?, hangup_source), error = COALESCE(?, error),
-             hold_seconds = ?, hold_since = NULL, end_reason = CASE WHEN end_reason = ? AND COALESCE(?, hangup_source) IS ${OTHER_SIDE} THEN NULL ELSE end_reason END
+             hold_seconds = ?, hold_since = NULL, end_reason = CASE WHEN end_reason = ? AND COALESCE(?, hangup_source) = ${OTHER_SIDE} THEN NULL ELSE end_reason END
            WHERE id = ? AND status IN ('queued','dialing','in_progress')`,
         )
         .bind(status, endedAt, talkSeconds, cost, opts.hangupCause ?? null, opts.sipHangupCause ?? null, opts.hangupSource ?? null, error, holdSecondsAt(row, endedAt), STREAM_STOPPED, opts.hangupSource ?? null, id)
@@ -603,7 +603,7 @@ export function callStore(db: D1Database) {
     /** The hold that started at hold_since ended at `at`. */
     async holdEnded(id: string, at: number): Promise<void> {
       await db
-        .prepare(`UPDATE calls SET hold_seconds = hold_seconds + MAX(0, CAST(ROUND((? - hold_since) / 1000.0) AS INTEGER)), hold_since = NULL WHERE id = ? AND hold_since IS NOT NULL`)
+        .prepare(`UPDATE calls SET hold_seconds = hold_seconds + CASE WHEN CAST(ROUND((?1 - hold_since) / 1000.0) AS INTEGER) > 0 THEN CAST(ROUND((?1 - hold_since) / 1000.0) AS INTEGER) ELSE 0 END, hold_since = NULL WHERE id = ?2 AND hold_since IS NOT NULL`)
         .bind(at, id)
         .run();
     },
@@ -673,7 +673,7 @@ export function callStore(db: D1Database) {
         .prepare(
           `UPDATE calls SET low_credit_at = COALESCE(low_credit_at, ?1), low_credit_deadline_at = ?2, low_credit_minutes = COALESCE(?3, low_credit_minutes)
            WHERE id = ?4 AND status = 'in_progress' AND low_credit_email_sent_at IS NULL AND low_credit_email_rejected_at IS NULL
-             AND low_credit_deadline_at IS NOT ?2 AND (low_credit_at IS NOT NULL OR ?2 IS NOT NULL)`,
+             AND low_credit_deadline_at IS DISTINCT FROM ?2 AND (low_credit_at IS NOT NULL OR ?2 IS NOT NULL)`,
         )
         .bind(at, deadline, minutes, id)
         .run();

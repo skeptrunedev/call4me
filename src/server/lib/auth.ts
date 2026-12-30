@@ -1,5 +1,5 @@
 import { hasCredentials } from './session-credentials';
-import { betterAuth } from 'better-auth';
+import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import type { Hono } from 'hono';
 import { createLocalJWKSet, errors, jwtVerify, type JWTPayload } from 'jose';
 import { newId, now } from './ids';
@@ -7,6 +7,7 @@ import { authOptions, DIRECTORY_SERVERS, mcpResource, mcpResourceAt as resourceA
 import { origin, type AppContext, type AppEnv } from './context';
 import { messengerFor } from './messaging';
 import { ACCOUNT_COLUMNS, accounts, type Account } from '../services/accounts';
+import { databaseForAuth } from './db';
 
 /**
  * The email-sign-in email: a code to type on the page that asked for it, and a link that signs in
@@ -29,7 +30,7 @@ type Auth = ReturnType<typeof betterAuth<ReturnType<typeof authOptions>>>;
 function buildAuth(env: Env, baseURL: string): Auth {
   const auth: Auth = betterAuth(
     authOptions({
-      database: env.DB,
+      database: databaseForAuth(env) as BetterAuthOptions['database'],
       secret: env.BETTER_AUTH_SECRET,
       baseURL,
       appName: env.APP_NAME,
@@ -55,19 +56,34 @@ function buildAuth(env: Env, baseURL: string): Auth {
  */
 const instances = new WeakMap<D1Database, Map<string, ReturnType<typeof buildAuth>>>();
 
+const pgInstances = new Map<string, ReturnType<typeof buildAuth>>();
+
 export function createAuth(c: AppContext) {
   const baseURL = origin(c);
-  let byOrigin = instances.get(c.env.DB);
-  if (!byOrigin) instances.set(c.env.DB, (byOrigin = new Map()));
-  const shared = byOrigin.get(baseURL);
-  if (shared) return shared;
+  const hyperdrive = (c.env as Env & { HYPERDRIVE?: { connectionString?: string } }).HYPERDRIVE?.connectionString;
+  const pgKey = hyperdrive ? `${hyperdrive}|${baseURL}` : null;
+  if (pgKey) {
+    const shared = pgInstances.get(pgKey);
+    if (shared) return shared;
+  } else {
+    let byOrigin = instances.get(c.env.DB);
+    if (!byOrigin) instances.set(c.env.DB, (byOrigin = new Map()));
+    const shared = byOrigin.get(baseURL);
+    if (shared) return shared;
+  }
   // Shared only once its init has finished. A pending init belongs to the request that started
   // it, and on Workers a canceled request's D1 calls never settle: shared while pending, it hung
   // every later auth request in the isolate (token, discovery, /account) until the client gave up.
   // Until one finishes, each request builds its own, as before the cache. A failed init is never kept.
   const built = buildAuth(c.env, baseURL);
   built.$context.then(
-    () => byOrigin.has(baseURL) || byOrigin.set(baseURL, built),
+    () => {
+      if (pgKey) pgInstances.set(pgKey, built);
+      else {
+        const byOrigin = instances.get(c.env.DB)!;
+        if (!byOrigin.has(baseURL)) byOrigin.set(baseURL, built);
+      }
+    },
     () => {},
   );
   return built;
@@ -239,7 +255,7 @@ export const adminEmails = (env: Pick<Env, 'ADMIN_EMAILS'>): string[] =>
 export async function isAdmin(env: Pick<Env, 'ADMIN_EMAILS' | 'DB'>, account: Account | null): Promise<boolean> {
   const admins = adminEmails(env);
   if (!account || admins.length === 0) return false;
-  const u = await env.DB.prepare(`SELECT u.email FROM accounts a JOIN "user" u ON u.id = a.user_id WHERE a.id = ? AND u.emailVerified = 1`).bind(account.id).first<{ email: string }>();
+  const u = await env.DB.prepare(`SELECT u.email FROM accounts a JOIN "user" u ON u.id = a.user_id WHERE a.id = ? AND u.emailVerified = TRUE`).bind(account.id).first<{ email: string }>();
   const email = realEmail(u?.email)?.toLowerCase();
   return Boolean(email && admins.includes(email));
 }

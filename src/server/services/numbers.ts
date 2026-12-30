@@ -372,7 +372,7 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
     const reason = await blocked(country);
     const quote = reason ? null : await provider.availableNumber({ country, type: COUNTRIES[country].type });
     await db
-      .prepare(`INSERT OR REPLACE INTO number_offers (country, available, reason, upfront_cents, monthly_cents, checked_at) VALUES (?, ?, ?, ?, ?, ?)`)
+      .prepare(`INSERT INTO number_offers (country, available, reason, upfront_cents, monthly_cents, checked_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(country) DO UPDATE SET available = excluded.available, reason = excluded.reason, upfront_cents = excluded.upfront_cents, monthly_cents = excluded.monthly_cents, checked_at = excluded.checked_at`)
       .bind(country, quote ? 1 : 0, quote ? null : (reason ?? `no ${COUNTRIES[country].name} numbers are for sale right now`), quote?.upfrontCents ?? null, quote?.monthlyCents ?? null, now())
       .run();
   }

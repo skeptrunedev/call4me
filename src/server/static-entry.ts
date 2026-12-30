@@ -7,6 +7,7 @@ import { hasCredentials } from './lib/session-credentials';
 import { redditCookies, redditVisitOf, saveRedditVisit } from './lib/reddit-visit';
 import { STATIC_PAGES } from './static-manifest.generated';
 import { cachedUsage, fillUsage } from './lib/usage-cache';
+import { withPostgres } from './lib/db';
 
 /** Null delegates to the existing authenticated server. No response cache contains user data. */
 export async function staticResponse(request: Request, env: Env): Promise<Response | null> {
@@ -90,7 +91,8 @@ export async function withUsage(response: Response, url: string): Promise<Respon
 }
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, rawEnv, ctx) {
+    const env = withPostgres(rawEnv);
     const response = await staticResponse(request, env);
     if (response) return withUsage(response, request.url);
     const { default: app } = await import('./index');

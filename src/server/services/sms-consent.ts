@@ -23,7 +23,7 @@ export const CONSENT_ACTIVE = `e.action = 'subscribe' AND v.status = 'verified' 
 /** SQL: the first signup of e's opt in, which began after the last withdrawal or change of number. Repeat signups share it. */
 export const OPT_IN_START = `(SELECT MIN(s.id) FROM sms_consent_events s WHERE s.account_id = e.account_id AND s.program = e.program
   AND s.id > COALESCE((SELECT MAX(b.id) FROM sms_consent_events b WHERE b.account_id = e.account_id AND b.program = e.program AND b.id < e.id
-    AND (b.action = 'revoke' OR b.phone_number <> e.phone_number OR b.verified_number_id IS NOT e.verified_number_id)), 0))`;
+    AND (b.action = 'revoke' OR b.phone_number <> e.phone_number OR b.verified_number_id IS DISTINCT FROM e.verified_number_id)), 0))`;
 
 export interface SmsConsent {
   phone_number: string;

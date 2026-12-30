@@ -68,7 +68,8 @@
     "test:menu:live": "tsx scripts/eval-menu-recovery.ts",
     "test:speech-menu:live": "tsx scripts/eval-speech-menu.ts",
     "test:backchannel:live": "tsx scripts/eval-backchannel.ts",
-    "build:site": "tsx scripts/build-site.tsx"
+    "build:site": "tsx scripts/build-site.tsx",
+    "db:migrate:pg": "tsx scripts/pg-migrate.ts"
   },
   "dependencies": {
     "@better-auth/core": "^1.7.8",
@@ -82,6 +83,7 @@
     "libphonenumber-js": "^1.13.14",
     "marked": "^18.0.14",
     "marked-footnote": "^1.4.0",
+    "pg": "^8.23.1",
     "stripe": "^22.6.2",
     "worker-mailer": "^1.2.1",
     "zod": "^4.6.5"
@@ -91,6 +93,7 @@
     "@huggingface/transformers": "4.3.1",
     "@modelcontextprotocol/client": "^2.1.0",
     "@types/node": "^26.6.3",
+    "@types/pg": "^8.23.1",
     "auth": "^1.7.8",
     "eslint": "^10.11.0",
     "tsx": "^4.23.15",

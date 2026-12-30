@@ -12,6 +12,9 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "callbay-staging", "database_id": "38248fc1-37a9-463a-99b1-745bbebaface", "migrations_dir": "migrations" }
   ],
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "155b5ada7c8b465dbfcb3f6b4f21b5e7" }
+  ],
   "durable_objects": {
     "bindings": [{ "name": "VOICE_SESSION", "class_name": "VoiceSession" }]
   },

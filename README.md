@@ -362,6 +362,20 @@ Fork it, create your own D1 database (`wrangler d1 create callbay`) and put its 
 
 Local: `npm run db:migrate:local && npm run dev` with a `.dev.vars` holding the same secrets.
 
+## Postgres staging
+
+Staging runs on PlanetScale Postgres (`postgres/schema.sql`) through Cloudflare Hyperdrive instead of
+D1. `src/server/lib/db.ts` gives Postgres a D1-compatible interface and translates the small set of
+SQLite spellings used by services; production remains on D1 until the cutover.
+
+```bash
+# apply the Postgres schema + load a snapshot (from any D1 database, including staging)
+DATABASE_URL=postgres://... npm run db:migrate:pg -- --schema
+DATABASE_URL=postgres://... npm run db:migrate:pg -- --snapshot /tmp/callbay-staging.db
+```
+
+Wrangler staging configs bind `HYPERDRIVE` (and keep the old staging D1 binding for rollback).
+
 ## Querying production data (D1)
 
 D1 runs one query at a time per database. A heavy analytical read against the live database (`--remote`), such as a multi-table join, a full-table scan or a report that repeats queries, holds every live call's queries behind it. `wrangler d1 export --remote` is worse: an export blocks all other requests until it finishes.
