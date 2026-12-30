@@ -2,7 +2,7 @@ import { LISTED_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { checkDialable, formatPhone } from '../lib/phone';
 import { sessionFor } from '../voice/stub';
 import { accounts, dollars, type Account } from './accounts';
-import { ACTIVE, BLOCKED_REDIAL_MS, CallError, calls, type CallRow, type Outcome, type Question, type TranscriptLine } from './calls';
+import { ACTIVE, BLOCKED_REDIAL_MS, CallError, calls, type CallRow, type CallWaitState, type Outcome, type Question, type TranscriptLine } from './calls';
 import { callStore, creditMinutesLeft } from './call-store';
 import { callPrice, pricePerMinute } from './dialer';
 import { PROFILE_FIELDS, type Catalog } from './intake';
@@ -18,6 +18,12 @@ import { autoTopupOf } from './auto-topups';
  */
 
 const callingNumber = (row: CallRow) => row.ring_number ?? row.from_number;
+
+const callFinished = (row: Pick<CallRow, 'status' | 'answered_at' | 'ended_at' | 'error'> | CallWaitState, hasOutcome: boolean, at = Date.now()): boolean => {
+  const ended = !ACTIVE.includes(row.status);
+  const recapPending = ended && Boolean(row.answered_at) && !hasOutcome && !row.error && at - (row.ended_at ?? 0) < 60_000;
+  return ended && !recapPending;
+};
 
 /**
  * What the far end's SIP response to an unanswered call means for the next step: only a busy line
@@ -46,7 +52,7 @@ const NETWORK_BLOCKED = `the phone network blocked the call before it rang (its 
  * the business hanging up or call4me hanging up its side. Telnyx's hangup_source says which leg
  * ended it ('caller' is us on an outbound call); end_reason says why when it was us.
  */
-export function howItEnded(row: CallRow, transcript: TranscriptLine[]): string | null {
+export function howItEnded(row: CallRow, transcript: TranscriptLine[], hasThem = transcript.some((l) => l.role === 'them')): string | null {
   if (ACTIVE.includes(row.status)) return row.hangup_cause;
   if (!row.answered_at) return row.hangup_cause === 'network_blocked' ? NETWORK_BLOCKED : (UNANSWERED[row.sip_hangup_cause ?? ''] ?? row.hangup_cause);
   const them = row.direction === 'outbound' ? 'the business' : 'the caller';
@@ -58,7 +64,7 @@ export function howItEnded(row: CallRow, transcript: TranscriptLine[]): string |
   else if (row.hangup_source && row.hangup_source !== 'unknown') ended = `${them} hung up`;
   else ended = row.end_reason ? `call4me hung up: ${row.end_reason}` : `${them} hung up, or the line dropped (the carrier did not say which side)`;
   // An answered line that never carried a word from them is worth knowing before redialing.
-  if (!transcript.some((l) => l.role === 'them')) ended += `. No speech ever came through from ${them}'s side of the line`;
+  if (!hasThem) ended += `. No speech ever came through from ${them}'s side of the line`;
   return ended;
 }
 
@@ -89,14 +95,15 @@ async function talkMinutesLeft(env: Env, row: CallRow, now = Date.now()): Promis
 export function callView(row: CallRow, questions: Question[], callbacks: CallRow[] = [], creditMinutes: number | null = null) {
   const outcome = row.outcome ? (JSON.parse(row.outcome) as Outcome) : null;
   const transcript = row.transcript ? (JSON.parse(row.transcript) as TranscriptLine[]) : [];
+  const listedHasThem = (row as CallRow & { transcript_has_them?: boolean | number }).transcript_has_them;
+  const hasThem = listedHasThem === undefined ? transcript.some((l) => l.role === 'them') : Boolean(listedHasThem);
   // An answered call is finished once its recap is written (seconds after hangup), or if that failed.
-  const ended = !ACTIVE.includes(row.status);
-  const recapPending = ended && Boolean(row.answered_at) && !outcome && !row.error && Date.now() - (row.ended_at ?? 0) < 60_000;
+  const finished = callFinished(row, Boolean(outcome));
   const creditLeft = creditMinutes !== null && row.status === 'in_progress' && row.answered_at ? creditMinutes : Infinity;
   return {
     id: row.id,
     status: row.status,
-    finished: ended && !recapPending,
+    finished,
     direction: row.direction,
     business: row.business,
     number: formatPhone(row.to_number),
@@ -117,7 +124,7 @@ export function callView(row: CallRow, questions: Question[], callbacks: CallRow
     cost: dollars(row.cost_cents ?? 0),
     cost_cents: row.cost_cents ?? 0,
     hangup_cause: row.hangup_cause,
-    ended: howItEnded(row, transcript),
+    ended: howItEnded(row, transcript, hasThem),
     error: row.error,
     created_at: new Date(row.created_at).toISOString(),
     transcript: transcript.map((l) => `${l.role}: ${l.text}`),
@@ -142,14 +149,18 @@ export async function followCall(env: Env, accountId: string, id: string, waitSe
     if (!scheduled.call_id) return { scheduled, call: null };
     callId = scheduled.call_id;
   }
-  const deadline = Date.now() + waitSeconds * 1000;
-  let row = await db.forAccount(accountId, callId);
-  let qs = await db.questions(row.id);
-  const openAtStart = qs.filter((q) => !q.answer).length;
-  while (Date.now() < deadline && !callView(row, qs).finished && qs.filter((q) => !q.answer).length <= openAtStart) {
-    await new Promise((r) => setTimeout(r, 1500));
-    row = await db.forAccount(accountId, callId);
-    qs = await db.questions(row.id);
+  let { row, questions: qs } = await db.forAccountWithQuestions(accountId, callId);
+  if (waitSeconds > 0 && !callFinished(row, Boolean(row.outcome))) {
+    const deadline = Date.now() + waitSeconds * 1000;
+    const openAtStart = qs.filter((q) => !q.answer).length;
+    // Poll only the status and open-question count while waiting: the full row (with transcript and
+    // outcome JSON) is fetched once at the start and once after the wait ends, not every 1.5s.
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const state = await db.waitState(accountId, callId);
+      if (callFinished(state, Boolean(state.has_outcome)) || Number(state.open_questions) > openAtStart) break;
+    }
+    ({ row, questions: qs } = await db.forAccountWithQuestions(accountId, callId));
   }
   const creditMinutes = row.status === 'in_progress' && row.answered_at ? await talkMinutesLeft(env, row) : null;
   return { scheduled, call: callView(row, qs, await db.callbacksFor(row.id), creditMinutes) };

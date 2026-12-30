@@ -205,6 +205,16 @@ export interface Question {
   answered_at: number | null;
 }
 
+/** The few call columns followCall's wait loop needs, without loading the transcript or outcome. */
+export interface CallWaitState {
+  status: CallStatus;
+  answered_at: number | null;
+  ended_at: number | null;
+  error: string | null;
+  has_outcome: boolean | number;
+  open_questions: number;
+}
+
 export class CallError extends Error {
   constructor(
     message: string,
@@ -397,6 +407,39 @@ export function callStore(db: D1Database) {
       return row;
     },
 
+    /** forAccount and questions in one round trip: both callers read them together. */
+    async forAccountWithQuestions(accountId: string, id: string): Promise<{ row: CallRow; questions: Question[] }> {
+      const { results } = await db
+        .prepare(
+          `SELECT c.*, q.id AS q_id, q.question AS q_question, q.answer AS q_answer, q.asked_at AS q_asked_at, q.answered_at AS q_answered_at
+           FROM calls c LEFT JOIN call_questions q ON q.call_id = c.id
+           WHERE c.id = ? AND c.account_id = ? ORDER BY q.asked_at`,
+        )
+        .bind(id, accountId)
+        .all<CallRow & { q_id: string | null; q_question: string | null; q_answer: string | null; q_asked_at: number | null; q_answered_at: number | null }>();
+      if (!results.length) throw new CallError('no such call', 404);
+      const questions = results
+        .filter((r) => r.q_id !== null)
+        .map((r) => ({ id: r.q_id!, question: r.q_question!, answer: r.q_answer, asked_at: r.q_asked_at!, answered_at: r.q_answered_at }));
+      const row = { ...results[0] } as CallRow & Record<string, unknown>;
+      for (const key of ['q_id', 'q_question', 'q_answer', 'q_asked_at', 'q_answered_at']) delete row[key];
+      return { row: row as CallRow, questions };
+    },
+
+    /** Lightweight poll for followCall while a call is still active. */
+    async waitState(accountId: string, id: string): Promise<CallWaitState> {
+      const row = await db
+        .prepare(
+          `SELECT c.status, c.answered_at, c.ended_at, c.error, (c.outcome IS NOT NULL AND c.outcome <> '') AS has_outcome,
+             (SELECT COUNT(*) FROM call_questions q WHERE q.call_id = c.id AND q.answer IS NULL) AS open_questions
+           FROM calls c WHERE c.id = ? AND c.account_id = ?`,
+        )
+        .bind(id, accountId)
+        .first<CallWaitState>();
+      if (!row) throw new CallError('no such call', 404);
+      return row;
+    },
+
     byControlId(controlId: string): Promise<CallRow | null> {
       return db.prepare(`SELECT * FROM calls WHERE telnyx_call_control_id = ?`).bind(controlId).first<CallRow>();
     },
@@ -480,12 +523,19 @@ export function callStore(db: D1Database) {
       return results;
     },
 
-    /** The account's calls, newest first; with olderThan, only the ones placed before that call. */
-    async list(accountId: string, limit = 20, olderThan?: Pick<CallRow, 'id' | 'created_at'>): Promise<CallRow[]> {
+    /**
+     * The account's calls, newest first; with olderThan, only the ones placed before that call.
+     * List views never return a transcript, so the query leaves it (and the brief) in Postgres and
+     * only asks whether the other side ever spoke, which howItEnded needs.
+     */
+    async list(accountId: string, limit = 20, olderThan?: Pick<CallRow, 'id' | 'created_at'>): Promise<(CallRow & { transcript_has_them: boolean | number })[]> {
+      const columns = `id, account_id, direction, to_number, from_number, ring_number, business, goal, status, answered_at, ended_at,
+        billed_seconds, cost_cents, outcome, hangup_cause, sip_hangup_cause, hangup_source, end_reason, error, callback_for, zdr, purged_at, created_at,
+        (instr(COALESCE(transcript, ''), '"role":"them"') > 0) AS transcript_has_them`;
       const { results } = await (olderThan
-        ? db.prepare(`SELECT * FROM calls WHERE account_id = ? AND (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?`).bind(accountId, olderThan.created_at, olderThan.id, limit)
-        : db.prepare(`SELECT * FROM calls WHERE account_id = ? ORDER BY created_at DESC, id DESC LIMIT ?`).bind(accountId, limit)
-      ).all<CallRow>();
+        ? db.prepare(`SELECT ${columns} FROM calls WHERE account_id = ? AND (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?`).bind(accountId, olderThan.created_at, olderThan.id, limit)
+        : db.prepare(`SELECT ${columns} FROM calls WHERE account_id = ? ORDER BY created_at DESC, id DESC LIMIT ?`).bind(accountId, limit)
+      ).all<CallRow & { transcript_has_them: boolean | number }>();
       return results;
     },
 
