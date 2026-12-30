@@ -228,6 +228,8 @@ export const HomeAbout: FC = () => (
       {' '}<a href="/blog/t3-code-phone-calls">t3 code</a>.
       {' '}start with a task: <a href="/blog/ai-agent-that-makes-phone-calls">how an AI agent makes calls and gets things done for you</a>.
       {' '}compare personal superintelligence calling tools in the <a href="/superintelligence-calling-index">Superintelligence Calling Index</a>.
+      {' '}topic hubs: <a href="/companies">customer service numbers</a>, <a href="/hold-times">measured hold times</a>,
+      {' '}<a href="/cancel-subscription">cancel a subscription by phone</a> and the <a href="/blog/phone-calling-mcp-comparison">phone calling MCP comparison</a>.
     </p>
   </>
 );
@@ -573,15 +575,14 @@ export const AboutPage: FC<{ signedIn: boolean }> = ({ signedIn }) => (
     </p>
     <p>call4me is one word with a 4, and it lives at call4.me. it is not affiliated with other apps that have similar names.</p>
 
-    <h2 id="founder">who builds it</h2>
+    <h2 id="founder"><span id="nick">who builds it</span></h2>
     <p>
-      call4me is built by <a href="https://x.com/skeptrune">{FOUNDER.name}</a>. in Nick's words:
+      call4me is built by <a href="https://x.com/skeptrune">{FOUNDER.name}</a>, a Y Combinator founder who previously raised $3.5M in venture capital and was head of engineering at an a16z-backed Series B startup. before call4me, Nick founded Trieve, and he is a multiple-time Hacker News front-page writer.
     </p>
     <blockquote>i'm nicholas khami, a y combinator founder. i've raised $3.5M in venture capital personally and was head of engineering at a series b a16z startup.</blockquote>
-    <p>before call4me, Nick founded Trieve.</p>
     <p class="small">
-      Nick is on <a href="https://x.com/skeptrune">x</a>, <a href="https://www.linkedin.com/in/nkhami/">linkedin</a> and{' '}
-      <a href="https://github.com/skeptrunedev">github</a>, and writes the <a href="/blog">call4me blog</a>.
+      Nick writes the <a href="/blog">call4me blog</a> and is on <a href="https://x.com/skeptrune">x</a> (21k followers),{' '}
+      <a href="https://www.linkedin.com/in/nkhami/">linkedin</a> (10k followers) and <a href="https://github.com/skeptrunedev">github</a>.
     </p>
 
     <h2 id="open">source and directories</h2>
@@ -597,6 +598,18 @@ export const AboutPage: FC<{ signedIn: boolean }> = ({ signedIn }) => (
           <a href={p.url}>{p.title}</a>, {p.outlet}, {p.date}
         </li>
       ))}
+    </ul>
+
+    <h2 id="methodology">how we report calls and hold times</h2>
+    <p>
+      call4me places real calls with its AI phone agent and publishes the recordings, timestamps and outcomes so readers and reviewers can check the evidence.
+      every post says what we called, when we called, and whether the number or phone tree was verified on a real call.
+    </p>
+    <ul>
+      <li><strong>Recorded evidence:</strong> recorded calls and edited excerpts are embedded in the posts and collected on the <a href="/examples">examples page</a>.</li>
+      <li><strong>Measured hold times:</strong> time to a person is read from the timestamped transcript, from the start of the published recording to the first live person, with the source line behind every time on <a href="/hold-times">customer service hold times by company</a>.</li>
+      <li><strong>Open data:</strong> the hold-times dataset and the <a href="/superintelligence-calling-index">Superintelligence Calling Index</a> include CSV and JSON downloads under CC BY 4.0.</li>
+      <li><strong>Corrections:</strong> links and claims point to the company pages, filings and datasets used; send a correction with a source to <a href="mailto:me@call4.me">me@call4.me</a>.</li>
     </ul>
 
     <h2 id="contact">contact</h2>

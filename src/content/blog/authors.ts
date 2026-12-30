@@ -20,7 +20,7 @@ export const AUTHORS: Record<string, Author> = {
     handle: '@skeptrune',
     url: 'https://x.com/skeptrune',
     avatar: '/static/nick.jpg',
-    bio: 'founder of call4me, the phone for your AI agent. a y combinator founder who has raised $3.5M in venture capital and was head of engineering at a series b a16z startup. previously founded Trieve. email me@call4.me.',
+    bio: 'founder of call4me, the phone for your AI agent. a y combinator founder who previously raised $3.5M in venture capital and was head of engineering at an a16z-backed series B startup. previously founded Trieve. multiple-time Hacker News front-page writer. 21k followers on X and 10k on LinkedIn. email me@call4.me.',
     jobTitle: 'founder, call4me',
     sameAs: ['https://x.com/skeptrune', 'https://www.linkedin.com/in/nkhami/', 'https://github.com/skeptrunedev'],
   },

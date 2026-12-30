@@ -3,7 +3,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/": {
     "html": "/__pages/8a5edab282632443.html",
     "markdown": "/__pages/8a5edab282632443.md",
-    "tokens": 3664
+    "tokens": 3735
   },
   "/examples": {
     "html": "/__pages/1a130cabaa8a47b0.html",
@@ -133,7 +133,7 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/about": {
     "html": "/__pages/979bddc4a8caafdd.html",
     "markdown": "/__pages/979bddc4a8caafdd.md",
-    "tokens": 487
+    "tokens": 805
   },
   "/pricing": {
     "html": "/__pages/7394a2bb766646ca.html",
@@ -148,117 +148,117 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog": {
     "html": "/__pages/8caafe4386f95803.html",
     "markdown": "/__pages/8caafe4386f95803.md",
-    "tokens": 1925
+    "tokens": 2245
   },
   "/blog?page=2": {
     "html": "/__pages/0f0b1f7a021f2fa1.html",
     "markdown": "/__pages/0f0b1f7a021f2fa1.md",
-    "tokens": 2294
+    "tokens": 2614
   },
   "/blog?page=3": {
     "html": "/__pages/5d684d96eff29b6f.html",
     "markdown": "/__pages/5d684d96eff29b6f.md",
-    "tokens": 2542
+    "tokens": 2862
   },
   "/blog?page=4": {
     "html": "/__pages/c811387f89d4ec8d.html",
     "markdown": "/__pages/c811387f89d4ec8d.md",
-    "tokens": 2215
+    "tokens": 2535
   },
   "/blog?page=5": {
     "html": "/__pages/6250350dd420f994.html",
     "markdown": "/__pages/6250350dd420f994.md",
-    "tokens": 2171
+    "tokens": 2491
   },
   "/blog?page=6": {
     "html": "/__pages/8686aa3e95f6ad2e.html",
     "markdown": "/__pages/8686aa3e95f6ad2e.md",
-    "tokens": 2125
+    "tokens": 2445
   },
   "/blog?page=7": {
     "html": "/__pages/cee589bf74b1aae3.html",
     "markdown": "/__pages/cee589bf74b1aae3.md",
-    "tokens": 2185
+    "tokens": 2505
   },
   "/blog?page=8": {
     "html": "/__pages/4b966dd372686e87.html",
     "markdown": "/__pages/4b966dd372686e87.md",
-    "tokens": 2269
+    "tokens": 2589
   },
   "/blog?page=9": {
     "html": "/__pages/f52d36eef4f69053.html",
     "markdown": "/__pages/f52d36eef4f69053.md",
-    "tokens": 2007
+    "tokens": 2327
   },
   "/blog?page=10": {
     "html": "/__pages/5f1205fb34b8d1b0.html",
     "markdown": "/__pages/5f1205fb34b8d1b0.md",
-    "tokens": 2136
+    "tokens": 2456
   },
   "/blog?page=11": {
     "html": "/__pages/87f5326c1f6fb37d.html",
     "markdown": "/__pages/87f5326c1f6fb37d.md",
-    "tokens": 2119
+    "tokens": 2439
   },
   "/blog?page=12": {
     "html": "/__pages/bc2a4f64b3070cee.html",
     "markdown": "/__pages/bc2a4f64b3070cee.md",
-    "tokens": 2300
+    "tokens": 2620
   },
   "/blog?page=13": {
     "html": "/__pages/bb152f4013a0c3c7.html",
     "markdown": "/__pages/bb152f4013a0c3c7.md",
-    "tokens": 2196
+    "tokens": 2516
   },
   "/blog?page=14": {
     "html": "/__pages/4ab1c8245737bad9.html",
     "markdown": "/__pages/4ab1c8245737bad9.md",
-    "tokens": 2099
+    "tokens": 2419
   },
   "/blog?page=15": {
     "html": "/__pages/812ea472621cede4.html",
     "markdown": "/__pages/812ea472621cede4.md",
-    "tokens": 1853
+    "tokens": 2173
   },
   "/blog?page=16": {
     "html": "/__pages/4041688d0fbb916d.html",
     "markdown": "/__pages/4041688d0fbb916d.md",
-    "tokens": 2072
+    "tokens": 2392
   },
   "/blog?page=17": {
     "html": "/__pages/bb19693a4c4cba66.html",
     "markdown": "/__pages/bb19693a4c4cba66.md",
-    "tokens": 1895
+    "tokens": 2215
   },
   "/blog?page=18": {
     "html": "/__pages/ccf83eb6730467b6.html",
     "markdown": "/__pages/ccf83eb6730467b6.md",
-    "tokens": 1757
+    "tokens": 2077
   },
   "/blog?page=19": {
     "html": "/__pages/bcb642deee219a0c.html",
     "markdown": "/__pages/bcb642deee219a0c.md",
-    "tokens": 1799
+    "tokens": 2119
   },
   "/blog?page=20": {
     "html": "/__pages/cdbb74b6d785b988.html",
     "markdown": "/__pages/cdbb74b6d785b988.md",
-    "tokens": 1923
+    "tokens": 2243
   },
   "/blog?page=21": {
     "html": "/__pages/a483033cd4a02de8.html",
     "markdown": "/__pages/a483033cd4a02de8.md",
-    "tokens": 1867
+    "tokens": 2187
   },
   "/blog?page=22": {
     "html": "/__pages/2f13e0b1f5c7c0de.html",
     "markdown": "/__pages/2f13e0b1f5c7c0de.md",
-    "tokens": 2030
+    "tokens": 2350
   },
   "/blog?page=23": {
     "html": "/__pages/9132ed30ec0aded4.html",
     "markdown": "/__pages/9132ed30ec0aded4.md",
-    "tokens": 1757
+    "tokens": 2077
   },
   "/blog/archive": {
     "html": "/__pages/555fc3431f69699a.html",
@@ -268,1371 +268,1371 @@ export const STATIC_PAGES: Record<string, { html: string; markdown: string; toke
   "/blog/characterquilt-executive-dinner-venues": {
     "html": "/__pages/7fbb864de60fdcd5.html",
     "markdown": "/__pages/7fbb864de60fdcd5.md",
-    "tokens": 2407
+    "tokens": 2501
   },
   "/blog/soma-insurance-agency-back-office-calls": {
     "html": "/__pages/551fc9056742bdc9.html",
     "markdown": "/__pages/551fc9056742bdc9.md",
-    "tokens": 2547
+    "tokens": 2642
   },
   "/blog/morph-freight-procurement-calls": {
     "html": "/__pages/250aa27242a5be95.html",
     "markdown": "/__pages/250aa27242a5be95.md",
-    "tokens": 2515
+    "tokens": 2610
   },
   "/blog/acacio-executive-assistant-calls": {
     "html": "/__pages/b88c2860eeed404b.html",
     "markdown": "/__pages/b88c2860eeed404b.md",
-    "tokens": 2136
+    "tokens": 2231
   },
   "/blog/rodrigo-photo-shoot-coordination": {
     "html": "/__pages/9aa6e628e6b2ce4f.html",
     "markdown": "/__pages/9aa6e628e6b2ce4f.md",
-    "tokens": 2237
+    "tokens": 2332
   },
   "/blog/richard-dumelle-lease-amendment-calls": {
     "html": "/__pages/9e0c0f07cb18d2ad.html",
     "markdown": "/__pages/9e0c0f07cb18d2ad.md",
-    "tokens": 1719
+    "tokens": 1814
   },
   "/blog/walmart-rosemere": {
     "html": "/__pages/4e7811cb06ccf245.html",
     "markdown": "/__pages/4e7811cb06ccf245.md",
-    "tokens": 2216
+    "tokens": 2311
   },
   "/blog/walmart-blainville": {
     "html": "/__pages/d7d8626fe79c7392.html",
     "markdown": "/__pages/d7d8626fe79c7392.md",
-    "tokens": 2254
+    "tokens": 2349
   },
   "/blog/best-buy-rosemere": {
     "html": "/__pages/b996992e766f8197.html",
     "markdown": "/__pages/b996992e766f8197.md",
-    "tokens": 2157
+    "tokens": 2252
   },
   "/blog/costco-saint-jerome": {
     "html": "/__pages/c7837d475dd72de9.html",
     "markdown": "/__pages/c7837d475dd72de9.md",
-    "tokens": 3045
+    "tokens": 3139
   },
   "/blog/used-tires-toronto-mississauga": {
     "html": "/__pages/50135b6551ef627d.html",
     "markdown": "/__pages/50135b6551ef627d.md",
-    "tokens": 3477
+    "tokens": 3571
   },
   "/blog/monthly-parking-san-francisco": {
     "html": "/__pages/f55fe1c58bbbe701.html",
     "markdown": "/__pages/f55fe1c58bbbe701.md",
-    "tokens": 2447
+    "tokens": 2542
   },
   "/blog/urgent-care-san-francisco": {
     "html": "/__pages/972bf60a56cc9047.html",
     "markdown": "/__pages/972bf60a56cc9047.md",
-    "tokens": 2930
+    "tokens": 3025
   },
   "/blog/private-dining-nyc": {
     "html": "/__pages/a58da86269dde8bb.html",
     "markdown": "/__pages/a58da86269dde8bb.md",
-    "tokens": 2788
+    "tokens": 2883
   },
   "/blog/private-dining-london": {
     "html": "/__pages/737b869eb0088b8b.html",
     "markdown": "/__pages/737b869eb0088b8b.md",
-    "tokens": 2647
+    "tokens": 2742
   },
   "/blog/private-dining-houston": {
     "html": "/__pages/5d146348cff22288.html",
     "markdown": "/__pages/5d146348cff22288.md",
-    "tokens": 2991
+    "tokens": 3085
   },
   "/blog/private-dining-san-francisco": {
     "html": "/__pages/d7e90d694ca0c5e4.html",
     "markdown": "/__pages/d7e90d694ca0c5e4.md",
-    "tokens": 2949
+    "tokens": 3043
   },
   "/blog/emergency-dentist-south-florida": {
     "html": "/__pages/526bdce6f4374676.html",
     "markdown": "/__pages/526bdce6f4374676.md",
-    "tokens": 3872
+    "tokens": 3967
   },
   "/blog/iberia-telefono-atencion-al-cliente": {
     "html": "/__pages/1072943de9284411.html",
     "markdown": "/__pages/1072943de9284411.md",
-    "tokens": 3131
+    "tokens": 3226
   },
   "/blog/instinct-google-sheet-custom-integrations": {
     "html": "/__pages/633242c07fca342c.html",
     "markdown": "/__pages/633242c07fca342c.md",
-    "tokens": 3858
+    "tokens": 4070
   },
   "/blog/firewood-delivery-truckee": {
     "html": "/__pages/2891b06489407d01.html",
     "markdown": "/__pages/2891b06489407d01.md",
-    "tokens": 8290
+    "tokens": 8385
   },
   "/blog/firewood-delivery-wayzata-orono": {
     "html": "/__pages/97728f213dfdb0fb.html",
     "markdown": "/__pages/97728f213dfdb0fb.md",
-    "tokens": 9709
+    "tokens": 9804
   },
   "/blog/how-much-is-a-cord-of-firewood": {
     "html": "/__pages/72e87cbbeaeb047b.html",
     "markdown": "/__pages/72e87cbbeaeb047b.md",
-    "tokens": 9533
+    "tokens": 9628
   },
   "/blog/snow-removal-wayzata-orono": {
     "html": "/__pages/03933c2a02107268.html",
     "markdown": "/__pages/03933c2a02107268.md",
-    "tokens": 9034
+    "tokens": 9128
   },
   "/blog/snow-removal-truckee": {
     "html": "/__pages/a0b8ef1fbf7b1e9f.html",
     "markdown": "/__pages/a0b8ef1fbf7b1e9f.md",
-    "tokens": 9630
+    "tokens": 9725
   },
   "/blog/snow-removal-wellesley-ma": {
     "html": "/__pages/b7c9c86f7e74569d.html",
     "markdown": "/__pages/b7c9c86f7e74569d.md",
-    "tokens": 7954
+    "tokens": 8048
   },
   "/blog/firewood-delivery-wellesley-ma": {
     "html": "/__pages/e9a7fba8890c512f.html",
     "markdown": "/__pages/e9a7fba8890c512f.md",
-    "tokens": 8614
+    "tokens": 8709
   },
   "/blog/face-cord-vs-full-cord": {
     "html": "/__pages/fb6a376f25a28039.html",
     "markdown": "/__pages/fb6a376f25a28039.md",
-    "tokens": 10535
+    "tokens": 10629
   },
   "/blog/fix-an-order-or-delivery-by-phone": {
     "html": "/__pages/f61aa29aa55e54a9.html",
     "markdown": "/__pages/f61aa29aa55e54a9.md",
-    "tokens": 9783
+    "tokens": 9877
   },
   "/blog/late-checkout-early-check-in": {
     "html": "/__pages/3fa2de3079418250.html",
     "markdown": "/__pages/3fa2de3079418250.md",
-    "tokens": 7759
+    "tokens": 7854
   },
   "/blog/needoh-in-stock": {
     "html": "/__pages/8df7edccfa7ab0c1.html",
     "markdown": "/__pages/8df7edccfa7ab0c1.md",
-    "tokens": 6472
+    "tokens": 6566
   },
   "/blog/check-store-stock-in-japan": {
     "html": "/__pages/058cae80884861ab.html",
     "markdown": "/__pages/058cae80884861ab.md",
-    "tokens": 9546
+    "tokens": 9640
   },
   "/blog/ask-a-store-to-hold-an-item": {
     "html": "/__pages/9229a7b23056de7b.html",
     "markdown": "/__pages/9229a7b23056de7b.md",
-    "tokens": 6404
+    "tokens": 6499
   },
   "/blog/pokemon-30th-anniversary-cards-in-stock": {
     "html": "/__pages/455393a9ca1af16a.html",
     "markdown": "/__pages/455393a9ca1af16a.md",
-    "tokens": 7004
+    "tokens": 7098
   },
   "/blog/ps5-in-stock-near-me": {
     "html": "/__pages/6d59456b370471f7.html",
     "markdown": "/__pages/6d59456b370471f7.md",
-    "tokens": 7589
+    "tokens": 7684
   },
   "/blog/how-far-in-advance-to-order-catering": {
     "html": "/__pages/dc826468df108ca7.html",
     "markdown": "/__pages/dc826468df108ca7.md",
-    "tokens": 8079
+    "tokens": 8173
   },
   "/blog/call-a-store-to-check-stock": {
     "html": "/__pages/bd172c38cf8ad0a3.html",
     "markdown": "/__pages/bd172c38cf8ad0a3.md",
-    "tokens": 9313
+    "tokens": 9407
   },
   "/blog/iphone-duo-in-stock": {
     "html": "/__pages/05985595b7754249.html",
     "markdown": "/__pages/05985595b7754249.md",
-    "tokens": 7794
+    "tokens": 7889
   },
   "/blog/winter-tire-prices": {
     "html": "/__pages/89e3ef237de9ec58.html",
     "markdown": "/__pages/89e3ef237de9ec58.md",
-    "tokens": 7274
+    "tokens": 7369
   },
   "/blog/frontier-airlines-refund": {
     "html": "/__pages/3ac1ee515eb5a0f7.html",
     "markdown": "/__pages/3ac1ee515eb5a0f7.md",
-    "tokens": 7495
+    "tokens": 7590
   },
   "/blog/out-the-door-price": {
     "html": "/__pages/9e2840a343977310.html",
     "markdown": "/__pages/9e2840a343977310.md",
-    "tokens": 8325
+    "tokens": 8420
   },
   "/blog/extend-a-rental-car": {
     "html": "/__pages/f9e875e9fda2e67b.html",
     "markdown": "/__pages/f9e875e9fda2e67b.md",
-    "tokens": 8938
+    "tokens": 9033
   },
   "/blog/gpt-live-1-1-upgrade": {
     "html": "/__pages/aa53374796bdd8ea.html",
     "markdown": "/__pages/aa53374796bdd8ea.md",
-    "tokens": 2790
+    "tokens": 2885
   },
   "/blog/mediacom-customer-service-number": {
     "html": "/__pages/5f37898813236fe9.html",
     "markdown": "/__pages/5f37898813236fe9.md",
-    "tokens": 3593
+    "tokens": 3795
   },
   "/blog/straight-talk-customer-service-number": {
     "html": "/__pages/8e7f8b177914711e.html",
     "markdown": "/__pages/8e7f8b177914711e.md",
-    "tokens": 3044
+    "tokens": 3246
   },
   "/blog/vivid-seats-customer-service-number": {
     "html": "/__pages/a41c86d1bf8476c8.html",
     "markdown": "/__pages/a41c86d1bf8476c8.md",
-    "tokens": 3061
+    "tokens": 3262
   },
   "/blog/united-airlines-customer-service-number": {
     "html": "/__pages/94971fb4c1a55388.html",
     "markdown": "/__pages/94971fb4c1a55388.md",
-    "tokens": 3392
+    "tokens": 3594
   },
   "/blog/chase-credit-card-customer-service-number": {
     "html": "/__pages/6d40fb98f318a4d4.html",
     "markdown": "/__pages/6d40fb98f318a4d4.md",
-    "tokens": 3223
+    "tokens": 3425
   },
   "/blog/devin-phone-calls": {
     "html": "/__pages/1f7ea444b6c8ff50.html",
     "markdown": "/__pages/1f7ea444b6c8ff50.md",
-    "tokens": 4189
+    "tokens": 4400
   },
   "/blog/best-buy-customer-service-number": {
     "html": "/__pages/e0fe2662ad1805ba.html",
     "markdown": "/__pages/e0fe2662ad1805ba.md",
-    "tokens": 3372
+    "tokens": 3574
   },
   "/blog/enterprise-customer-service-number": {
     "html": "/__pages/bb97ccc609646727.html",
     "markdown": "/__pages/bb97ccc609646727.md",
-    "tokens": 3653
+    "tokens": 3854
   },
   "/blog/stubhub-customer-service-number": {
     "html": "/__pages/115dc7ed057d6429.html",
     "markdown": "/__pages/115dc7ed057d6429.md",
-    "tokens": 2817
+    "tokens": 3019
   },
   "/blog/monkeybrains-customer-service-number": {
     "html": "/__pages/57b6ae779ce46540.html",
     "markdown": "/__pages/57b6ae779ce46540.md",
-    "tokens": 2708
+    "tokens": 2910
   },
   "/blog/sfpl-main-library-phone-number": {
     "html": "/__pages/2a61c8872e0b67bf.html",
     "markdown": "/__pages/2a61c8872e0b67bf.md",
-    "tokens": 2413
+    "tokens": 2614
   },
   "/blog/booking-com-customer-service-number": {
     "html": "/__pages/2a784f6bea54241d.html",
     "markdown": "/__pages/2a784f6bea54241d.md",
-    "tokens": 4694
+    "tokens": 4896
   },
   "/blog/uber-eats-customer-service-number": {
     "html": "/__pages/82fa56011ab9fbce.html",
     "markdown": "/__pages/82fa56011ab9fbce.md",
-    "tokens": 5746
+    "tokens": 5947
   },
   "/blog/roku-customer-service-number": {
     "html": "/__pages/fd01b2a173eb551f.html",
     "markdown": "/__pages/fd01b2a173eb551f.md",
-    "tokens": 5584
+    "tokens": 5786
   },
   "/blog/ticketmaster-customer-service-number": {
     "html": "/__pages/18bbc469ba31f4a5.html",
     "markdown": "/__pages/18bbc469ba31f4a5.md",
-    "tokens": 6253
+    "tokens": 6454
   },
   "/blog/netflix-customer-service-number": {
     "html": "/__pages/dc6c63a0647d9e6c.html",
     "markdown": "/__pages/dc6c63a0647d9e6c.md",
-    "tokens": 5385
+    "tokens": 5581
   },
   "/blog/how-to-negotiate-a-hospital-bill": {
     "html": "/__pages/b88beca37c93cea2.html",
     "markdown": "/__pages/b88beca37c93cea2.md",
-    "tokens": 12426
+    "tokens": 12621
   },
   "/blog/how-to-lower-spectrum-bill": {
     "html": "/__pages/3757bfbc7bfb1d6a.html",
     "markdown": "/__pages/3757bfbc7bfb1d6a.md",
-    "tokens": 3157
+    "tokens": 3352
   },
   "/blog/how-to-lower-verizon-bill": {
     "html": "/__pages/6d3278a6117e42d5.html",
     "markdown": "/__pages/6d3278a6117e42d5.md",
-    "tokens": 3844
+    "tokens": 4039
   },
   "/blog/how-to-lower-xfinity-bill": {
     "html": "/__pages/3e87e3ae29ee9e41.html",
     "markdown": "/__pages/3e87e3ae29ee9e41.md",
-    "tokens": 5910
+    "tokens": 6106
   },
   "/blog/how-to-lower-att-bill": {
     "html": "/__pages/ba7ae6d76a630486.html",
     "markdown": "/__pages/ba7ae6d76a630486.md",
-    "tokens": 4537
+    "tokens": 4733
   },
   "/blog/how-to-lower-directv-bill": {
     "html": "/__pages/0b3cdc5fd14536d3.html",
     "markdown": "/__pages/0b3cdc5fd14536d3.md",
-    "tokens": 4072
+    "tokens": 4268
   },
   "/blog/costco-return-policy": {
     "html": "/__pages/c869c2262ed0adcb.html",
     "markdown": "/__pages/c869c2262ed0adcb.md",
-    "tokens": 6180
+    "tokens": 6382
   },
   "/blog/best-buy-return-policy": {
     "html": "/__pages/bc0a2254204b3439.html",
     "markdown": "/__pages/bc0a2254204b3439.md",
-    "tokens": 6739
+    "tokens": 6940
   },
   "/blog/how-to-dispute-a-charge": {
     "html": "/__pages/b68e60a4c403ef68.html",
     "markdown": "/__pages/b68e60a4c403ef68.md",
-    "tokens": 4660
+    "tokens": 4755
   },
   "/blog/chase-dispute-charge": {
     "html": "/__pages/07e3773a42bc4215.html",
     "markdown": "/__pages/07e3773a42bc4215.md",
-    "tokens": 5058
+    "tokens": 5259
   },
   "/blog/discover-dispute-charge": {
     "html": "/__pages/05ce3ce54c06968a.html",
     "markdown": "/__pages/05ce3ce54c06968a.md",
-    "tokens": 4744
+    "tokens": 4945
   },
   "/blog/capital-one-dispute-charge": {
     "html": "/__pages/13369443550ec4d1.html",
     "markdown": "/__pages/13369443550ec4d1.md",
-    "tokens": 4961
+    "tokens": 5162
   },
   "/blog/pnc-dispute-charge": {
     "html": "/__pages/87106f62ee87bf38.html",
     "markdown": "/__pages/87106f62ee87bf38.md",
-    "tokens": 4727
+    "tokens": 4928
   },
   "/blog/wells-fargo-dispute-charge": {
     "html": "/__pages/4cc7813ba81080b2.html",
     "markdown": "/__pages/4cc7813ba81080b2.md",
-    "tokens": 5561
+    "tokens": 5763
   },
   "/blog/alaska-airlines-customer-service": {
     "html": "/__pages/5abc3a773d2970a4.html",
     "markdown": "/__pages/5abc3a773d2970a4.md",
-    "tokens": 6259
+    "tokens": 6461
   },
   "/blog/chime-customer-service-number": {
     "html": "/__pages/f8a85f06f342ef96.html",
     "markdown": "/__pages/f8a85f06f342ef96.md",
-    "tokens": 5133
+    "tokens": 5334
   },
   "/blog/coinbase-customer-service-number": {
     "html": "/__pages/4eeefd0b698f25c8.html",
     "markdown": "/__pages/4eeefd0b698f25c8.md",
-    "tokens": 2930
+    "tokens": 3131
   },
   "/blog/instacart-customer-service-number": {
     "html": "/__pages/5cba68eafa16e436.html",
     "markdown": "/__pages/5cba68eafa16e436.md",
-    "tokens": 4916
+    "tokens": 5117
   },
   "/blog/lyft-customer-service-number": {
     "html": "/__pages/6630584635f01c15.html",
     "markdown": "/__pages/6630584635f01c15.md",
-    "tokens": 3123
+    "tokens": 3325
   },
   "/blog/uber-customer-service-number": {
     "html": "/__pages/6fa0d71023f29e00.html",
     "markdown": "/__pages/6fa0d71023f29e00.md",
-    "tokens": 3909
+    "tokens": 4110
   },
   "/blog/dell-customer-service-number": {
     "html": "/__pages/bfb05298120f7769.html",
     "markdown": "/__pages/bfb05298120f7769.md",
-    "tokens": 7478
+    "tokens": 7680
   },
   "/blog/victorias-secret-georgetown": {
     "html": "/__pages/d529bbf9b8194852.html",
     "markdown": "/__pages/d529bbf9b8194852.md",
-    "tokens": 3641
+    "tokens": 3736
   },
   "/blog/fresh-blades-barbershop-divisadero": {
     "html": "/__pages/c4fbb24653a521ec.html",
     "markdown": "/__pages/c4fbb24653a521ec.md",
-    "tokens": 2933
+    "tokens": 3028
   },
   "/blog/springhill-suites-phoenix-gilbert": {
     "html": "/__pages/fe34eb384046f4e2.html",
     "markdown": "/__pages/fe34eb384046f4e2.md",
-    "tokens": 3638
+    "tokens": 3733
   },
   "/blog/blue-shield-of-california-dental-phone-number": {
     "html": "/__pages/b2f0afd4b2393e26.html",
     "markdown": "/__pages/b2f0afd4b2393e26.md",
-    "tokens": 6079
+    "tokens": 6281
   },
   "/blog/skip-hire-abingdon": {
     "html": "/__pages/8acc4df725e4b7bc.html",
     "markdown": "/__pages/8acc4df725e4b7bc.md",
-    "tokens": 9047
+    "tokens": 9141
   },
   "/blog/farmacia-luma-viejo-san-juan": {
     "html": "/__pages/90df2a140a62879c.html",
     "markdown": "/__pages/90df2a140a62879c.md",
-    "tokens": 3761
+    "tokens": 3856
   },
   "/blog/colonoscopy-screening-san-juan": {
     "html": "/__pages/7ee18e2ddb9bfc62.html",
     "markdown": "/__pages/7ee18e2ddb9bfc62.md",
-    "tokens": 4922
+    "tokens": 5016
   },
   "/blog/fort-leonard-wood-dental-clinic": {
     "html": "/__pages/194c19a5cbceb064.html",
     "markdown": "/__pages/194c19a5cbceb064.md",
-    "tokens": 4818
+    "tokens": 5020
   },
   "/blog/san-francisco-oral-surgeon-consultation": {
     "html": "/__pages/2d8cd4e1f08c5cb5.html",
     "markdown": "/__pages/2d8cd4e1f08c5cb5.md",
-    "tokens": 4209
+    "tokens": 4304
   },
   "/blog/global-blue-customer-service-number": {
     "html": "/__pages/467e523e914349f5.html",
     "markdown": "/__pages/467e523e914349f5.md",
-    "tokens": 3603
+    "tokens": 3804
   },
   "/blog/mount-sinai-doctors-phone-number": {
     "html": "/__pages/98ecb1a0ba10cff1.html",
     "markdown": "/__pages/98ecb1a0ba10cff1.md",
-    "tokens": 7993
+    "tokens": 8194
   },
   "/blog/piedmont-natural-gas-customer-service": {
     "html": "/__pages/588950046a3fe657.html",
     "markdown": "/__pages/588950046a3fe657.md",
-    "tokens": 7142
+    "tokens": 7344
   },
   "/blog/ny-tolls-by-mail-phone-number": {
     "html": "/__pages/a8664b000f45fe7c.html",
     "markdown": "/__pages/a8664b000f45fe7c.md",
-    "tokens": 8443
+    "tokens": 8644
   },
   "/blog/sabates-eye-centers-pediatric-eye-exam": {
     "html": "/__pages/3b0f0669bd87d41e.html",
     "markdown": "/__pages/3b0f0669bd87d41e.md",
-    "tokens": 7889
+    "tokens": 7984
   },
   "/blog/afternic-domain-broker-phone-number": {
     "html": "/__pages/c2e8c3bc3d67843c.html",
     "markdown": "/__pages/c2e8c3bc3d67843c.md",
-    "tokens": 5025
+    "tokens": 5226
   },
   "/blog/maggy-maid-sacramento": {
     "html": "/__pages/881bff9e1e56ccbf.html",
     "markdown": "/__pages/881bff9e1e56ccbf.md",
-    "tokens": 6299
+    "tokens": 6393
   },
   "/blog/sev-skin-sacramento": {
     "html": "/__pages/51a4bd71d15b8409.html",
     "markdown": "/__pages/51a4bd71d15b8409.md",
-    "tokens": 3351
+    "tokens": 3445
   },
   "/blog/phoenician-golf-club-tee-times": {
     "html": "/__pages/c6e3cafe94b23c80.html",
     "markdown": "/__pages/c6e3cafe94b23c80.md",
-    "tokens": 6201
+    "tokens": 6296
   },
   "/blog/serviceontario-phone-number": {
     "html": "/__pages/7b938f86bd1624d9.html",
     "markdown": "/__pages/7b938f86bd1624d9.md",
-    "tokens": 10513
+    "tokens": 10714
   },
   "/blog/vanguard-customer-service-number": {
     "html": "/__pages/289676c2dc391673.html",
     "markdown": "/__pages/289676c2dc391673.md",
-    "tokens": 5632
+    "tokens": 5833
   },
   "/blog/americas-tire-fremont": {
     "html": "/__pages/a244f81352eb61fc.html",
     "markdown": "/__pages/a244f81352eb61fc.md",
-    "tokens": 2543
+    "tokens": 2638
   },
   "/blog/posada-real-los-condestables": {
     "html": "/__pages/cb8eb43c3b5c9aab.html",
     "markdown": "/__pages/cb8eb43c3b5c9aab.md",
-    "tokens": 5640
+    "tokens": 5735
   },
   "/blog/ugly-baby-brooklyn-reservations": {
     "html": "/__pages/18af9e6d7e13dee6.html",
     "markdown": "/__pages/18af9e6d7e13dee6.md",
-    "tokens": 3163
+    "tokens": 3258
   },
   "/blog/lincoln-urgent-care": {
     "html": "/__pages/9379f6ba5a43af91.html",
     "markdown": "/__pages/9379f6ba5a43af91.md",
-    "tokens": 3105
+    "tokens": 3199
   },
   "/blog/samsung-oven-door-glass-repair-sacramento": {
     "html": "/__pages/4dddb6dfe5e4c86b.html",
     "markdown": "/__pages/4dddb6dfe5e4c86b.md",
-    "tokens": 3618
+    "tokens": 3713
   },
   "/blog/zan-atelier-chicago-alterations": {
     "html": "/__pages/9bb4732f1d878994.html",
     "markdown": "/__pages/9bb4732f1d878994.md",
-    "tokens": 2531
+    "tokens": 2626
   },
   "/blog/boss-frogs-molokini-snorkel": {
     "html": "/__pages/9ea0a6d364098391.html",
     "markdown": "/__pages/9ea0a6d364098391.md",
-    "tokens": 3878
+    "tokens": 3972
   },
   "/blog/zessan-otemachi-private-room": {
     "html": "/__pages/24d8ff4fc4fc3fd3.html",
     "markdown": "/__pages/24d8ff4fc4fc3fd3.md",
-    "tokens": 4211
+    "tokens": 4306
   },
   "/blog/the-base-glamping-yugawara": {
     "html": "/__pages/6a0ebcfc54e3cd77.html",
     "markdown": "/__pages/6a0ebcfc54e3cd77.md",
-    "tokens": 7147
+    "tokens": 7242
   },
   "/blog/m-hansik-durham-private-dining": {
     "html": "/__pages/8f9904998e34e04e.html",
     "markdown": "/__pages/8f9904998e34e04e.md",
-    "tokens": 6721
+    "tokens": 6816
   },
   "/blog/co2-tank-exchange-san-juan": {
     "html": "/__pages/c7de178155fb5365.html",
     "markdown": "/__pages/c7de178155fb5365.md",
-    "tokens": 10162
+    "tokens": 10257
   },
   "/blog/bonner-springs-ymca-swim-lessons": {
     "html": "/__pages/629aac246ffff035.html",
     "markdown": "/__pages/629aac246ffff035.md",
-    "tokens": 2730
+    "tokens": 2824
   },
   "/blog/palmeri-brentwood-private-dining": {
     "html": "/__pages/a856825addf77839.html",
     "markdown": "/__pages/a856825addf77839.md",
-    "tokens": 5900
+    "tokens": 5995
   },
   "/blog/aaa-tow-reimbursement": {
     "html": "/__pages/17f4469d31037469.html",
     "markdown": "/__pages/17f4469d31037469.md",
-    "tokens": 6606
+    "tokens": 6808
   },
   "/blog/marina-traffic-court-phone-number": {
     "html": "/__pages/ca0d4a5995068378.html",
     "markdown": "/__pages/ca0d4a5995068378.md",
-    "tokens": 4703
+    "tokens": 4905
   },
   "/blog/ventura-superior-court-judgment-debtor-exam": {
     "html": "/__pages/0973dc8faa75059d.html",
     "markdown": "/__pages/0973dc8faa75059d.md",
-    "tokens": 3590
+    "tokens": 3685
   },
   "/blog/inn-at-jim-thorpe-reservations": {
     "html": "/__pages/a284502577683584.html",
     "markdown": "/__pages/a284502577683584.md",
-    "tokens": 3709
+    "tokens": 3803
   },
   "/blog/virgin-hotels-new-york-parking": {
     "html": "/__pages/fff4dd4a906f9d0d.html",
     "markdown": "/__pages/fff4dd4a906f9d0d.md",
-    "tokens": 5202
+    "tokens": 5297
   },
   "/blog/moxy-st-petersburg-downtown": {
     "html": "/__pages/6a400c20fc16bbf9.html",
     "markdown": "/__pages/6a400c20fc16bbf9.md",
-    "tokens": 3092
+    "tokens": 3187
   },
   "/blog/walgreens-specialty-pharmacy-phone-number": {
     "html": "/__pages/040847ce95113c08.html",
     "markdown": "/__pages/040847ce95113c08.md",
-    "tokens": 3894
+    "tokens": 4096
   },
   "/blog/same-day-eye-exam-brooklyn": {
     "html": "/__pages/1d567a0c8e351b3b.html",
     "markdown": "/__pages/1d567a0c8e351b3b.md",
-    "tokens": 4612
+    "tokens": 4707
   },
   "/blog/adobe-animal-hospital-los-altos": {
     "html": "/__pages/a64e5d9201203ce9.html",
     "markdown": "/__pages/a64e5d9201203ce9.md",
-    "tokens": 4687
+    "tokens": 4782
   },
   "/blog/capital-grille-wall-street-private-dining": {
     "html": "/__pages/40a20ad9783237a7.html",
     "markdown": "/__pages/40a20ad9783237a7.md",
-    "tokens": 6994
+    "tokens": 7089
   },
   "/blog/justworks-customer-service": {
     "html": "/__pages/ecea2dccd467201b.html",
     "markdown": "/__pages/ecea2dccd467201b.md",
-    "tokens": 6823
+    "tokens": 7025
   },
   "/blog/town-fair-tire-manchester-ct": {
     "html": "/__pages/d25e218c7665add4.html",
     "markdown": "/__pages/d25e218c7665add4.md",
-    "tokens": 8272
+    "tokens": 8367
   },
   "/blog/sassafraz-private-dining": {
     "html": "/__pages/2e78db2198e5e261.html",
     "markdown": "/__pages/2e78db2198e5e261.md",
-    "tokens": 8882
+    "tokens": 8977
   },
   "/blog/vitalant-phone-number": {
     "html": "/__pages/f54f1a1afeffcaa3.html",
     "markdown": "/__pages/f54f1a1afeffcaa3.md",
-    "tokens": 3355
+    "tokens": 3556
   },
   "/blog/suitsupply-customer-service": {
     "html": "/__pages/1e7fe1160a540ef2.html",
     "markdown": "/__pages/1e7fe1160a540ef2.md",
-    "tokens": 4414
+    "tokens": 4616
   },
   "/blog/paradox-hotel-vancouver": {
     "html": "/__pages/2ce3739ad17124b4.html",
     "markdown": "/__pages/2ce3739ad17124b4.md",
-    "tokens": 3125
+    "tokens": 3220
   },
   "/blog/ritz-carlton-bachelor-gulch-reservations": {
     "html": "/__pages/5004f26f0cf7a4df.html",
     "markdown": "/__pages/5004f26f0cf7a4df.md",
-    "tokens": 4264
+    "tokens": 4359
   },
   "/blog/la-mar-san-francisco-reservations": {
     "html": "/__pages/44e7fe715f5d23f9.html",
     "markdown": "/__pages/44e7fe715f5d23f9.md",
-    "tokens": 3344
+    "tokens": 3439
   },
   "/blog/equal-parts-sf-reservations": {
     "html": "/__pages/d589aa6f97a1b58f.html",
     "markdown": "/__pages/d589aa6f97a1b58f.md",
-    "tokens": 2971
+    "tokens": 3066
   },
   "/blog/metlife-pet-insurance-phone-number": {
     "html": "/__pages/47ad38c7be331f93.html",
     "markdown": "/__pages/47ad38c7be331f93.md",
-    "tokens": 7595
+    "tokens": 7797
   },
   "/blog/peloton-customer-service-number": {
     "html": "/__pages/2572dd8b520382ff.html",
     "markdown": "/__pages/2572dd8b520382ff.md",
-    "tokens": 3312
+    "tokens": 3514
   },
   "/blog/vivint-customer-service-number": {
     "html": "/__pages/ab6b34cf786eb9e7.html",
     "markdown": "/__pages/ab6b34cf786eb9e7.md",
-    "tokens": 4626
+    "tokens": 4827
   },
   "/blog/simonmed-imaging-phone-number": {
     "html": "/__pages/910c15dfc7d19508.html",
     "markdown": "/__pages/910c15dfc7d19508.md",
-    "tokens": 12594
+    "tokens": 12796
   },
   "/blog/capital-one-customer-service": {
     "html": "/__pages/a385bedc31555638.html",
     "markdown": "/__pages/a385bedc31555638.md",
-    "tokens": 5229
+    "tokens": 5430
   },
   "/blog/cash-app-customer-service-number": {
     "html": "/__pages/ebdd37505eadb5a2.html",
     "markdown": "/__pages/ebdd37505eadb5a2.md",
-    "tokens": 5749
+    "tokens": 5950
   },
   "/blog/bank-of-america-customer-service": {
     "html": "/__pages/ff778a2b612c7fe2.html",
     "markdown": "/__pages/ff778a2b612c7fe2.md",
-    "tokens": 4719
+    "tokens": 4920
   },
   "/blog/wells-fargo-customer-service": {
     "html": "/__pages/1909ea4bb7a7f83e.html",
     "markdown": "/__pages/1909ea4bb7a7f83e.md",
-    "tokens": 4437
+    "tokens": 4639
   },
   "/blog/jetblue-customer-service": {
     "html": "/__pages/61f270608419650f.html",
     "markdown": "/__pages/61f270608419650f.md",
-    "tokens": 4981
+    "tokens": 5183
   },
   "/blog/progressive-customer-service": {
     "html": "/__pages/7ef6426a09eb45df.html",
     "markdown": "/__pages/7ef6426a09eb45df.md",
-    "tokens": 4767
+    "tokens": 4969
   },
   "/blog/airbnb-customer-service-number": {
     "html": "/__pages/e392dafb7481d910.html",
     "markdown": "/__pages/e392dafb7481d910.md",
-    "tokens": 5907
+    "tokens": 6109
   },
   "/blog/expedia-customer-service-number": {
     "html": "/__pages/adc39c755249459c.html",
     "markdown": "/__pages/adc39c755249459c.md",
-    "tokens": 4363
+    "tokens": 4565
   },
   "/blog/opencode-phone-calls": {
     "html": "/__pages/f643b874d5d5cfd4.html",
     "markdown": "/__pages/f643b874d5d5cfd4.md",
-    "tokens": 6586
+    "tokens": 6797
   },
   "/blog/openai-agents-sdk-phone-calls": {
     "html": "/__pages/207258c629ec45f8.html",
     "markdown": "/__pages/207258c629ec45f8.md",
-    "tokens": 6610
+    "tokens": 6821
   },
   "/blog/mastra-mcp-phone-calls": {
     "html": "/__pages/f1165665c23ae822.html",
     "markdown": "/__pages/f1165665c23ae822.md",
-    "tokens": 6987
+    "tokens": 7199
   },
   "/blog/claude-agent-sdk-phone-calls": {
     "html": "/__pages/f3175b6690b5fb79.html",
     "markdown": "/__pages/f3175b6690b5fb79.md",
-    "tokens": 7298
+    "tokens": 7509
   },
   "/blog/cline-phone-calls": {
     "html": "/__pages/00ca1c130b2e95bb.html",
     "markdown": "/__pages/00ca1c130b2e95bb.md",
-    "tokens": 6040
+    "tokens": 6252
   },
   "/blog/amazon-seller-distributor-calls": {
     "html": "/__pages/e4e04e4c0c1687ac.html",
     "markdown": "/__pages/e4e04e4c0c1687ac.md",
-    "tokens": 3305
+    "tokens": 3516
   },
   "/blog/amazon-customer-service-number": {
     "html": "/__pages/206c85c5adbd82b1.html",
     "markdown": "/__pages/206c85c5adbd82b1.md",
-    "tokens": 6429
+    "tokens": 6631
   },
   "/blog/xfinity-customer-service-number": {
     "html": "/__pages/71ceb939dffe328c.html",
     "markdown": "/__pages/71ceb939dffe328c.md",
-    "tokens": 5559
+    "tokens": 5761
   },
   "/blog/irs-phone-number": {
     "html": "/__pages/5c3dbf05923aa44a.html",
     "markdown": "/__pages/5c3dbf05923aa44a.md",
-    "tokens": 6919
+    "tokens": 7120
   },
   "/blog/t-mobile-customer-service-number": {
     "html": "/__pages/016e6c0731298402.html",
     "markdown": "/__pages/016e6c0731298402.md",
-    "tokens": 13792
+    "tokens": 13993
   },
   "/blog/langchain-mcp-phone-calls": {
     "html": "/__pages/3a28e046b9bdfb2d.html",
     "markdown": "/__pages/3a28e046b9bdfb2d.md",
-    "tokens": 3980
+    "tokens": 4191
   },
   "/blog/github-copilot-phone-calls": {
     "html": "/__pages/1537745cd96caf99.html",
     "markdown": "/__pages/1537745cd96caf99.md",
-    "tokens": 4671
+    "tokens": 4882
   },
   "/blog/chatgpt-phone-calls": {
     "html": "/__pages/82112ee792a1287d.html",
     "markdown": "/__pages/82112ee792a1287d.md",
-    "tokens": 5002
+    "tokens": 5213
   },
   "/blog/claude-phone-calls": {
     "html": "/__pages/2bca3a76156714dc.html",
     "markdown": "/__pages/2bca3a76156714dc.md",
-    "tokens": 4380
+    "tokens": 4591
   },
   "/blog/cursor-phone-calls": {
     "html": "/__pages/78808eaa7cd9eba5.html",
     "markdown": "/__pages/78808eaa7cd9eba5.md",
-    "tokens": 4137
+    "tokens": 4349
   },
   "/blog/gemini-phone-calls": {
     "html": "/__pages/eca716a029901025.html",
     "markdown": "/__pages/eca716a029901025.md",
-    "tokens": 4356
+    "tokens": 4567
   },
   "/blog/perplexity-phone-calls": {
     "html": "/__pages/3044b20822582107.html",
     "markdown": "/__pages/3044b20822582107.md",
-    "tokens": 4316
+    "tokens": 4528
   },
   "/blog/n8n-mcp-phone-calls": {
     "html": "/__pages/1852857ce33fa137.html",
     "markdown": "/__pages/1852857ce33fa137.md",
-    "tokens": 5195
+    "tokens": 5407
   },
   "/blog/openclaw-phone-calls": {
     "html": "/__pages/8048334d63e47f95.html",
     "markdown": "/__pages/8048334d63e47f95.md",
-    "tokens": 5643
+    "tokens": 5854
   },
   "/blog/goose-mcp-phone-calls": {
     "html": "/__pages/f249d712c020846d.html",
     "markdown": "/__pages/f249d712c020846d.md",
-    "tokens": 5230
+    "tokens": 5442
   },
   "/blog/usps-phone-number": {
     "html": "/__pages/b4a83613fd308409.html",
     "markdown": "/__pages/b4a83613fd308409.md",
-    "tokens": 8521
+    "tokens": 8723
   },
   "/blog/social-security-phone-number": {
     "html": "/__pages/ae8a052052c9f693.html",
     "markdown": "/__pages/ae8a052052c9f693.md",
-    "tokens": 7321
+    "tokens": 7523
   },
   "/blog/costco-customer-service": {
     "html": "/__pages/77f87a42aa5bef1c.html",
     "markdown": "/__pages/77f87a42aa5bef1c.md",
-    "tokens": 7607
+    "tokens": 7809
   },
   "/blog/att-customer-service-number": {
     "html": "/__pages/4fc865890ec1135b.html",
     "markdown": "/__pages/4fc865890ec1135b.md",
-    "tokens": 8321
+    "tokens": 8522
   },
   "/blog/southwest-airlines-phone-number": {
     "html": "/__pages/a044a0c777c5b7fe.html",
     "markdown": "/__pages/a044a0c777c5b7fe.md",
-    "tokens": 7837
+    "tokens": 8039
   },
   "/blog/home-depot-customer-service": {
     "html": "/__pages/386ebcbd12bbbc61.html",
     "markdown": "/__pages/386ebcbd12bbbc61.md",
-    "tokens": 8471
+    "tokens": 8672
   },
   "/blog/walmart-customer-service-number": {
     "html": "/__pages/cb58e77742fc6c4a.html",
     "markdown": "/__pages/cb58e77742fc6c4a.md",
-    "tokens": 10979
+    "tokens": 11180
   },
   "/blog/ai-apps-that-make-calls-for-you": {
     "html": "/__pages/427c0a40de2bba10.html",
     "markdown": "/__pages/427c0a40de2bba10.md",
-    "tokens": 8079
+    "tokens": 8290
   },
   "/blog/hijinx-hotel-irvine": {
     "html": "/__pages/acb492544467c9de.html",
     "markdown": "/__pages/acb492544467c9de.md",
-    "tokens": 2820
+    "tokens": 2914
   },
   "/blog/lai-wah-heen-private-dining": {
     "html": "/__pages/f2e99abd9b301d1a.html",
     "markdown": "/__pages/f2e99abd9b301d1a.md",
-    "tokens": 3455
+    "tokens": 3550
   },
   "/blog/pin-on-grand-reservations": {
     "html": "/__pages/4516c0f5bee1ab82.html",
     "markdown": "/__pages/4516c0f5bee1ab82.md",
-    "tokens": 2397
+    "tokens": 2491
   },
   "/blog/salon-per-se-bellaire": {
     "html": "/__pages/6c137945835b700a.html",
     "markdown": "/__pages/6c137945835b700a.md",
-    "tokens": 2405
+    "tokens": 2500
   },
   "/blog/sabai-eugene-reservations": {
     "html": "/__pages/6310300d393da7e6.html",
     "markdown": "/__pages/6310300d393da7e6.md",
-    "tokens": 2438
+    "tokens": 2533
   },
   "/blog/icebar-orlando-tickets": {
     "html": "/__pages/7a311d54a5cbca68.html",
     "markdown": "/__pages/7a311d54a5cbca68.md",
-    "tokens": 2351
+    "tokens": 2446
   },
   "/blog/customer-story-flight-credit": {
     "html": "/__pages/4d462d33064c5ddf.html",
     "markdown": "/__pages/4d462d33064c5ddf.md",
-    "tokens": 1735
+    "tokens": 1829
   },
   "/blog/customer-story-rick-dinner-reservation": {
     "html": "/__pages/5023fc4d4837d0ba.html",
     "markdown": "/__pages/5023fc4d4837d0ba.md",
-    "tokens": 1806
+    "tokens": 1901
   },
   "/blog/customer-story-dental-appointments": {
     "html": "/__pages/aa1cb4c062716d89.html",
     "markdown": "/__pages/aa1cb4c062716d89.md",
-    "tokens": 1669
+    "tokens": 1763
   },
   "/blog/customer-story-joe-dress-shoes": {
     "html": "/__pages/29e60f3afffaf911.html",
     "markdown": "/__pages/29e60f3afffaf911.md",
-    "tokens": 1725
+    "tokens": 1819
   },
   "/blog/geico-customer-service": {
     "html": "/__pages/41d589203042a30a.html",
     "markdown": "/__pages/41d589203042a30a.md",
-    "tokens": 6483
+    "tokens": 6685
   },
   "/blog/doordash-customer-service-number": {
     "html": "/__pages/ff70cf03e5b76586.html",
     "markdown": "/__pages/ff70cf03e5b76586.md",
-    "tokens": 4843
+    "tokens": 5044
   },
   "/blog/priceline-customer-service": {
     "html": "/__pages/2a91c0a6d3a54c7c.html",
     "markdown": "/__pages/2a91c0a6d3a54c7c.md",
-    "tokens": 5778
+    "tokens": 5980
   },
   "/blog/venmo-customer-service-number": {
     "html": "/__pages/8ddc0d8e5d387de7.html",
     "markdown": "/__pages/8ddc0d8e5d387de7.md",
-    "tokens": 9343
+    "tokens": 9544
   },
   "/blog/everything-we-have-improved-since-launch": {
     "html": "/__pages/ee53e230a99841c0.html",
     "markdown": "/__pages/ee53e230a99841c0.md",
-    "tokens": 2735
+    "tokens": 2830
   },
   "/blog/delta-customer-service": {
     "html": "/__pages/61e1d8ba2e5289ea.html",
     "markdown": "/__pages/61e1d8ba2e5289ea.md",
-    "tokens": 5650
+    "tokens": 5852
   },
   "/blog/paypal-customer-service-number": {
     "html": "/__pages/14df76f086347bc7.html",
     "markdown": "/__pages/14df76f086347bc7.md",
-    "tokens": 6495
+    "tokens": 6697
   },
   "/blog/fifth-third-bank-customer-service": {
     "html": "/__pages/84b4a369f5053ffa.html",
     "markdown": "/__pages/84b4a369f5053ffa.md",
-    "tokens": 4482
+    "tokens": 4684
   },
   "/blog/aaa-insurance-customer-service": {
     "html": "/__pages/40f19e9468e5378f.html",
     "markdown": "/__pages/40f19e9468e5378f.md",
-    "tokens": 4196
+    "tokens": 4398
   },
   "/blog/directv-customer-service": {
     "html": "/__pages/3ae0ffa568610e73.html",
     "markdown": "/__pages/3ae0ffa568610e73.md",
-    "tokens": 6994
+    "tokens": 7196
   },
   "/blog/pottery-barn-customer-service": {
     "html": "/__pages/7d519b6ada502c05.html",
     "markdown": "/__pages/7d519b6ada502c05.md",
-    "tokens": 3726
+    "tokens": 3928
   },
   "/blog/hertz-customer-service-number": {
     "html": "/__pages/e3ebefa55d525ccc.html",
     "markdown": "/__pages/e3ebefa55d525ccc.md",
-    "tokens": 9952
+    "tokens": 10154
   },
   "/blog/hulu-customer-service-number": {
     "html": "/__pages/4f5cdd1adcfe8559.html",
     "markdown": "/__pages/4f5cdd1adcfe8559.md",
-    "tokens": 4406
+    "tokens": 4601
   },
   "/blog/windstream-customer-service": {
     "html": "/__pages/1b78d55294739307.html",
     "markdown": "/__pages/1b78d55294739307.md",
-    "tokens": 7906
+    "tokens": 8107
   },
   "/blog/how-long-to-reach-a-human": {
     "html": "/__pages/1624f2222bb89bf3.html",
     "markdown": "/__pages/1624f2222bb89bf3.md",
-    "tokens": 14121
+    "tokens": 14323
   },
   "/blog/vercel-ai-sdk-phone-calls": {
     "html": "/__pages/ff098db0a2035f3b.html",
     "markdown": "/__pages/ff098db0a2035f3b.md",
-    "tokens": 2977
+    "tokens": 3189
   },
   "/blog/vapi-alternatives": {
     "html": "/__pages/55c22a477aa2029e.html",
     "markdown": "/__pages/55c22a477aa2029e.md",
-    "tokens": 3345
+    "tokens": 3556
   },
   "/blog/bland-ai-alternatives": {
     "html": "/__pages/ae7d8f0f01361a52.html",
     "markdown": "/__pages/ae7d8f0f01361a52.md",
-    "tokens": 3233
+    "tokens": 3445
   },
   "/blog/ai-agent-that-makes-phone-calls": {
     "html": "/__pages/c6d4cf77fa9ecc89.html",
     "markdown": "/__pages/c6d4cf77fa9ecc89.md",
-    "tokens": 3176
+    "tokens": 3388
   },
   "/blog/gym-day-pass": {
     "html": "/__pages/58e8dd209383d03e.html",
     "markdown": "/__pages/58e8dd209383d03e.md",
-    "tokens": 3600
+    "tokens": 3695
   },
   "/blog/gyms-with-sauna-near-me": {
     "html": "/__pages/7629097141d8947d.html",
     "markdown": "/__pages/7629097141d8947d.md",
-    "tokens": 2771
+    "tokens": 2866
   },
   "/blog/dog-teeth-cleaning-cost": {
     "html": "/__pages/381f0e4e9598e31b.html",
     "markdown": "/__pages/381f0e4e9598e31b.md",
-    "tokens": 4548
+    "tokens": 4643
   },
   "/blog/wheel-alignment-cost": {
     "html": "/__pages/5fff2e02afdd1065.html",
     "markdown": "/__pages/5fff2e02afdd1065.md",
-    "tokens": 3329
+    "tokens": 3423
   },
   "/blog/walmart-oil-change-prices": {
     "html": "/__pages/99fff13b3c5bdd6a.html",
     "markdown": "/__pages/99fff13b3c5bdd6a.md",
-    "tokens": 2727
+    "tokens": 2822
   },
   "/blog/how-to-cancel-siriusxm": {
     "html": "/__pages/89927a745702515f.html",
     "markdown": "/__pages/89927a745702515f.md",
-    "tokens": 3181
+    "tokens": 3377
   },
   "/blog/costco-eye-exam-cost": {
     "html": "/__pages/87eb50534995e24f.html",
     "markdown": "/__pages/87eb50534995e24f.md",
-    "tokens": 4018
+    "tokens": 4113
   },
   "/blog/cancel-crunch": {
     "html": "/__pages/70722b023a3a2b09.html",
     "markdown": "/__pages/70722b023a3a2b09.md",
-    "tokens": 3978
+    "tokens": 4174
   },
   "/blog/cancel-la-fitness": {
     "html": "/__pages/c3e0f3b4617bb976.html",
     "markdown": "/__pages/c3e0f3b4617bb976.md",
-    "tokens": 4418
+    "tokens": 4614
   },
   "/blog/ai-personal-assistant-appointment-booking": {
     "html": "/__pages/cb875b6b25b32048.html",
     "markdown": "/__pages/cb875b6b25b32048.md",
-    "tokens": 3481
+    "tokens": 3575
   },
   "/blog/book-dinner-reservation-by-phone": {
     "html": "/__pages/91e553be51335771.html",
     "markdown": "/__pages/91e553be51335771.md",
-    "tokens": 2928
+    "tokens": 3022
   },
   "/blog/reschedule-doctor-appointment": {
     "html": "/__pages/58950964777a3366.html",
     "markdown": "/__pages/58950964777a3366.md",
-    "tokens": 5240
+    "tokens": 5334
   },
   "/blog/running-late-to-barber": {
     "html": "/__pages/3df0f1db1eb5aeb6.html",
     "markdown": "/__pages/3df0f1db1eb5aeb6.md",
-    "tokens": 2471
+    "tokens": 2566
   },
   "/blog/mandarin-phone-call-scheduling": {
     "html": "/__pages/573dcb48f1d75341.html",
     "markdown": "/__pages/573dcb48f1d75341.md",
-    "tokens": 2751
+    "tokens": 2846
   },
   "/blog/veterinary-behavior-consultation-call": {
     "html": "/__pages/041c2f0b9be1ffa4.html",
     "markdown": "/__pages/041c2f0b9be1ffa4.md",
-    "tokens": 3968
+    "tokens": 4063
   },
   "/blog/aquasana-return-exception": {
     "html": "/__pages/0cdf5c587fc9e991.html",
     "markdown": "/__pages/0cdf5c587fc9e991.md",
-    "tokens": 5343
+    "tokens": 5544
   },
   "/blog/running-late-to-appointment": {
     "html": "/__pages/46652be8ed2e540e.html",
     "markdown": "/__pages/46652be8ed2e540e.md",
-    "tokens": 2647
+    "tokens": 2742
   },
   "/blog/grok-bot-templates": {
     "html": "/__pages/f035c9b173e027ef.html",
     "markdown": "/__pages/f035c9b173e027ef.md",
-    "tokens": 3611
+    "tokens": 3823
   },
   "/blog/grok-bot-reusable-skills": {
     "html": "/__pages/aec25293ba23aad5.html",
     "markdown": "/__pages/aec25293ba23aad5.md",
-    "tokens": 2562
+    "tokens": 2773
   },
   "/blog/grok-bot-template-troubleshooting": {
     "html": "/__pages/53f7d63e40fb6e84.html",
     "markdown": "/__pages/53f7d63e40fb6e84.md",
-    "tokens": 3022
+    "tokens": 3234
   },
   "/blog/meta-muse-first-task": {
     "html": "/__pages/d49d86d498c31650.html",
     "markdown": "/__pages/d49d86d498c31650.md",
-    "tokens": 5332
+    "tokens": 5544
   },
   "/blog/muse-code-mcp-phone-calls": {
     "html": "/__pages/7400f73313c5b6b1.html",
     "markdown": "/__pages/7400f73313c5b6b1.md",
-    "tokens": 3673
+    "tokens": 3884
   },
   "/blog/grok-bot-vs-meta-muse": {
     "html": "/__pages/92e78061587d9843.html",
     "markdown": "/__pages/92e78061587d9843.md",
-    "tokens": 2780
+    "tokens": 2991
   },
   "/blog/meta-muse-supplier-quotes": {
     "html": "/__pages/c4ae492a3b9565cc.html",
     "markdown": "/__pages/c4ae492a3b9565cc.md",
-    "tokens": 2334
+    "tokens": 2546
   },
   "/blog/wyoming-registered-agent-consent-form": {
     "html": "/__pages/0bf23a868439d3a1.html",
     "markdown": "/__pages/0bf23a868439d3a1.md",
-    "tokens": 4038
+    "tokens": 4132
   },
   "/blog/ohio-workers-compensation-insurance": {
     "html": "/__pages/e79ce27a7744bfd3.html",
     "markdown": "/__pages/e79ce27a7744bfd3.md",
-    "tokens": 4442
+    "tokens": 4537
   },
   "/blog/drop-off-vet-appointment": {
     "html": "/__pages/19b297077f9d1c0a.html",
     "markdown": "/__pages/19b297077f9d1c0a.md",
-    "tokens": 4504
+    "tokens": 4599
   },
   "/blog/book-haircut-appointment": {
     "html": "/__pages/9eaed74ec63d7553.html",
     "markdown": "/__pages/9eaed74ec63d7553.md",
-    "tokens": 3632
+    "tokens": 3727
   },
   "/blog/les-schwab-oil-change": {
     "html": "/__pages/ba48431d0e7bdb1b.html",
     "markdown": "/__pages/ba48431d0e7bdb1b.md",
-    "tokens": 4462
+    "tokens": 4557
   },
   "/blog/t3-code-phone-calls": {
     "html": "/__pages/c4487b0143fe433f.html",
     "markdown": "/__pages/c4487b0143fe433f.md",
-    "tokens": 4606
+    "tokens": 4817
   },
   "/blog/schedule-phone-calls-claude-code-codex": {
     "html": "/__pages/ed6525f569adc849.html",
     "markdown": "/__pages/ed6525f569adc849.md",
-    "tokens": 4781
+    "tokens": 4992
   },
   "/blog/ai-phone-tree-navigation": {
     "html": "/__pages/2aec3a158421265c.html",
     "markdown": "/__pages/2aec3a158421265c.md",
-    "tokens": 6044
+    "tokens": 6256
   },
   "/blog/twilio-mcp-phone-calls": {
     "html": "/__pages/08398e894029722b.html",
     "markdown": "/__pages/08398e894029722b.md",
-    "tokens": 4350
+    "tokens": 4562
   },
   "/blog/instinct-ai-phone-calls": {
     "html": "/__pages/7d8b01a75a9d6b95.html",
     "markdown": "/__pages/7d8b01a75a9d6b95.md",
-    "tokens": 6806
+    "tokens": 7017
   },
   "/blog/claude-code-phone-calls": {
     "html": "/__pages/b4a4a35039232bdd.html",
     "markdown": "/__pages/b4a4a35039232bdd.md",
-    "tokens": 5752
+    "tokens": 5964
   },
   "/blog/codex-phone-calls": {
     "html": "/__pages/3348257799ac3891.html",
     "markdown": "/__pages/3348257799ac3891.md",
-    "tokens": 5533
+    "tokens": 5745
   },
   "/blog/agent-web-research-phone-calls-sf-private-dining": {
     "html": "/__pages/5d9174de815b6805.html",
     "markdown": "/__pages/5d9174de815b6805.md",
-    "tokens": 8221
+    "tokens": 8432
   },
   "/blog/phone-calling-mcp-comparison": {
     "html": "/__pages/59a59e92f1223e3d.html",
     "markdown": "/__pages/59a59e92f1223e3d.md",
-    "tokens": 10514
+    "tokens": 10726
   },
   "/blog/cascaded-voice-stack-vs-gpt-live": {
     "html": "/__pages/aeae359d4c5c3e33.html",
     "markdown": "/__pages/aeae359d4c5c3e33.md",
-    "tokens": 5470
+    "tokens": 5682
   },
   "/blog/cancel-factor": {
     "html": "/__pages/505eb83b629fa414.html",
     "markdown": "/__pages/505eb83b629fa414.md",
-    "tokens": 7181
+    "tokens": 7377
   },
   "/blog/cancel-fubo": {
     "html": "/__pages/3dc7b09613d1d44b.html",
     "markdown": "/__pages/3dc7b09613d1d44b.md",
-    "tokens": 6303
+    "tokens": 6499
   },
   "/blog/cancel-hellofresh": {
     "html": "/__pages/aaaf2401e7aa337b.html",
     "markdown": "/__pages/aaaf2401e7aa337b.md",
-    "tokens": 4938
+    "tokens": 5133
   },
   "/blog/allstate-customer-service-number": {
     "html": "/__pages/9ac645ac6d4e4820.html",
     "markdown": "/__pages/9ac645ac6d4e4820.md",
-    "tokens": 4576
+    "tokens": 4777
   },
   "/blog/cancel-audible": {
     "html": "/__pages/5aba5afde50e26d0.html",
     "markdown": "/__pages/5aba5afde50e26d0.md",
-    "tokens": 4866
+    "tokens": 5061
   },
   "/blog/fabletics-customer-service": {
     "html": "/__pages/5b5c1e7011303734.html",
     "markdown": "/__pages/5b5c1e7011303734.md",
-    "tokens": 5739
+    "tokens": 5934
   },
   "/blog/eye-exam-cost-without-insurance": {
     "html": "/__pages/759663bac5eb4427.html",
     "markdown": "/__pages/759663bac5eb4427.md",
-    "tokens": 6010
+    "tokens": 6105
   },
   "/blog/follow-up-appointment-telehealth": {
     "html": "/__pages/630731ffc3be9c50.html",
     "markdown": "/__pages/630731ffc3be9c50.md",
-    "tokens": 3890
+    "tokens": 3984
   },
   "/blog/private-dining-room-cost": {
     "html": "/__pages/071eeba541fc558a.html",
     "markdown": "/__pages/071eeba541fc558a.md",
-    "tokens": 9257
+    "tokens": 9352
   },
   "/blog/how-to-transfer-a-prescription": {
     "html": "/__pages/a4b0bfb79d180b15.html",
     "markdown": "/__pages/a4b0bfb79d180b15.md",
-    "tokens": 7327
+    "tokens": 7422
   },
   "/blog/amazon-pharmacy-phone-number": {
     "html": "/__pages/f7a8acf08130706e.html",
     "markdown": "/__pages/f7a8acf08130706e.md",
-    "tokens": 4753
+    "tokens": 4955
   },
   "/blog/grok-connectors-mcp-phone-calls": {
     "html": "/__pages/dd53a82fc808756f.html",
     "markdown": "/__pages/dd53a82fc808756f.md",
-    "tokens": 6087
+    "tokens": 6299
   },
   "/blog/meta-muse-ai-agent-phone-calls": {
     "html": "/__pages/6b5da232c9e22e22.html",
     "markdown": "/__pages/6b5da232c9e22e22.md",
-    "tokens": 4616
+    "tokens": 4827
   },
   "/blog/etihad-customer-service": {
     "html": "/__pages/a609f08f0c294628.html",
     "markdown": "/__pages/a609f08f0c294628.md",
-    "tokens": 6846
+    "tokens": 7048
   },
   "/blog/lawyer-consultation-fee": {
     "html": "/__pages/ee87b1a08149cfbd.html",
     "markdown": "/__pages/ee87b1a08149cfbd.md",
-    "tokens": 5653
+    "tokens": 5748
   },
   "/blog/american-airlines-flight-credit": {
     "html": "/__pages/54dd6bcdbea387c1.html",
     "markdown": "/__pages/54dd6bcdbea387c1.md",
-    "tokens": 11023
+    "tokens": 11224
   },
   "/blog/adderall-shortage": {
     "html": "/__pages/0fe25dd718aaf032.html",
     "markdown": "/__pages/0fe25dd718aaf032.md",
-    "tokens": 9047
+    "tokens": 9142
   },
   "/blog/how-to-find-a-new-primary-care-doctor": {
     "html": "/__pages/035614e93447d90b.html",
     "markdown": "/__pages/035614e93447d90b.md",
-    "tokens": 22549
+    "tokens": 22644
   },
   "/blog/usaa-phone-number": {
     "html": "/__pages/a70b41d595149573.html",
     "markdown": "/__pages/a70b41d595149573.md",
-    "tokens": 5087
+    "tokens": 5288
   },
   "/blog/ups-contact-number": {
     "html": "/__pages/e368946ff169194f.html",
     "markdown": "/__pages/e368946ff169194f.md",
-    "tokens": 6705
+    "tokens": 6906
   },
   "/blog/verizon-customer-service": {
     "html": "/__pages/6cfd54b00e65d985.html",
     "markdown": "/__pages/6cfd54b00e65d985.md",
-    "tokens": 11178
+    "tokens": 11380
   },
   "/blog/fpl-phone-number": {
     "html": "/__pages/f5806291e5d3e637.html",
     "markdown": "/__pages/f5806291e5d3e637.md",
-    "tokens": 10414
+    "tokens": 10615
   },
   "/blog/fedex-customer-service-number": {
     "html": "/__pages/d15a265e3315048f.html",
     "markdown": "/__pages/d15a265e3315048f.md",
-    "tokens": 11337
+    "tokens": 11539
   },
   "/blog/united-change-flight": {
     "html": "/__pages/a3ec4a65792b971c.html",
     "markdown": "/__pages/a3ec4a65792b971c.md",
-    "tokens": 6356
+    "tokens": 6558
   },
   "/blog/unitedhealthcare-phone-number": {
     "html": "/__pages/8f9029f0cf73d4f9.html",
     "markdown": "/__pages/8f9029f0cf73d4f9.md",
-    "tokens": 5087
+    "tokens": 5288
   },
   "/blog/need-dress-shoes-today": {
     "html": "/__pages/18c64c271fefb021.html",
     "markdown": "/__pages/18c64c271fefb021.md",
-    "tokens": 7863
+    "tokens": 7957
   },
   "/blog/spectrum-retention-department": {
     "html": "/__pages/cad6a590d97a2bfd.html",
     "markdown": "/__pages/cad6a590d97a2bfd.md",
-    "tokens": 6966
+    "tokens": 7168
   },
   "/blog/experian-phone-number": {
     "html": "/__pages/a1897270700e714d.html",
     "markdown": "/__pages/a1897270700e714d.md",
-    "tokens": 5393
+    "tokens": 5595
   },
   "/blog/cancel-planet-fitness": {
     "html": "/__pages/a9a59bfd1e8c3da5.html",
     "markdown": "/__pages/a9a59bfd1e8c3da5.md",
-    "tokens": 3810
+    "tokens": 4006
   },
   "/blog/wayfair-customer-service": {
     "html": "/__pages/3ce73872b4d7c2b7.html",
     "markdown": "/__pages/3ce73872b4d7c2b7.md",
-    "tokens": 4698
+    "tokens": 4900
   },
   "/blog/costco-tire-appointment-cancel-refund": {
     "html": "/__pages/ca5f5983d7127c65.html",
     "markdown": "/__pages/ca5f5983d7127c65.md",
-    "tokens": 4839
+    "tokens": 4934
   },
   "/blog/reschedule-dentist-appointment": {
     "html": "/__pages/1b1129e38f43b43f.html",
     "markdown": "/__pages/1b1129e38f43b43f.md",
-    "tokens": 2824
+    "tokens": 2919
   },
   "/blog/junk-removal-cost": {
     "html": "/__pages/3f44cdf8260b9b11.html",
     "markdown": "/__pages/3f44cdf8260b9b11.md",
-    "tokens": 4680
+    "tokens": 4774
   },
   "/blog/openai-realtime-voices-phone-calls": {
     "html": "/__pages/bfa7fe3d0cc5780a.html",
     "markdown": "/__pages/bfa7fe3d0cc5780a.md",
-    "tokens": 9318
+    "tokens": 9530
   }
 };

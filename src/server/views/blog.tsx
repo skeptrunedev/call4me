@@ -1,6 +1,7 @@
 import type { FC } from 'hono/jsx';
 import { raw } from 'hono/html';
 import { RECOMMENDATIONS } from '../../content/blog/recommendations';
+import { BLOG_HUBS, hubForPost } from '../../content/blog/hubs';
 import { ARTICLE_CALLS } from '../../content/article-calls';
 import { lastModified, longDate, postDate, shortPostDate, type Post } from '../lib/blog';
 import { blogIndexPath } from '../lib/blog-pagination';
@@ -126,6 +127,16 @@ export const BlogIndex: FC<{
         <CopyBlock id="agent-prompt" text={agentPrompt} rows={10} hidden />
         <p class="muted">notes on AI agents that make phone calls for you.</p>
         <p class="small"><a href="/superintelligence-calling-index">Superintelligence Calling Index</a>: compare personal superintelligence phone calling tools, hear the evidence and download the dataset.</p>
+      </div>
+
+      <div class="box" aria-label="topic hubs">
+        <b>topic hubs</b>
+        {BLOG_HUBS.map((hub) => (
+          <p class="small">
+            <a href={hub.href}><b>{hub.title}</b></a>: {hub.description}{' '}
+            {hub.links.map((link, i) => (<>{i > 0 && ' / '}<a href={link.href}>{link.label}</a></>))}
+          </p>
+        ))}
       </div>
 
       {featured.length > 0 && (
@@ -291,6 +302,7 @@ export const BlogPost: FC<{
   const [introduction, sections] = splitIntroduction(post.html);
   const here = `/blog/${post.slug}`;
   const call = ARTICLE_CALLS[post.slug];
+  const hub = hubForPost(post);
   // Call posts lead with the recording; search engines read it as the article's audio.
   const recording = /<audio[^>]*\ssrc="(\/[^"]+\.mp3)"/.exec(post.html)?.[1];
   const pageUrl = `${SITE}${here}`;
@@ -354,7 +366,7 @@ export const BlogPost: FC<{
         <p class="dek">{post.subtitle}</p>
         <div class="byline">
           {post.authors.map((a) => (
-            <a href={a.url} rel="author me noopener" class="author">
+            <a href={`/about#${a.key}`} rel="author" class="author">
               <img src={a.avatar} alt="" width={28} height={28} /> {a.name}
             </a>
           ))}
@@ -424,6 +436,19 @@ export const BlogPost: FC<{
               </p>
             </div>
           ))}
+        <p class="small muted report-note">
+          <b>sources and method:</b> links in this post point to the company pages, recorded calls and datasets we used. see{' '}
+          <a href="/about#methodology">how call4me reports calls</a> and the <a href="/hold-times">measured hold times dataset</a>.
+        </p>
+        {hub && (
+          <aside class="box" aria-label="topic hub">
+            <b>topic hub: <a href={hub.href}>{hub.title}</a></b>
+            <p class="small">
+              {hub.description}{' '}
+              {hub.links.map((link, i) => (<>{i > 0 && ' / '}<a href={link.href}>{link.label}</a></>))}
+            </p>
+          </aside>
+        )}
         <p class="small muted tags">
           {post.tags.map((t, i) => (
             <>
@@ -456,11 +481,11 @@ export const BlogPost: FC<{
           <p>
             <img src={a.avatar} alt="" width={48} height={48} />{' '}
             <b>
-              <a href={a.url} rel="author noopener">
+              <a href={`/about#${a.key}`} rel="author">
                 {a.name}
               </a>
             </b>{' '}
-            <span class="muted">{a.handle}</span>
+            <a class="muted small" href={a.url} rel="me noopener">{a.handle}</a>
             <span class="small bio">{a.bio}</span>
           </p>
         ))}

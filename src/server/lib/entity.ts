@@ -30,6 +30,7 @@ export const ORG_SAME_AS = [
 /** Directory listings of the app itself, checked the same way. */
 const APP_SAME_AS = [
   CHATGPT_PLUGIN_URL,
+  'https://claude.ai/directory/call4me',
   'https://registry.modelcontextprotocol.io/v0.1/servers/io.github.skeptrunedev%2Fcall4me/versions/latest',
   'https://glama.ai/mcp/servers/skeptrunedev/call4me',
   'https://glama.ai/mcp/connectors/io.github.skeptrunedev/call4me',

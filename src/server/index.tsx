@@ -61,6 +61,12 @@ const app = new Hono<AppEnv>();
 // Lets the page layout read the signed-in account (GA's user_id, Meta's external_id) and the Pixel id without every page passing them.
 app.use('*', contextStorage());
 
+// Permanent aliases for broken external links (Ahrefs broken-backlinks, December 30, 2026):
+// Postman links /mcp/, Fazier and TalkNexus link /examples., and shouldiuse.io links /security.
+for (const [from, to] of [['/mcp/', '/mcp'], ['/examples.', '/examples'], ['/security', '/privacy']] as const) {
+  app.on(['GET', 'HEAD'], from, (c) => c.redirect(`${to}${new URL(c.req.url).search}`, 301));
+}
+
 // Pages answer on the canonical host; workers.dev and legacy hosts redirect there.
 app.use('*', async (c, next) => {
   const to = canonicalRedirect(new URL(c.req.url), c.env);
