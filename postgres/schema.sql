@@ -789,15 +789,15 @@ CREATE TRIGGER call_webhook_forgotten AFTER UPDATE OF account_id, delete_request
 
 CREATE OR REPLACE FUNCTION sms_thread_message_fn() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  INSERT INTO sms_threads(inbox_id, peer, last_seq, last_at, blocked, preference_at)
+  INSERT INTO sms_threads AS t (inbox_id, peer, last_seq, last_at, blocked, preference_at)
   VALUES(NEW.inbox_id, NEW.peer, NEW.seq, NEW.created_at, COALESCE(NEW.opt_out, 0),
     CASE WHEN NEW.opt_out IS NULL THEN 0 ELSE NEW.created_at END)
   ON CONFLICT (inbox_id, peer) DO UPDATE SET
-    last_seq = CASE WHEN excluded.last_at >= last_at THEN excluded.last_seq ELSE last_seq END,
-    last_at = GREATEST(last_at, excluded.last_at),
-    blocked = CASE WHEN (excluded.preference_at, excluded.blocked) > (preference_at, blocked)
-                   THEN excluded.blocked ELSE blocked END,
-    preference_at = GREATEST(preference_at, excluded.preference_at);
+    last_seq = CASE WHEN excluded.last_at >= t.last_at THEN excluded.last_seq ELSE t.last_seq END,
+    last_at = GREATEST(t.last_at, excluded.last_at),
+    blocked = CASE WHEN (excluded.preference_at, excluded.blocked) > (t.preference_at, t.blocked)
+                   THEN excluded.blocked ELSE t.blocked END,
+    preference_at = GREATEST(t.preference_at, excluded.preference_at);
   RETURN NEW;
 END $$;
 CREATE TRIGGER sms_thread_message AFTER INSERT ON sms_messages FOR EACH ROW EXECUTE FUNCTION sms_thread_message_fn();
