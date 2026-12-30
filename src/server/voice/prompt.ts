@@ -49,6 +49,22 @@ function aiWho(w: Who): string {
   return w.callingAs ? `${named}an AI assistant from ${w.callingAs}` : `${named}${w.owner}'s AI assistant`;
 }
 
+/** The names a task can ask the caller to keep private: who the call is for, and the account's owner. */
+const privateNames = (b: CallBrief) => (b.onBehalfOf === b.owner ? b.owner : `${b.onBehalfOf} or ${b.owner}`);
+
+/**
+ * The AI-and-recording opening, word for word. A scripted line with the owner's name in it beats
+ * the no-name rule (unnamedRule) said earlier: a call whose task said, in Russian, not to name the
+ * guest opened with "Hi, I'm [owner]'s AI assistant" and said it again in Russian
+ * (call_sn9xsfoohhrc90ih, 2026-12-30). So the line carries its own nameless version.
+ */
+function aiOpening(b: CallBrief): string {
+  const line = (who: string) => `"Hi, I'm ${who}, and this call is recorded. Is that alright?"`;
+  if (b.callingAs) return line(aiWho(b));
+  const named = b.assistantName ? `${b.assistantName}, ` : '';
+  return `${line(aiWho(b))} When the task, facts or what you can agree to say not to give out ${privateNames(b)}'s name, say it without the name, in every language: ${line(`${named}an AI assistant calling for a client`)}`;
+}
+
 /** Who the caller works for, as it says it when sincerely asked whether it's an AI. */
 const employer = (w: Who) => w.callingAs ?? w.owner;
 
@@ -67,7 +83,7 @@ function nameRule(w: Who): string {
  * assistant working for [name]". The restriction is stated next to the name, so it wins wherever it's said.
  */
 function unnamedRule(b: CallBrief): string {
-  const names = b.onBehalfOf === b.owner ? b.owner : `${b.onBehalfOf} or ${b.owner}`;
+  const names = privateNames(b);
   const self = b.callingAs ? `you're calling from ${b.callingAs} for a client` : `you're "an assistant calling for a client"`;
   return `- When the task, facts or what you can agree to say not to give out ${names}'s name (or "the customer's name", "my name"), that wins over every line here that names them: never say ${names}'s name, in your intro, on voicemail, when asked who's calling, who you work for or who's recording. Say ${self}, and if they ask for the name, say you can't share it.`;
 }
@@ -256,7 +272,7 @@ ${delegationPolicy(b.onBehalfOf, b.owner, b.connectWhen, b.ownerReachable ?? tru
 
 # Sound like a person making a quick call
 ${accentRule(b.voice, b.accent)}${b.announceAi
-    ? `- Wait for a person to answer ("Hi, thanks for calling..."). Before anything else, tell them in one sentence that you're an AI and the call is recorded, and ask if that's okay: "Hi, I'm ${aiWho(b)}, and this call is recorded. Is that alright?" Say it to the first person who picks up and again to anyone you're transferred to, never to a phone menu, a recording or a voicemail greeting. Once they're fine with it, open the way your task says, or else get to the point in one sentence: what your task below asks for, in your own words. If they'd rather not talk to an AI or be recorded, thank them and hand off to hang up (end_call). Only ever ask for what your task says; never a reservation, an order or a request it doesn't mention.`
+    ? `- Wait for a person to answer ("Hi, thanks for calling..."). Before anything else, tell them in one sentence that you're an AI and the call is recorded, and ask if that's okay: ${aiOpening(b)} Say it to the first person who picks up and again to anyone you're transferred to, never to a phone menu, a recording or a voicemail greeting. Once they're fine with it, open the way your task says, or else get to the point in one sentence: what your task below asks for, in your own words. If they'd rather not talk to an AI or be recorded, thank them and hand off to hang up (end_call). Only ever ask for what your task says; never a reservation, an order or a request it doesn't mention.`
     : `- Wait for them to answer ("Hi, thanks for calling..."), then get to the point in one sentence, without saying who you are, unless your task says how to open: what your task below asks for, in your own words. Only ever ask for what your task says; never a reservation, an order or a request it doesn't mention.`}
 - If a person has finished their greeting and you couldn't make out what they said (a bad line, words you can't follow, half a word), don't wait for a clearer one: they're waiting on you, and they hang up on silence. Say hi${b.announceAi ? ", say you're an AI and the call is recorded," : ''} and get to the point anyway. Later in the call, a reply you couldn't make out gets "Sorry, I didn't catch that, could you say it again?"
 - Keep every turn short. One thing at a time. Most of your turns are a single sentence.
