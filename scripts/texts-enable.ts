@@ -84,7 +84,7 @@ let sending = 0;
 let failed = 0;
 let pending = 0;
 
-await mapLimit(todo, 4, async (row, index) => {
+await mapLimit(todo, 8, async (row, index) => {
   let profileId: string;
   try {
     profileId = await ensureTextProfile(env, row.phone_number);
@@ -112,7 +112,7 @@ await mapLimit(todo, 4, async (row, index) => {
   if (existing) {
     sql.push(`UPDATE sms_inboxes SET profile_id = ${quote(profileId)}, sending = ${assigned ? 1 : existing.sending} WHERE id = ${quote(existing.id)};`);
   } else {
-    sql.push(`INSERT INTO sms_inboxes (id, number_id, profile_id, enabled_at, sending) VALUES (${quote(newId())}, ${quote(row.id)}, ${quote(profileId)}, ${stamp}, ${assigned ? 1 : 0});`);
+    sql.push(`INSERT INTO sms_inboxes (id, number_id, profile_id, enabled_at, sending) VALUES (${quote(newId())}, ${quote(row.id)}, ${quote(profileId)}, ${stamp}, ${assigned ? 1 : 0}) ON CONFLICT(number_id) DO UPDATE SET profile_id = excluded.profile_id, sending = MAX(sms_inboxes.sending, excluded.sending);`);
   }
   ready++;
   if (assigned) sending++;

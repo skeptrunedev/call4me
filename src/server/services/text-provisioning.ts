@@ -223,19 +223,30 @@ export async function provisionTextNumber(env: ProvisionEnv, row: { id: string; 
   return { number: row.phone_number, numberId: row.id, profileId, inboxId: inbox.id, sending: !!inbox.sending, campaignStatus, error };
 }
 
+async function campaignReady(env: ProvisionEnv, campaignId: string): Promise<boolean> {
+  try {
+    const campaign = await tx<{ campaignStatus?: string }>(env, 'GET', `/10dlc/campaign/${encodeURIComponent(campaignId)}`);
+    return campaign.campaignStatus === 'MNO_ACCEPTED' || campaign.campaignStatus === 'MNO_PROVISIONED';
+  } catch (err) {
+    console.error('text campaign status check failed', err instanceof Error ? err.message : String(err));
+    return false;
+  }
+}
+
 /** Every 15 minutes, provision a small batch of eligible numbers that are new or not sending yet. */
-export async function reconcileTextNumbers(env: ProvisionEnv, limit = 10): Promise<{ checked: number; enabled: number; failed: number }> {
+export async function reconcileTextNumbers(env: ProvisionEnv, limit = 25): Promise<{ checked: number; enabled: number; failed: number }> {
   if (!env.TELNYX_API_KEY || !env.TEXT_CAMPAIGN_ID) return { checked: 0, enabled: 0, failed: 0 };
+  const ready = await campaignReady(env, env.TEXT_CAMPAIGN_ID);
   const { results } = await env.DB.prepare(`SELECT n.id, n.phone_number
     FROM numbers n JOIN accounts a ON a.id = n.account_id
     LEFT JOIN sms_inboxes i ON i.number_id = n.id
-    WHERE ${TEXT_NUMBER_ELIGIBLE} AND (i.id IS NULL OR i.sending = 0)
+    WHERE ${TEXT_NUMBER_ELIGIBLE} AND (i.id IS NULL${ready ? ' OR i.sending = 0' : ''})
     ORDER BY CASE WHEN i.id IS NULL THEN 0 ELSE 1 END, n.created_at ASC LIMIT ?`).bind(limit).all<{ id: string; phone_number: string }>();
   let enabled = 0;
   let failed = 0;
   for (const row of results) {
     try {
-      const result = await provisionTextNumber(env, row);
+      const result = await provisionTextNumber(env, row, ready ? env.TEXT_CAMPAIGN_ID : undefined);
       if (result.sending) enabled++;
       if (result.error) {
         failed++;
