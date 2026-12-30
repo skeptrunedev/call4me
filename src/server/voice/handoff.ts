@@ -503,6 +503,7 @@ export function voicemailLeft(lines: TranscriptLine[], beepAt: number | null, fo
   const recordingFrom = beepAt ?? prompt?.at ?? null;
   if (recordingFrom === null) return null;
   if (prompt && pickedUpAfter(lines, prompt)) return null;
+  if (conversedSince(lines, recordingFrom)) return null;
   let i = lines.length - 1;
   while (i >= 0 && lines[i].role === 'note') i--;
   const last = lines[i];
@@ -513,6 +514,36 @@ export function voicemailLeft(lines: TranscriptLine[], beepAt: number | null, fo
 }
 /** Fewer words than this from our caller are its "Hi!" or "Hmm.", not a message. */
 const MESSAGE_WORDS = 4;
+
+/**
+ * A person has been talking with our caller since recording began, in any language: they answered
+ * it at least twice, and nothing they said since asks for a message again (a greeting replaying
+ * under our message alternates with it line by line). A recording never answers back. Sichuan
+ * Airlines' "this call may be recorded" tone was taken for a voicemail beep; its agent then talked
+ * with our caller for three minutes, and when the agent went quiet looking up a fare, the caller's
+ * last question was taken for a message left and the call was hung up mid-lookup (call_c4k2qqfebvxxsf9p).
+ * An answer is their whole turn, and says something: a greeting's tail lands in fragments between
+ * the first words of our message ("Hi," / "hang" / "I'm" / "up."), which are not answers.
+ * In a week of beeps (2026-12-30), voicemails had at most one answer after it, people three or more.
+ */
+function conversedSince(lines: TranscriptLine[], from: number): boolean {
+  const since = lines.filter((l) => l.role !== 'note' && l.at > from);
+  if (asksForMessage(since.filter((l) => l.role === 'them').map((l) => l.text.trim()).join(' '))) return false;
+  let lastOurs = since.length - 1;
+  while (lastOurs >= 0 && since[lastOurs].role !== 'caller') lastOurs--;
+  let answers = 0;
+  for (let i = 1; i < lastOurs; i++) {
+    if (since[i].role !== 'them' || since[i - 1].role !== 'caller') continue;
+    let turn = '';
+    for (let j = i; j < lastOurs && since[j].role === 'them'; j++) turn += since[j].text;
+    if ((turn.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= ANSWER_CHARS) answers++;
+  }
+  return answers >= PERSON_ANSWERS;
+}
+/** Their replies to our caller since recording began that make it a conversation, not a recording. */
+const PERSON_ANSWERS = 2;
+/** Letters or digits in a reply that make it an answer rather than a greeting's stray fragment. */
+const ANSWER_CHARS = 6;
 
 /**
  * A message left after a greeting that asked for one, on a line the carrier never flagged: the
