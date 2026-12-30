@@ -8,9 +8,17 @@ types.setTypeParser(1700, (value) => Number(value));
 /** Run the dashboard's read queries in one transaction on Hyperdrive. */
 export async function postgresBatch(connectionString: string, queries: string[]): Promise<unknown[][]> {
   const client = new Client({ connectionString });
-  await client.connect();
+  let closed = false;
+  // See src/server/lib/db.ts: a Cloudflare pg socket reports "This socket has been closed" on its
+  // own end(), and an 'error' event with no listener throws from the EventEmitter.
+  client.on("error", (err) => {
+    if (!closed) console.error("postgres connection lost", err.message);
+  });
+  let inTransaction = false;
   try {
+    await client.connect();
     await client.query("BEGIN READ ONLY");
+    inTransaction = true;
     const results: unknown[][] = [];
     for (const query of queries) {
       const sql = query.replace(/json_extract\(\s*([^,]+?)\s*,\s*'\$\.([A-Za-z0-9_]+)'\s*\)/g, "((($1)::jsonb ->> '$2'))");
@@ -20,9 +28,10 @@ export async function postgresBatch(connectionString: string, queries: string[])
     await client.query("COMMIT");
     return results;
   } catch (err) {
-    await client.query("ROLLBACK").catch(() => {});
+    if (inTransaction) await client.query("ROLLBACK").catch(() => {});
     throw err;
   } finally {
+    closed = true;
     await client.end().catch(() => {});
   }
 }

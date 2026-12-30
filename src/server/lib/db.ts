@@ -190,6 +190,7 @@ export function postgresDatabase(source: string | Pool): D1Database {
         if (client !== next) return;
         console.error('postgres connection lost', err.message);
         client = null;
+        void next.end().catch(() => {});
       });
       await next.connect();
       client = next;
@@ -434,8 +435,15 @@ export function authPool(connectionString: string): AuthPool {
     Client,
     async connect() {
       const client = new Client({ connectionString });
-      await client.connect();
       let released = false;
+      // A pg Client whose socket closes without an 'error' listener throws from the EventEmitter.
+      // Closing our own client also reports "This socket has been closed" on Cloudflare sockets,
+      // so only a connection that breaks before release is logged.
+      client.on('error', (err) => {
+        if (released) return;
+        console.error('postgres auth connection lost', err.message);
+      });
+      await client.connect();
       return {
         query: (sql: string, params?: unknown[]) => client.query(sql, params as never[]),
         release: () => {
