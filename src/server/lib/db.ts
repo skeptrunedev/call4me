@@ -33,7 +33,7 @@ export function closeDatabase(env: HyperdriveEnv): Promise<void> {
 }
 
 /** Translate the SQLite spellings used by the app into PostgreSQL SQL. */
-export function translateSql(sql: string, argsCount: number): string {
+export function translateSql(sql: string, argsCount: number, bigints: ReadonlySet<number> = new Set()): string {
   let out = sql.replace(/\r\n/g, '\n');
 
   // JSON helpers. Keep these before the placeholder rewrite so they can still see ?N.
@@ -101,7 +101,7 @@ export function translateSql(sql: string, argsCount: number): string {
         next = n + 1;
       }
       max = Math.max(max, n);
-      result += `$${n}`;
+      result += bigints.has(n) ? `$${n}::bigint` : `$${n}`;
       continue;
     }
     result += ch;
@@ -118,6 +118,30 @@ function normalizeArgs(args: unknown[]): unknown[] {
   });
 }
 
+const INT4_MAX = 2_147_483_647;
+
+/**
+ * Bound values past int4, as the 1-based placeholders that carry them. SQLite integers are 64-bit
+ * and the app binds millisecond timestamps everywhere, but Postgres types an untyped parameter from
+ * where it first appears: in `low_balance_refused_at > ?1 - ${FRESH_MS}` that is int4, so binding
+ * Date.now() failed with "value ... is out of range for type integer" and the every-minute cron
+ * jobs (auto top-ups, low-credit and low-balance emails, incoming-call emails) stopped at the
+ * cutover (Dec 30, 2026). Casting those placeholders makes every use of the parameter bigint.
+ */
+function bigintParams(values: unknown[]): Set<number> {
+  const wide = new Set<number>();
+  values.forEach((v, i) => {
+    if (typeof v === 'bigint' || (typeof v === 'number' && Number.isInteger(v) && Math.abs(v) > INT4_MAX)) wide.add(i + 1);
+  });
+  return wide;
+}
+
+/** A D1 statement as Postgres runs it: translated SQL and its values. */
+function toPostgres(sql: string, args: unknown[]): [string, unknown[]] {
+  const values = normalizeArgs(args);
+  return [translateSql(sql, values.length, bigintParams(values)), values];
+}
+
 function toRaw(result: { rows: Record<string, unknown>[]; fields?: unknown[]; rowCount: number | null; command?: string }): RawResult {
   return { rows: result.rows ?? [], fields: result.fields ?? [], rowCount: result.rowCount, command: result.command ?? '' };
 }
@@ -128,16 +152,16 @@ function makeStatement(backend: DbBackend, sql: string, args: unknown[] = []) {
     args,
     bind: (...next: unknown[]) => makeStatement(backend, sql, next),
     first: async <T>() => {
-      const result = await backend.query(translateSql(sql, args.length), normalizeArgs(args));
+      const result = await backend.query(...toPostgres(sql, args));
       return (result.rows[0] as T) ?? null;
     },
     all: async <T>() => {
-      const result = await backend.query(translateSql(sql, args.length), normalizeArgs(args));
+      const result = await backend.query(...toPostgres(sql, args));
       const changes = /^(SELECT|SHOW)$/i.test(result.command) ? 0 : result.rowCount ?? 0;
       return { results: result.rows as T[], meta: { changes } };
     },
     run: async () => {
-      const result = await backend.query(translateSql(sql, args.length), normalizeArgs(args));
+      const result = await backend.query(...toPostgres(sql, args));
       return { results: [], meta: { changes: result.rowCount ?? 0 } };
     },
   };
@@ -156,6 +180,13 @@ export function postgresDatabase(source: string | Pool): D1Database {
   async function ensureClient(): Promise<Client> {
     if (!client) {
       const next = new Client({ connectionString });
+      // A client whose connection broke ("Client has encountered a connection error and is not
+      // queryable") never recovers. When the database restarted at 10:37 on Dec 30, 2026, a voice
+      // session kept its dead client and every transcript and hold write after it failed.
+      next.on('error', (err) => {
+        console.error('postgres connection lost', err.message);
+        if (client === next) client = null;
+      });
       await next.connect();
       client = next;
     }
@@ -181,7 +212,7 @@ export function postgresDatabase(source: string | Pool): D1Database {
         return await fn(c);
       } catch (err) {
         const code = (err as { code?: string }).code;
-        if (code === 'ECONNRESET' || code === 'EPIPE' || code === '57P01' || /terminat/i.test(String((err as Error).message))) {
+        if (code === 'ECONNRESET' || code === 'EPIPE' || code === '57P01' || /terminat|not queryable|connection error/i.test(String((err as Error).message))) {
           await endClientNow();
         }
         throw err;
@@ -199,7 +230,8 @@ export function postgresDatabase(source: string | Pool): D1Database {
         try {
           const results: RawResult[] = [];
           for (const st of statements) {
-            results.push(toRaw(await c.query(translateSql(st.sql, st.args.length), normalizeArgs(st.args) as never[])));
+            const [text, values] = toPostgres(st.sql, st.args);
+            results.push(toRaw(await c.query(text, values as never[])));
           }
           await c.query('COMMIT');
           return results;

@@ -53,7 +53,7 @@ export async function notifyPayments(opts: { db: D1Database; messenger: Messenge
        JOIN ledger p ON p.account_id = l.account_id AND p.kind IN ('topup', 'reload') AND p.amount_cents > 0 AND p.created_at <= l.created_at
        WHERE l.kind IN ('topup', 'reload') AND l.amount_cents > 0
          AND NOT EXISTS (SELECT 1 FROM payment_notices n WHERE n.ledger_id = l.id)
-       GROUP BY l.id
+       GROUP BY l.id, a.email, a.display_name
        ORDER BY l.created_at LIMIT ?`,
     )
     .bind(opts.limit ?? 50)
