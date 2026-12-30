@@ -13,6 +13,7 @@
  * Qualification also returns current monthly, quarterly and annual fees.
  * npm run messaging:registration -- campaign create campaign.json [--submit]
  * npm run messaging:registration -- campaign show <id>
+ * npm run messaging:registration -- campaign assign <campaign-id> <number> [--submit]
  * npm run messaging:registration -- profile create profile.json [--submit]   (with --submit, also adds the replies below)
  * npm run messaging:registration -- autoresp list <profile-id>
  * npm run messaging:registration -- autoresp stop|start <profile-id> [--submit]
@@ -26,6 +27,7 @@
  * https://developers.telnyx.com/api-reference/brands/list-external-vettings
  * https://developers.telnyx.com/api-reference/campaign/submit-campaign
  * https://developers.telnyx.com/api-reference/campaign/qualify-by-usecase
+ * https://developers.telnyx.com/api-reference/phone-number-campaigns/create-new-phone-number-campaign
  * https://developers.telnyx.com/api-reference/profiles/create-a-messaging-profile
  * https://developers.telnyx.com/api-reference/opt-out-management/create-auto-response-setting
  * https://developers.telnyx.com/docs/messaging/messages/advanced-opt-in-out
@@ -35,7 +37,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const usage = 'usage: npm run messaging:registration -- status | enums <name> | brand show <id> | brand feedback <id> | brand vettings <id> | brand create <file.json> [--submit] | campaign show <id> | campaign qualify <brand-id> <usecase> (includes fees) | campaign create <file.json> [--submit] | profile create <file.json> [--submit] | autoresp list <profile-id> | autoresp stop|start <profile-id> [--submit]';
+const usage = 'usage: npm run messaging:registration -- status | enums <name> | brand show <id> | brand feedback <id> | brand vettings <id> | brand create <file.json> [--submit] | campaign show <id> | campaign qualify <brand-id> <usecase> (includes fees) | campaign create <file.json> [--submit] | campaign assign <campaign-id> <number> [--submit] | profile create <file.json> [--submit] | autoresp list <profile-id> | autoresp stop|start <profile-id> [--submit]';
 const encode = encodeURIComponent;
 
 // call4me's replies to Telnyx's opt out and opt in keywords. The keywords are Telnyx's own, as its opt in
@@ -177,8 +179,17 @@ function messagingRegistrationClient(apiKey, fetchApi = fetch) {
     return payload.data ?? payload;
   }
 
+  async function assign(campaignId, phoneNumber, submit = false) {
+    if (!/^\+[1-9]\d{7,14}$/.test(phoneNumber)) throw new Error('phoneNumber must use E.164 format');
+    const path = '/10dlc/phone_number_campaigns';
+    const body = { campaignId, phoneNumber };
+    if (!submit) return { dryRun: true, method: 'POST', path, body, note: 'No provider request made. Use --submit to assign the number to the campaign.' };
+    const payload = await request(path, 'POST', body);
+    return redactRegistration(payload.data ?? payload);
+  }
+
   return {
-    brands, campaigns, profiles, show, autoresps, reply,
+    brands, campaigns, profiles, show, autoresps, reply, assign,
     feedback: brandId => request(`/10dlc/brand/feedback/${encode(brandId)}`),
     vettings: brandId => request(`/10dlc/brand/${encode(brandId)}/externalVetting`),
     enums: name => request(`/10dlc/enum/${encode(name)}`),
@@ -234,6 +245,7 @@ async function runMessagingRegistration(args, apiKey = process.env.TELNYX_API_KE
   if (['brand', 'campaign'].includes(kind) && action === 'show' && value && args.length === 3) return redactRegistration(await client.show(kind, value));
   if (kind === 'brand' && ['feedback', 'vettings'].includes(action) && value && args.length === 3) return redactRegistration(await client[action](value));
   if (kind === 'campaign' && action === 'qualify' && value && extra && args.length === 4) return client.qualify(value, extra);
+  if (kind === 'campaign' && action === 'assign' && value && extra && (args.length === 4 || (args.length === 5 && flag === '--submit'))) return client.assign(value, extra, flag === '--submit');
   if (kind === 'autoresp' && action === 'list' && value && args.length === 3) return client.autoresps(value);
   if (kind === 'autoresp' && ['stop', 'start'].includes(action) && value && (args.length === 3 || (args.length === 4 && extra === '--submit'))) return client.reply(action, value, extra === '--submit');
   if (kind === 'campaign' && action === 'fee') throw new Error('Telnyx campaign cost reference endpoint currently returns 404. Use campaign qualify <brand-id> <usecase> to retrieve live monthlyFee, quarterlyFee and annualFee instead.');
