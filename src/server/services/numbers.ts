@@ -5,7 +5,7 @@ import { checkDialable, formatPhone, HOME_COUNTRIES, type PhoneCheck } from '../
 import { LISTED_PRICE_CENTS, MEASURED_PRICE_CENTS } from '../lib/rates';
 import { CARRIER_RATED } from '../lib/carrier-prices';
 import { EEA, EMBARGOED, EUROPE, FROM_HOME, NO_JOINING } from '../lib/coverage';
-import { telnyx, TelnyxError, type NumberOrderStatus } from '../lib/telnyx';
+import { soldElsewhere, telnyx, TelnyxError, type NumberOrderStatus } from '../lib/telnyx';
 import { accounts, dollars, type Account } from './accounts';
 import { CALLBACK_WINDOW_MS } from './call-store';
 import type { Surface } from './intake';
@@ -806,7 +806,7 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
      * the carrier completed it seconds later, a number we paid for that no account had, like eight
      * before it; each retry ordered another. A first call racing another waits for that one's number.
      */
-    async ensureIncluded(account: Account, nearE164: string, exclude: string | null = null): Promise<string> {
+    async ensureIncluded(account: Account, nearE164: string, exclude: string | null = null, retries = 2): Promise<string> {
       const held = await includedNumber(account.id);
       if (held) return held;
       const near = checkDialable(nearE164);
@@ -827,6 +827,8 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
       } catch (err) {
         // Never reached the carrier, or it refused outright: the next first call orders afresh.
         await fail(row);
+        // A number listed for sale that someone else already bought: order the next one instead of failing the call.
+        if (soldElsewhere(err) && retries > 0) return this.ensureIncluded(account, nearE164, found.phoneNumber, retries - 1);
         throw err;
       }
       await db.prepare(`UPDATE numbers SET order_id = ? WHERE id = ?`).bind(placed.id, id).run();

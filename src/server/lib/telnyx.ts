@@ -33,6 +33,15 @@ export function callEnded(err: unknown): boolean {
   return err instanceof TelnyxError && err.status === 422 && /no longer active/i.test(err.detail);
 }
 
+/**
+ * Telnyx listed a number for sale that another of its customers already holds: "Numbers ['+1…'] are
+ * already purchased. Please search for and order other numbers". The listing can lag the sale
+ * (call_c5vfdkq7yf54z2rv's free number, Dec 31, 2026; the number was never ours).
+ */
+export function soldElsewhere(err: unknown): boolean {
+  return err instanceof TelnyxError && err.status === 409 && /already purchased/i.test(err.detail);
+}
+
 /** Telnyx refused a stream because the call's one slot is taken: "Limit of maximum concurrent bidirectional RTP streaming session reached (1)". */
 export function streamSlotTaken(err: unknown): boolean {
   return err instanceof TelnyxError && err.status === 422 && /maximum concurrent .*streaming/i.test(err.detail);
