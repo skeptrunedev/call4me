@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "call4me",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Phone calls to businesses for you: bookings, appointments, questions. call4me calls, talks to the business, and reports back with the outcome and a transcript.",
   "author": {
     "name": "call4me",
@@ -105,7 +105,7 @@
       },
       "publication": {
         "countries": [],
-        "release_notes": "Listing text: calls reach businesses in most countries, not only the US, Canada, Europe and the UAE. No functional changes."
+        "release_notes": "call4me_place_call takes wait_for_person_seconds: call4me hangs up if no person has come on the line that many seconds after pickup (phone menus, hold music, recordings and voicemail do not count). The call page on call4.me also has a hang up button for a live call. No listing text changes."
       }
     }
   }
