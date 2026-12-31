@@ -1,5 +1,6 @@
 import { newId, now } from '../lib/ids';
 import { replayOf, type Idempotency } from '../lib/idempotency';
+import { recordEvent } from './events';
 import { EMBARGOED } from '../lib/coverage';
 import { checkDialable, type PhoneCheck } from '../lib/phone';
 import { outOfReach } from '../lib/rates';
@@ -190,23 +191,24 @@ export function calls(db: D1Database) {
      * already made a call for, it throws IdempotentReplay with that call before checking anything:
      * a retry must get its call back even after the first one spent the balance.
      */
-    async create(account: Account, input: PlaceCallInput, pricePerMinuteCents: number, surface: Surface = 'agents', idempotency?: Idempotency): Promise<CreatedCall> {
+    async create(account: Account, input: PlaceCallInput, pricePerMinuteCents: number, surface: Surface = 'agents', idempotency?: Idempotency, channel?: string): Promise<CreatedCall> {
       const replay = async () => idempotency && replayOf(await this.byIdempotencyKey(account.id, idempotency.key), idempotency);
       const earlier = await replay();
       if (earlier) throw earlier;
       try {
-        return await this.record(account, input, pricePerMinuteCents, surface, idempotency);
+        return await this.record(account, input, pricePerMinuteCents, surface, idempotency, channel);
       } catch (err) {
         // A concurrent request with the same key won meanwhile: the idempotency index refused this
         // row, or the winner's hold left the balance short. Answer as that request.
         const winner = await replay();
         if (winner) throw winner;
+        if (err instanceof CallError) await recordEvent({ DB: db }, { accountId: account.id, name: 'call_refused', surface: channel ?? surface, props: { status: err.status, reason: refusalReason(err.message), channel: channel ?? surface } });
         throw err;
       }
     },
 
     /** create's work once the Idempotency-Key (if any) is known to be new. */
-    async record(account: Account, input: PlaceCallInput, pricePerMinuteCents: number, surface: Surface, idempotency: Idempotency | undefined): Promise<CreatedCall> {
+    async record(account: Account, input: PlaceCallInput, pricePerMinuteCents: number, surface: Surface, idempotency: Idempotency | undefined, channel?: string): Promise<CreatedCall> {
       const { category, intake, onBehalfOf, to, callerName, accent, callingAs, callbackNumber, personPhone, personName } = await this.validate(account, input, surface);
 
       // Credits up front: the call holds its maximum cost now and settles when it ends.
@@ -254,10 +256,10 @@ export function calls(db: D1Database) {
         accounts(db).spendStatement(account.id, holdCents, 'hold', `hold:${id}`, `up to ${maxMinutes} min to ${input.business.trim()}`),
         db
           .prepare(
-            `INSERT INTO calls (id, account_id, to_number, business, goal, brief, category, status, hold_cents, idempotency_key, idempotency_hash, zdr, created_at)
-             SELECT ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM ledger WHERE ref = ?)`,
+            `INSERT INTO calls (id, account_id, to_number, business, goal, brief, category, status, hold_cents, idempotency_key, idempotency_hash, zdr, channel, destination_country, created_at)
+             SELECT ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM ledger WHERE ref = ?)`,
           )
-          .bind(id, account.id, to.e164, input.business.trim(), input.goal.trim(), JSON.stringify(brief), category.slug, holdCents, idempotency?.key ?? null, idempotency?.fingerprint ?? null, zdrOf(account, input), now(), `hold:${id}`),
+          .bind(id, account.id, to.e164, input.business.trim(), input.goal.trim(), JSON.stringify(brief), category.slug, holdCents, idempotency?.key ?? null, idempotency?.fingerprint ?? null, zdrOf(account, input), channel ?? null, to.country ?? null, now(), `hold:${id}`),
       ]);
       if (!hold.meta.changes) throw new CallError('another call is holding those credits; wait for it to finish, add credits, or pass a smaller max_minutes', 402);
       const secrets = intake.known.filter((k) => k.sensitive).map((k) => ({ label: k.label, value: k.value }));
@@ -265,6 +267,20 @@ export function calls(db: D1Database) {
     },
 
   };
+}
+
+/** A coarse refusal bucket for analytics; never the message, which can name numbers or countries. */
+export function refusalReason(message: string): string {
+  if (/holding those credits/.test(message)) return 'credits_held';
+  if (/^balance is /.test(message)) return 'insufficient_balance';
+  if (/category must be one of|Not calling yet|^on_behalf_of|^details|^timezone|^caller_name|^accent|^callback_number|^connect_|^listen_in|^option|^phone|^number:/i.test(message)) return 'missing_details';
+  if (/doesn't place calls to|under a US embargo|carrier doesn't connect|isn't a valid number/i.test(message)) return 'unsupported_destination';
+  if (/asked not to be called/.test(message)) return 'blocked_number';
+  if (/phone network blocked/.test(message)) return 'network_blocked';
+  if (/from: .* is not one of/.test(message)) return 'invalid_caller_id';
+  if (/already has|scheduled|too many/i.test(message)) return 'limit';
+  if (/no phone number|join a call/i.test(message)) return 'no_phone';
+  return 'invalid_input';
 }
 
 /**

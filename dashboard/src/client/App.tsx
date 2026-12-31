@@ -101,8 +101,36 @@ function Dashboard({ m }: { m: Metrics }) {
         <Kpi label="Paying" value={s.paying} note={`${pct(s.paying, s.users)} of users · median ${minutes(s.medianMinutesToPay)} to pay`} />
         <Kpi label="Activated" value={s.activated} note={`${pct(s.activated, s.users)} placed at least one call`} />
         <Kpi label="Returning" value={s.returning} note={`${pct(s.returning, s.activated)} of callers came back another day`} tone="key" />
-        <Kpi label="Gross" value={usd(s.grossCents)} note={`${s.repeatBuyers} bought again · ${usd(s.spentCents)} spent on calls`} />
+        <Kpi label="Gross" value={usd(s.grossCents)} note={`${s.repeatBuyers} bought again · ${usd(s.spentCents)} spent on calls${s.refundsCents ? ` · ${usd(s.refundsCents)} refunded` : ""}`} />
         <Kpi label="MRR" value={usd(s.mrrCents)} note={`${s.monthlyPlans} active monthly plans · ${s.cancelledPlans} cancelled`} />
+        <Kpi label="Checkouts" value={s.checkoutStarted} note={`${s.checkoutAbandoned} abandoned after 24h · ${pct(s.checkoutStarted - s.checkoutAbandoned, s.checkoutStarted)} completed`} />
+        <Kpi
+          label="Auto top-up"
+          value={usd(s.autoTopupPaidCents)}
+          note={`${s.autoTopupFailed} failed${s.autoTopupSuccessRate === null ? "" : ` · ${Math.round(s.autoTopupSuccessRate * 100)}% success`}`}
+        />
+      </section>
+
+      <section className="grid">
+        <Panel title="Call quality">
+          <div className="bars">
+            <Meter label="Answered" value={Math.round(m.quality.outboundAnsweredRate * 100)} max={100} text={`${m.quality.outboundAnswered} · ${pct(m.quality.outboundAnsweredRate, 1)} of outbound`} />
+            <Meter label="Task fully done" value={Math.round(m.quality.doneRate * 100)} max={100} text={pct(m.quality.doneRate, 1)} tone="good" />
+            <Meter label="Inbound answered" value={m.quality.inboundAnswered} max={Math.max(1, m.quality.inboundCalls)} text={`${m.quality.inboundAnswered} of ${m.quality.inboundCalls} · ${m.quality.inboundResolved} resolved`} />
+          </div>
+          <p className="foot">Average answered call: {m.quality.avgHoldSeconds}s on hold, {m.quality.avgPersonSeconds}s with a person.</p>
+        </Panel>
+        <Panel title="First-party acquisition (90d)">
+          <div className="bars">
+            <Meter label="Page views" value={m.acquisition.pageViews} max={Math.max(1, m.acquisition.pageViews)} text={String(m.acquisition.pageViews)} />
+            <Meter label="AI/markdown fetches" value={m.acquisition.aiFetches} max={Math.max(1, m.acquisition.pageViews + m.acquisition.aiFetches)} text={String(m.acquisition.aiFetches)} />
+          </div>
+          <p className="foot">
+            Top sources: {m.acquisition.topSources.slice(0, 5).map((x) => `${x.source} (${x.count})`).join(", ") || "–"}
+            <br />
+            AI agents: {m.acquisition.aiAgents.slice(0, 5).map((x) => `${x.agent} (${x.count})`).join(", ") || "–"}
+          </p>
+        </Panel>
       </section>
 
       <RedditAttribution reddit={m.reddit} />
@@ -167,6 +195,93 @@ function Dashboard({ m }: { m: Metrics }) {
             {m.outcomes.map((o) => (
               <Meter key={o.result} label={sentence(o.result)} value={o.calls} max={m.outcomes[0]?.calls ?? 1} text={String(o.calls)} tone={o.result === "done" ? "good" : undefined} />
             ))}
+          </div>
+        </Panel>
+      </section>
+
+      <section className="grid">
+        <Panel title="Economics by destination" wide>
+          <div className="scroll">
+            <table>
+              <thead><tr><th>Country</th><th>Calls</th><th>Minutes</th><th>Revenue</th><th>Avg price/min</th><th>ZDR calls</th></tr></thead>
+              <tbody>
+                {m.economics.byCountry.slice(0, 20).map((r) => (
+                  <tr key={r.country}>
+                    <td>{r.country}</td>
+                    <td className="num">{r.calls}</td>
+                    <td className="num">{r.minutes}</td>
+                    <td className="num">{usd(r.revenueCents)}</td>
+                    <td className="num">{r.avgPricePerMinuteCents === null ? "–" : `${r.avgPricePerMinuteCents}¢`}</td>
+                    <td className="num">{r.zdrCalls}</td>
+                  </tr>
+                ))}
+                {!m.economics.byCountry.length && <tr><td colSpan={6} className="muted">No calls yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+        <Panel title="Economics by channel" wide>
+          <div className="scroll">
+            <table>
+              <thead><tr><th>Channel</th><th>Calls</th><th>Answered</th><th>Done</th><th>Revenue</th></tr></thead>
+              <tbody>
+                {m.economics.byChannel.map((r) => (
+                  <tr key={r.channel}>
+                    <td>{r.channel}</td>
+                    <td className="num">{r.calls}</td>
+                    <td className="num">{r.answered}</td>
+                    <td className="num">{r.done}</td>
+                    <td className="num">{usd(r.revenueCents)}</td>
+                  </tr>
+                ))}
+                {!m.economics.byChannel.length && <tr><td colSpan={5} className="muted">No calls yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      </section>
+
+      <section className="grid">
+        <Panel title="Lifecycle emails" wide>
+          <div className="scroll">
+            <table>
+              <thead><tr><th>Campaign</th><th>Sent</th><th>Opened</th><th>Clicked</th><th>Called after</th><th>Paid after</th></tr></thead>
+              <tbody>
+                {m.emails.map((r) => (
+                  <tr key={r.campaign}>
+                    <td>{r.campaign}</td>
+                    <td className="num">{r.sent}</td>
+                    <td className="num">{r.opened} ({pct(r.opened, r.sent)})</td>
+                    <td className="num">{r.clicked} ({pct(r.clicked, r.sent)})</td>
+                    <td className="num">{r.calledAfter}</td>
+                    <td className="num">{r.paidAfter}</td>
+                  </tr>
+                ))}
+                {!m.emails.length && <tr><td colSpan={6} className="muted">No tracked emails sent yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          {!!m.promotions?.length && (
+            <p className="foot">
+              Promo codes: {m.promotions.map((p) => `${p.promotion} (${p.paid}/${p.checkouts} paid)`).join(", ")}
+            </p>
+          )}
+        </Panel>
+        <Panel title="Product & API events (30d)" wide>
+          <div className="scroll">
+            <table>
+              <thead><tr><th>Event</th><th>Count</th><th>Accounts</th></tr></thead>
+              <tbody>
+                {m.events.map((r) => (
+                  <tr key={r.name}>
+                    <td>{r.name}</td>
+                    <td className="num">{r.count}</td>
+                    <td className="num">{r.accounts}</td>
+                  </tr>
+                ))}
+                {!m.events.length && <tr><td colSpan={3} className="muted">No events recorded yet.</td></tr>}
+              </tbody>
+            </table>
           </div>
         </Panel>
       </section>

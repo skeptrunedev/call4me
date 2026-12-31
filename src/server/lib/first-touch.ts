@@ -96,6 +96,31 @@ const clip = (s: string, max = 100) => s.trim().slice(0, max);
 const CRAWLER = /(?:bot|crawler|spider)(?:[/;) -]|$)|-user\/|externalagent|externalhit|slurp|google-|headlesschrome|lighthouse/i;
 export const isCrawler = (userAgent: string | null | undefined) => !!userAgent && CRAWLER.test(userAgent);
 
+/** Which AI assistant's crawler fetched a page, from its user agent (null when not an AI crawler). */
+const AI_AGENTS: [RegExp, string][] = [
+  [/GPTBot/i, 'gptbot'],
+  [/OAI-SearchBot/i, 'oai_searchbot'],
+  [/ChatGPT-User/i, 'chatgpt_user'],
+  [/ClaudeBot/i, 'claudebot'],
+  [/Claude-User/i, 'claude_user'],
+  [/Claude-SearchBot/i, 'claude_searchbot'],
+  [/PerplexityBot/i, 'perplexitybot'],
+  [/Perplexity-User/i, 'perplexity_user'],
+  [/Google-Extended/i, 'google_extended'],
+  [/Applebot-Extended/i, 'applebot_extended'],
+  [/CCBot/i, 'ccbot'],
+  [/Bytespider/i, 'bytespider'],
+  [/MistralAI-User/i, 'mistral_user'],
+  [/meta-externalagent/i, 'meta_externalagent'],
+  [/cohere-ai/i, 'cohere_ai'],
+  [/DuckAssistBot/i, 'duckassistbot'],
+  [/YouBot/i, 'youbot'],
+];
+export const aiCrawlerOf = (userAgent: string | null | undefined): string | null => {
+  if (!userAgent) return null;
+  return AI_AGENTS.find(([re]) => re.test(userAgent!))?.[1] ?? null;
+};
+
 /**
  * The first touch for a page request: its utm tags or ?ref=, else its referrer, else direct.
  * Null when the referrer is this site or a payment or sign-in page, which only happens to a

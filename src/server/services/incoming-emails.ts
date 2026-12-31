@@ -1,6 +1,8 @@
 import { now } from '../lib/ids';
 import { errorText } from '../lib/errors';
 import { isRecipientRejected, makeMessenger, type Messenger } from '../lib/messaging';
+import { trackEmailHtml } from '../lib/email-tracking';
+import { recordEvent } from './events';
 import { formatPhone } from '../lib/phone';
 import { accounts } from './accounts';
 import type { CallRow, Outcome } from './call-store';
@@ -97,7 +99,9 @@ export async function emailIncomingCalls(env: Env, messenger: Messenger = makeMe
       const account = await accounts(db).byId(row.account_id);
       if (!account) throw new Error('incoming call account missing');
       const { subject, text, html } = incomingCallEmail(row, `https://${env.CANONICAL_HOST}`);
-      await messenger.sendEmail(account.email, subject, text, html);
+      const tracked = await trackEmailHtml(html, { origin: `https://${env.CANONICAL_HOST}`, secret: env.BETTER_AUTH_SECRET, accountId: account.id, campaign: 'incoming_call' });
+      await messenger.sendEmail(account.email, subject, text, tracked);
+      await recordEvent(env, { accountId: account.id, name: 'email_sent', props: { campaign: 'incoming_call' } });
       await db.prepare(`UPDATE calls SET incoming_email_sent_at = ?, incoming_email_claim_until = NULL WHERE id = ? AND incoming_email_claim_until = ?`).bind(at, id, until).run();
       console.log('incoming call email sent', id);
       sent++;

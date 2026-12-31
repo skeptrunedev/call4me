@@ -2,9 +2,10 @@ import { isUniqueViolation, replayOf, type Idempotency } from '../lib/idempotenc
 import { newId, now } from '../lib/ids';
 import { formatPhone } from '../lib/phone';
 import { accounts, type Account } from './accounts';
-import { CallError, calls, localTimeIn, type PlaceCallInput } from './calls';
+import { CallError, calls, localTimeIn, refusalReason, type PlaceCallInput } from './calls';
 import { placeCall, voiceDeployLock, voiceLockStatement, type Voice } from './dialer';
 import type { Surface } from './intake';
+import { recordEvent } from './events';
 import { errorText } from '../lib/errors';
 
 /**
@@ -153,6 +154,7 @@ export function scheduledCalls(db: D1Database) {
         if (winner) throw winner;
         throw err;
       }
+      await recordEvent({ DB: db }, { accountId: account.id, name: 'call_scheduled', surface: 'scheduled', props: { surface, call_delay_minutes: Math.round((when - at) / 60_000) } });
       return (await this.forAccount(account.id, id))!;
     },
 
@@ -210,8 +212,9 @@ async function dialScheduled(env: Env, origin: string, row: ScheduledRow): Promi
   try {
     const account = await accounts(db).byId(row.account_id);
     if (!account) throw new CallError('the account no longer exists');
-    const call = await placeCall(env, origin, account, JSON.parse(row.input) as ScheduledInput, row.surface, { unattended: true });
+    const call = await placeCall(env, origin, account, JSON.parse(row.input) as ScheduledInput, row.surface, { unattended: true, channel: 'scheduled' });
     await settle('placed', call.id, null);
+    await recordEvent(env, { accountId: row.account_id, name: 'scheduled_call_dialed', surface: 'scheduled', props: { scheduled_id: row.id, call_id: call.id, source_surface: row.surface } });
     return 'placed';
   } catch (err) {
     // A deploy took the lock as this dialed: back in line, for the first run after the deploy.
@@ -222,6 +225,7 @@ async function dialScheduled(env: Env, origin: string, row: ScheduledRow): Promi
     if (!(err instanceof CallError)) console.error('scheduled call failed', row.id, errorText(err));
     // A refusal after the call row exists (the carrier, a voice deploy) links it, so get_call shows it.
     await settle('failed', err instanceof CallError ? err.callId : null, err instanceof CallError ? err.message : 'something broke on the server placing it');
+    await recordEvent(env, { accountId: row.account_id, name: 'scheduled_call_failed', surface: 'scheduled', props: { scheduled_id: row.id, status: err instanceof CallError ? err.status : 500, reason: err instanceof CallError ? refusalReason(err.message) : 'server_error' } });
     return 'failed';
   }
 }

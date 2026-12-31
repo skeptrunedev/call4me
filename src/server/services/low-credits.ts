@@ -1,6 +1,8 @@
 import { now } from '../lib/ids';
 import { errorText } from '../lib/errors';
 import { isRecipientRejected, makeMessenger, type Messenger } from '../lib/messaging';
+import { trackEmailHtml } from '../lib/email-tracking';
+import { recordEvent } from './events';
 import { accounts } from './accounts';
 import { callStore, LIMITS, type CallRow, type CreditOutlook } from './call-store';
 import { callPrice } from './dialer';
@@ -183,7 +185,9 @@ export async function warnLowCreditHolds(env: Env, messenger: Messenger = makeMe
       if (!account) throw new Error('low credit call account missing');
       const link = `https://${env.CANONICAL_HOST}${await addCreditsPath(env.BETTER_AUTH_SECRET, accountId)}`;
       const { subject, text, html } = lowCreditEmail(warn.map((w) => w.call), link);
-      await messenger.sendEmail(account.email, subject, text, html);
+      const tracked = await trackEmailHtml(html, { origin: `https://${env.CANONICAL_HOST}`, secret: env.BETTER_AUTH_SECRET, accountId, campaign: 'low_credit_hold' });
+      await messenger.sendEmail(account.email, subject, text, tracked);
+      await recordEvent(env, { accountId, name: 'email_sent', props: { campaign: 'low_credit_hold', calls: warn.length } });
       await settle(warn.map((w) => w.row.id), 'low_credit_email_sent_at', at);
       sent++;
     } catch (err) {

@@ -9,6 +9,7 @@ import { IDEMPOTENCY_KEY_MAX } from '../lib/idempotency';
 import { normalizeName } from './intake';
 import { profiles } from './profiles';
 import { CONSENT_ACTIVE, latestConsent, OPT_IN_START } from './sms-consent';
+import { recordEvent } from './events';
 import { TEXT_NUMBER_ELIGIBLE } from '../lib/text-eligibility';
 
 const PAGE_SIZE = 30;
@@ -183,6 +184,7 @@ export async function sendText(env: Env, accountId: string, inboxId: string, dra
   }
   const row = await db.prepare(`${MESSAGE_SELECT} WHERE m.inbox_id = ? AND m.request_id = ?`).bind(inboxId, request).first<Arrival>();
   if (!row) throw missing();
+  if (claimed.meta.changes) await recordEvent(env, { accountId, name: 'text_sent', surface: 'texts', props: { status: row.status, first: sender.first === 1 } });
   return { message: await messageView(env, sender, row), replayed: !claimed.meta.changes };
 }
 
@@ -323,11 +325,12 @@ export async function textEvent(env: Env, data: unknown) {
     // carrier accepted the text, not the time we happened to receive this POST.
     const at = Date.parse(p.received_at ?? occurred);
     const asked = keyword(p.text, p.autoresponse_type);
-    await env.DB.prepare(`INSERT INTO sms_messages(inbox_id, peer, provider_id, body_sealed, status, created_at, opt_out)
+    const received = await env.DB.prepare(`INSERT INTO sms_messages(inbox_id, peer, provider_id, body_sealed, status, created_at, opt_out)
       SELECT i.id, ?, ?, ?, 'received', ?, ? ${ACTIVE} AND i.profile_id = ? AND n.phone_number = ? AND i.enabled_at <= ?
       ON CONFLICT(provider_id) DO NOTHING`)
       .bind(from, p.id, await sealKey(env.BETTER_AUTH_SECRET, p.text), at, asked.opt_out,
         p.messaging_profile_id, to, at).run();
+    if (received.meta.changes) await recordEvent(env, { name: 'text_received', surface: 'texts', props: { opt_out: asked.opt_out, reply: Boolean(asked.reply) } });
     if (asked.reply) await autoReply(env, p.id, asked.reply);
     return;
   }

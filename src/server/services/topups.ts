@@ -5,6 +5,7 @@ import { realEmail } from '../lib/auth-options';
 import type { Visitor } from './analytics';
 import { attachRedditVisit } from '../lib/reddit';
 import { autoTopupOf, autoTopups, checkoutOffer, checkoutParams } from './auto-topups';
+import { recordEvent } from './events';
 
 export const MIN_TOPUP_CENTS = 1000;
 /** "Add funds" sells credits in $10 units; the buyer picks how many on Stripe's page. */
@@ -295,6 +296,22 @@ export function topups(db: D1Database, stripe: Stripe) {
         )
         .bind(id, opts.account?.id ?? null, email ?? null, opts.amountCents, opts.monthly ? 1 : 0, session.id, ga?.clientId ?? null, ga?.sessionId ?? null, meta?.fbp ?? null, meta?.fbc ?? null, meta?.ip ?? null, meta?.userAgent ?? null, touch ? JSON.stringify(touch) : null, opts.from?.redditVisitId ?? null, offer?.cents ?? null, offer?.belowCents ?? null, now())
         .run();
+      await recordEvent({ DB: db }, {
+        accountId: opts.account?.id ?? null,
+        name: 'checkout_started',
+        surface: 'web',
+        props: {
+          topup_id: id,
+          transaction_id: session.id,
+          amount_cents: opts.amountCents,
+          monthly: opts.monthly,
+          adjustable: Boolean(opts.adjustable),
+          promotion: promotion?.code ?? null,
+          auto_topup_offer: Boolean(offer),
+          source: touch?.source ?? null,
+          medium: touch?.medium ?? null,
+        },
+      });
       return session.url!;
     },
 
@@ -398,6 +415,7 @@ export function topups(db: D1Database, stripe: Stripe) {
       if (!c) return;
       await c.markRefunded?.();
       if (c.cents) await takeBack(c.accountId, c.cents, `refund:${c.key}`, noteFor(c, 'refund'));
+      await recordEvent({ DB: db }, { accountId: c.accountId, name: 'payment_refunded', surface: 'stripe', props: { cents: c.cents, what: c.what, of: c.of ?? 'topup' } });
     },
 
     /**
@@ -410,12 +428,16 @@ export function topups(db: D1Database, stripe: Stripe) {
       const c = pi ? await creditOf(pi) : null;
       if (!c?.cents || (await db.prepare(`SELECT 1 FROM ledger WHERE ref = ?`).bind(`refund:${c.key}`).first())) return;
       await takeBack(c.accountId, c.cents, `dispute:${dispute.id}`, noteFor(c, 'dispute'));
+      await recordEvent({ DB: db }, { accountId: c.accountId, name: 'payment_disputed', surface: 'stripe', props: { cents: c.cents, what: c.what, of: c.of ?? 'topup' } });
     },
 
     /** A dispute we won gives back what its withdrawal took. */
     async disputeReinstated(disputeId: string): Promise<void> {
       const taken = await db.prepare(`SELECT account_id, amount_cents FROM ledger WHERE ref = ?`).bind(`dispute:${disputeId}`).first<{ account_id: string; amount_cents: number }>();
-      if (taken) await ledger.post(taken.account_id, -taken.amount_cents, 'adjustment', `dispute:${disputeId}:won`, 'dispute won, credits back');
+      if (taken) {
+        await ledger.post(taken.account_id, -taken.amount_cents, 'adjustment', `dispute:${disputeId}:won`, 'dispute won, credits back');
+        await recordEvent({ DB: db }, { accountId: taken.account_id, name: 'payment_dispute_won', surface: 'stripe', props: { cents: taken.amount_cents } });
+      }
     },
   };
 }

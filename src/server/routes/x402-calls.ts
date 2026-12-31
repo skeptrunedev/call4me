@@ -126,7 +126,7 @@ x402Calls.post(x402CallsPath, async (c) => {
   };
 
   try {
-    const row = await outlive(c.executionCtx, placeCall(c.env, origin(c), payer, call!));
+    const row = await outlive(c.executionCtx, placeCall(c.env, origin(c), payer, call!, 'agents', { channel: 'x402' }));
     const follow = `GET ${site}/api/calls/${row.id}?wait_seconds=30 with Authorization: Bearer <api_key>`;
     return c.body(json({ call: callView(row, []), ...paid, follow, ...(await balance()) }), 201, headers);
   } catch (err) {

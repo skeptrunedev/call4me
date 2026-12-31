@@ -1,6 +1,8 @@
 import { now } from '../lib/ids';
 import { errorText } from '../lib/errors';
 import { isRecipientRejected, makeMessenger, type Messenger } from '../lib/messaging';
+import { trackEmailHtml } from '../lib/email-tracking';
+import { recordEvent } from './events';
 import { accounts } from './accounts';
 import { pricePerMinute } from './dialer';
 import { addCreditsPath } from './drip';
@@ -101,7 +103,10 @@ export async function emailLowBalanceRefusals(env: Env, messenger: Messenger = m
         ? ((await db.prepare(`SELECT COUNT(*) AS calls, CAST(COALESCE(SUM(hold_cents), 0) AS BIGINT) AS cents FROM calls WHERE calls.account_id = ? AND ${LIVE_HOLDS}`).bind(id).first<{ calls: number; cents: number }>()) ?? { calls: 0, cents: 0 })
         : null;
       const { subject, text, html } = lowBalanceEmail(await accounts(db).balanceCents(id), link, held && { held, pricePerMinuteCents: pricePerMinute(env) });
-      await messenger.sendEmail(email, subject, text, html);
+      const campaign = inbound ? 'low_balance_inbound' : 'low_balance';
+      const tracked = await trackEmailHtml(html, { origin: `https://${env.CANONICAL_HOST}`, secret: env.BETTER_AUTH_SECRET, accountId: id, campaign });
+      await messenger.sendEmail(email, subject, text, tracked);
+      await recordEvent(env, { accountId: id, name: 'email_sent', props: { campaign } });
       await release(at);
       console.log('low balance email sent', id);
       sent++;

@@ -52,7 +52,23 @@ async function reportCallEnded(env: Env, callId: string): Promise<void> {
   const row = await calls(env.DB).byId(callId);
   const account = row && (await accounts(env.DB).byId(row.account_id));
   if (!row || !account) return;
-  const params = { status: row.status, direction: row.direction, talk_seconds: row.billed_seconds ?? 0, currency: 'USD', value: (row.cost_cents ?? 0) / 100 };
+  const outcome = row.outcome ? (JSON.parse(row.outcome) as { result?: string }) : null;
+  const params = {
+    status: row.status,
+    direction: row.direction,
+    result: outcome?.result ?? 'no_recap',
+    answered: row.answered_at !== null ? 1 : 0,
+    talk_seconds: row.billed_seconds ?? 0,
+    hold_seconds: row.hold_seconds ?? 0,
+    person_seconds: row.person_seconds ?? 0,
+    hangup_cause: row.hangup_cause ?? 'none',
+    end_reason: row.end_reason ?? 'none',
+    channel: row.channel ?? 'unknown',
+    destination_country: row.destination_country ?? 'unknown',
+    zero_data_retention: row.zdr === 1 ? 1 : 0,
+    currency: 'USD',
+    value: (row.cost_cents ?? 0) / 100,
+  };
   await analytics(env).track(account, [{ name: 'call_ended', params }]);
   if (row.direction !== 'outbound' || row.status !== 'completed') return;
   // Only whether there is one completed call, and whether they span two days: each count stops at
@@ -67,9 +83,11 @@ async function reportCallEnded(env: Env, callId: string): Promise<void> {
   const reddit = redditConversions(env);
   if ((completed?.calls ?? 0) === 1) {
     await reddit.queue(account, { trackingType: 'CUSTOM', customEventName: 'First completed call', conversionId: `first_completed_call:${account.id}`, sourceRef: account.id, at: row.ended_at ?? now(), website: false });
+    await analytics(env).track(account, [{ name: 'first_completed_call', params: { channel: row.channel ?? 'unknown', result: outcome?.result ?? 'no_recap', days_since_signup: Math.max(0, Math.round(((row.ended_at ?? now()) - account.created_at) / 86_400_000)) } }]);
   }
   if ((completed?.days ?? 0) >= 2) {
     await reddit.queue(account, { trackingType: 'CUSTOM', customEventName: 'Returning caller', conversionId: `returning_caller:${account.id}`, sourceRef: account.id, at: row.ended_at ?? now(), website: false });
+    await analytics(env).track(account, [{ name: 'returning_caller', params: { channel: row.channel ?? 'unknown' } }]);
   }
 }
 

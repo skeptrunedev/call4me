@@ -6,6 +6,9 @@ import { fingerprintOf, IdempotentReplay } from '../lib/idempotency';
 import { placeCallInput } from '../lib/call-schema';
 import { field, origin, ownerKey, sameOrigin, stripeFor, viewerKey, visitor, type AppContext, type AppEnv } from '../lib/context';
 import { accountPrompt, aiCallAssistantPrompt, callPrompt, companiesPrompt, studentsPrompt, examplesPrompt, voicesPrompt, installPrompt, privacyPrompt, rulesPrompt, supportPrompt, taskPrompt, termsPrompt } from '../lib/prompts';
+import { verifyEmailToken } from '../lib/email-tracking';
+import { firstTouchCookie, firstTouchOf } from '../lib/first-touch';
+import { recordEvent } from '../services/events';
 import { PAGES } from '../lib/pages';
 import { confirmVerificationInput } from '../lib/number-schema';
 import { callView, hangUp, usageView } from '../services/call-ops';
@@ -43,6 +46,46 @@ import { PrototypePage, PROTOTYPE_STYLES, type PrototypeStyle } from '../views/p
 export const pub = new Hono<AppEnv>();
 
 const signedIn = (c: AppContext) => Boolean(c.get('account'));
+
+const EMAIL_PIXEL = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), (ch) => ch.charCodeAt(0));
+
+/** Open pixel for tracked lifecycle emails. Always answers the image; bad tokens record nothing. */
+pub.get('/e/o/:token', async (c) => {
+  const token = c.req.param('token').replace(/\.gif$/, '');
+  const payload = await verifyEmailToken(c.env.BETTER_AUTH_SECRET, token);
+  if (payload) c.executionCtx.waitUntil(recordEvent(c.env, { accountId: payload.a, name: 'email_opened', props: { campaign: payload.c } }));
+  return new Response(EMAIL_PIXEL, { headers: { 'content-type': 'image/gif', 'cache-control': 'no-store', 'content-length': String(EMAIL_PIXEL.length) } });
+});
+
+/** Click redirect for tracked lifecycle emails. The signed token carries the target URL. */
+pub.get('/e/c/:token', async (c) => {
+  const payload = await verifyEmailToken(c.env.BETTER_AUTH_SECRET, c.req.param('token'));
+  if (!payload?.u || !/^https?:\/\//i.test(payload.u)) return c.redirect('/', 302);
+  c.executionCtx.waitUntil(recordEvent(c.env, { accountId: payload.a, name: 'email_clicked', props: { campaign: payload.c, host: (() => { try { return new URL(payload.u!).hostname; } catch { return 'unknown'; } })() } }));
+  return c.redirect(payload.u, 302);
+});
+
+/** First-party mirror of whitelisted browser events (layout.tsx), so ad blockers don't hide them. */
+const CLIENT_EVENTS = new Set(['page_view', 'link_click', 'form_submit', 'prompt_copied', 'audio_play', 'blog_scroll']);
+pub.post('/track', async (c) => {
+  if (!sameOrigin(c)) return c.body(null, 403);
+  const body = (await c.req.json().catch(() => null)) as { name?: unknown; props?: unknown } | null;
+  if (!body || typeof body.name !== 'string' || !CLIENT_EVENTS.has(body.name)) return c.body(null, 204);
+  const props = body.props && typeof body.props === 'object' && !Array.isArray(body.props) ? { ...(body.props as Record<string, string | number | boolean | null>) } : {};
+  let name = `client_${body.name}`;
+  if (body.name === 'page_view') {
+    name = 'page_view';
+    const path = typeof props.path === 'string' && props.path.startsWith('/') ? props.path.slice(0, 200) : '/';
+    const referrer = typeof props.referrer === 'string' ? props.referrer : '';
+    const host = new URL(c.req.url).hostname;
+    const touch = firstTouchCookie(c.req.header('cookie')) ?? firstTouchOf(new URL(`https://${host}${path}`), referrer || null);
+    delete props.path;
+    delete props.referrer;
+    Object.assign(props, { path, source: touch?.source ?? null, medium: touch?.medium ?? null, campaign: touch?.campaign ?? null, reddit: Boolean(c.get('redditVisitId')) });
+  }
+  c.executionCtx.waitUntil(recordEvent(c.env, { accountId: c.get('account')?.id ?? null, name, surface: 'web', props }));
+  return c.body(null, 204);
+});
 const home = async (c: AppContext, extra: { error?: string; amount?: string } = {}, status: 200 | 400 = 200) =>
   c.html(
     <HomePage origin={origin(c)} pricePerMinuteCents={pricePerMinute(c.env)} signedIn={signedIn(c)} installPrompt={installPrompt(origin(c), await viewerKey(c))} countries={await numbers(c.env).offers()} {...extra} />,
@@ -314,7 +357,7 @@ pub.post('/account/calls', async (c) => {
   const input = manualPlaceCall.safeParse(parsed.raw);
   if (!input.success) return accountPage(c, account, { callForm: { error: z.prettifyError(input.error), draft } });
   try {
-    const row = await outlive(c.executionCtx, placeCall(c.env, origin(c), account, input.data, 'agents'));
+    const row = await outlive(c.executionCtx, placeCall(c.env, origin(c), account, input.data, 'agents', { channel: 'web' }));
     return c.redirect(`/account/calls/${row.id}`, 303);
   } catch (err) {
     if (err instanceof CallError || err instanceof NumberError || err instanceof ProfileError) return accountPage(c, account, { callForm: { error: err.message, draft } });
@@ -334,6 +377,7 @@ pub.post('/account/call-link', async (c) => {
   const input = manualPlaceCall.safeParse(parsed.raw);
   if (!input.success) return c.json({ error: z.prettifyError(input.error) }, 400);
   const { token, expiresAt } = await signCallLink(c.env.BETTER_AUTH_SECRET, account.id, input.data);
+  await recordEvent(c.env, { accountId: account.id, name: 'call_link_created', surface: 'web' });
   return c.json({ url: `${origin(c)}/account/call-link?t=${encodeURIComponent(token)}`, expires_at: new Date(expiresAt).toISOString() });
 });
 
@@ -370,7 +414,7 @@ pub.get('/account/call-link', async (c) => {
   }
   try {
     const idempotency = { key: `call-link:${token.split('.')[1]}`, fingerprint: await fingerprintOf(input.data) };
-    const row = await outlive(c.executionCtx, placeCall(c.env, origin(c), account, input.data, 'agents', { idempotency }));
+    const row = await outlive(c.executionCtx, placeCall(c.env, origin(c), account, input.data, 'agents', { idempotency, channel: 'link' }));
     return c.redirect(`/account/calls/${row.id}`, 303);
   } catch (err) {
     if (err instanceof IdempotentReplay && err.sameRequest) return c.redirect(`/account/calls/${err.row.id}`, 303);
@@ -388,6 +432,7 @@ pub.post('/account/password', async (c) => {
   if (password.length < 8) return accountPage(c, account, { password: { error: 'use a password of at least 8 characters' } });
   try {
     await createAuth(c).api.setPassword({ body: { newPassword: password }, headers: c.req.raw.headers });
+    await recordEvent(c.env, { accountId: account.id, name: 'password_set', surface: 'web' });
     return c.redirect('/account?password=set#password', 303);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -404,6 +449,7 @@ pub.post('/account/profile', async (c) => {
   const changes = Object.fromEntries((Object.keys(PROFILE_FIELDS) as ProfileKey[]).filter((k) => form.has(k)).map((k) => [k, field(form, k, 500)]));
   try {
     await profiles(c.env.DB).update(account.id, changes);
+    await recordEvent(c.env, { accountId: account.id, name: 'profile_saved', surface: 'web', props: { fields: Object.keys(changes).filter((k) => changes[k as ProfileKey]?.trim()).length } });
     return c.redirect('/account#profile', 303);
   } catch (err) {
     // The form comes back as it was sent, so nothing typed is lost to a refusal.
@@ -417,6 +463,7 @@ pub.post('/account/profile/clear', async (c) => {
   const account = c.get('account');
   if (!account) return c.redirect('/login?next=/account', 303);
   await profiles(c.env.DB).clear(account.id);
+  await recordEvent(c.env, { accountId: account.id, name: 'profile_cleared', surface: 'web' });
   return c.redirect('/account#profile', 303);
 });
 
@@ -425,7 +472,10 @@ pub.post('/account/found-via', async (c) => {
   const account = c.get('account');
   if (!account) return c.redirect('/login?next=/account', 303);
   const answer = field(await c.req.formData(), 'found_via', 300);
-  if (answer) await accounts(c.env.DB).saveFoundVia(account.id, answer);
+  if (answer) {
+    await accounts(c.env.DB).saveFoundVia(account.id, answer);
+    await recordEvent(c.env, { accountId: account.id, name: 'found_via_submitted', surface: 'web', props: { answered: true, length: answer.length } });
+  }
   return c.redirect('/account', 303);
 });
 
@@ -433,7 +483,9 @@ pub.post('/account/zdr', async (c) => {
   if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
   const account = c.get('account');
   if (!account) return c.redirect('/login?next=/account', 303);
-  await accounts(c.env.DB).setZdr(account.id, field(await c.req.formData(), 'on', 1) === '1');
+  const zdrOn = field(await c.req.formData(), 'on', 1) === '1';
+  await accounts(c.env.DB).setZdr(account.id, zdrOn);
+  await recordEvent(c.env, { accountId: account.id, name: 'zdr_toggled', surface: 'web', props: { on: zdrOn } });
   return c.redirect('/account#zdr', 303);
 });
 
@@ -441,7 +493,9 @@ pub.post('/account/answering', async (c) => {
   if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
   const account = c.get('account');
   if (!account) return c.redirect('/login?next=/account', 303);
-  await accounts(c.env.DB).setAnswerCalls(account.id, field(await c.req.formData(), 'on', 1) === '1');
+  const answerOn = field(await c.req.formData(), 'on', 1) === '1';
+  await accounts(c.env.DB).setAnswerCalls(account.id, answerOn);
+  await recordEvent(c.env, { accountId: account.id, name: 'answering_toggled', surface: 'web', props: { on: answerOn } });
   return c.redirect('/account#answering', 303);
 });
 
@@ -449,7 +503,9 @@ pub.post('/account/incoming-emails', async (c) => {
   if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
   const account = c.get('account');
   if (!account) return c.redirect('/login?next=/account', 303);
-  await accounts(c.env.DB).setIncomingCallEmails(account.id, field(await c.req.formData(), 'on', 1) === '1');
+  const emailsOn = field(await c.req.formData(), 'on', 1) === '1';
+  await accounts(c.env.DB).setIncomingCallEmails(account.id, emailsOn);
+  await recordEvent(c.env, { accountId: account.id, name: 'incoming_email_toggled', surface: 'web', props: { on: emailsOn } });
   return c.redirect('/account#answering', 303);
 });
 
@@ -465,16 +521,23 @@ pub.post('/account/auto-topup', async (c) => {
   const t = autoTopups(c.env.DB, stripeFor(c));
   if (field(form, 'on', 1) === '0') {
     await t.off(account.id);
+    await recordEvent(c.env, { accountId: account.id, name: 'auto_topup_disabled', surface: 'web' });
     return c.redirect('/account#auto-topup', 303);
   }
   try {
-    await t.set(account.id, parseAmountCents(field(form, 'amount', 20)), parseBelowCents(field(form, 'below', 20)));
+    const cents = parseAmountCents(field(form, 'amount', 20));
+    const below = parseBelowCents(field(form, 'below', 20));
+    await t.set(account.id, cents, below);
+    await recordEvent(c.env, { accountId: account.id, name: 'auto_topup_enabled', surface: 'web', props: { cents, below_cents: below, new_card: form.get('new_card') === '1' } });
   } catch (err) {
     if (err instanceof TopupError) return accountPage(c, account, { autoTopupError: err.message });
     throw err;
   }
   const current = await t.get(account.id);
-  if (!current.card || current.error || form.get('new_card') === '1') return c.redirect(await t.saveCardCheckout(account, origin(c)), 303);
+  if (!current.card || current.error || form.get('new_card') === '1') {
+    await recordEvent(c.env, { accountId: account.id, name: 'auto_topup_card_checkout', surface: 'web' });
+    return c.redirect(await t.saveCardCheckout(account, origin(c)), 303);
+  }
   return c.redirect('/account#auto-topup', 303);
 });
 
@@ -490,6 +553,7 @@ pub.post('/account/reload/stop', async (c) => {
   const account = c.get('account');
   if (!account) return c.redirect('/login?next=/account', 302);
   await topups(c.env.DB, stripeFor(c)).stopReload(account.id);
+  await recordEvent(c.env, { accountId: account.id, name: 'reload_cancelled', surface: 'web' });
   return c.redirect('/account', 303);
 });
 
@@ -655,6 +719,7 @@ pub.post('/unsubscribe', async (c) => {
   const valid = (s && await validUnsubscribe(c.env.BETTER_AUTH_SECRET, a, s)) || await validCampaignUnsubscribe(c.env.DB, a, token);
   if (!valid) return c.html(<MessagePage title="link not valid" message="this unsubscribe link is not valid." />, 400);
   await c.env.DB.prepare(`UPDATE accounts SET email_opt_out = 1 WHERE id = ?`).bind(a).run();
+  await recordEvent(c.env, { accountId: a, name: 'email_unsubscribed' });
   return c.html(<MessagePage title="unsubscribed" message="you won't get these emails anymore. your account and credits are unchanged." />);
 });
 

@@ -59,7 +59,8 @@ test('add_funds always opens a monthly checkout, even if asked for a one-time lo
   const { result } = await rpc('tools/call', { name: 'call4me_add_funds', arguments: { amount_dollars: 20, monthly: false } });
   assert.notEqual(result!.isError, true);
   assert.equal(sessions.at(-1)!.mode, 'subscription');
-  // topups row: (id, account_id, email, amount_cents, monthly, ...)
-  assert.equal(inserts.at(-1)![4], 1);
+  // topups row: (id, account_id, email, amount_cents, monthly, ...), alongside analytics_events rows.
+  const topup = inserts.find((args) => args.length === 17)!;
+  assert.equal(topup[4], 1);
   assert.match(JSON.stringify(result!.content), /reloads monthly/);
 });

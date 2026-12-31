@@ -205,7 +205,7 @@ callRoutes.post(callsPath, async (c) => {
   if (!input.success) return invalid(c, input.error, raw, placeInput);
   try {
     const idempotency = await idempotencyOf(key.key, input.data);
-    return c.json(callView(await outlive(c.executionCtx, placeCall(c.env, origin(c), account, input.data, 'agents', { idempotency })), []), 201);
+    return c.json(callView(await outlive(c.executionCtx, placeCall(c.env, origin(c), account, input.data, 'agents', { idempotency, channel: 'api' })), []), 201);
   } catch (err) {
     if (err instanceof IdempotentReplay) return replayed(c, err as IdempotentReplay<CallRow>, (row) => callView(row, []));
     return failure(c, err);

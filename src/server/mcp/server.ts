@@ -26,6 +26,7 @@ import { getCallRecordings } from '../services/recordings';
 import { scheduledCalls, scheduledText, scheduledView, type ScheduledInput } from '../services/scheduled';
 import { errorText } from '../lib/errors';
 import { outlive } from '../lib/outlive';
+import { channelOfSurface, recordEventLater } from '../services/events';
 
 /**
  * The call4me MCP server: the handful of tools a coding agent needs to make a phone call
@@ -203,12 +204,20 @@ export function createCall4meServer(deps: McpDeps): McpServer {
   // its arguments, which carry personal details. A refused or failed call attempt shows up there
   // instead of only in the agent's chat.
   const register = server.registerTool.bind(server) as (name: string, config: unknown, handler: (...args: unknown[]) => Promise<CallToolResult>) => unknown;
+  const channel = channelOfSurface(surface);
   server.registerTool = ((name: string, config: unknown, handler: (...args: unknown[]) => Promise<CallToolResult>) =>
     register(name, config, async (...args: unknown[]) => {
       const started = Date.now();
-      const result = await handler(...args);
+      let result: CallToolResult;
+      try {
+        result = await handler(...args);
+      } catch (err) {
+        recordEventLater(deps.ctx, env, { accountId: account.id, name: 'mcp_tool', surface: channel, props: { tool: name, ok: false, duration_ms: Date.now() - started } });
+        throw err;
+      }
       const text = result.content?.find((c) => c.type === 'text')?.text ?? '';
       console.log(`mcp tool ${name} account=${account.id} surface=${surface} ${Date.now() - started}ms ${result.isError ? `error: ${text.replace(/\s+/g, ' ').slice(0, 200)}` : 'ok'}`);
+      recordEventLater(deps.ctx, env, { accountId: account.id, name: 'mcp_tool', surface: channel, props: { tool: name, ok: !result.isError, duration_ms: Date.now() - started, error: result.isError ? 'refused' : undefined } });
       return result;
     })) as typeof server.registerTool;
 

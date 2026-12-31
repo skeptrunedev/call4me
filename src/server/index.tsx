@@ -49,7 +49,8 @@ import { admin } from './routes/admin';
 import { BlogError } from './services/blog';
 import { exampleAudio } from './lib/example-audio';
 import { analytics, emailHashOf } from './services/analytics';
-import { firstTouchCookie, firstTouchOf, firstTouchSetCookie, isCrawler } from './lib/first-touch';
+import { aiCrawlerOf, firstTouchCookie, firstTouchOf, firstTouchSetCookie, isCrawler } from './lib/first-touch';
+import { recordEvent } from './services/events';
 import { redditConversions, redditCookies, redditVisitCookie, redditVisitOf, saveRedditVisit } from './lib/reddit';
 import { metaConversions } from './lib/meta';
 import { siteData } from './routes/site-data';
@@ -184,6 +185,25 @@ app.use('*', async (c, next) => {
   c.set('gaEmailHash', account ? await emailHashOf(account) : null);
   if (account) c.executionCtx.waitUntil(analytics(c.env).seen(account, visitor(c)));
   await next();
+});
+
+// First-party visit, AI/markdown fetch and page analytics. Recorded on the server so ad blockers,
+// crawlers and answer engines are visible in analytics_events, not only in browser GA.
+app.use('*', async (c, next) => {
+  await next();
+  if ((c.req.method !== 'GET' && c.req.method !== 'HEAD') || c.res.status !== 200) return;
+  const type = c.res.headers.get('content-type') ?? '';
+  const html = type.includes('text/html');
+  const markdown = type.includes('text/markdown');
+  if (!html && !markdown) return;
+  const path = new URL(c.req.url).pathname;
+  const ua = c.req.header('user-agent');
+  const markdownRequested = markdown || prefersMarkdown(c.req.header('accept') ?? '');
+  const ai = aiCrawlerOf(ua);
+  const accountId = c.get('account')?.id ?? null;
+  if (ai || markdownRequested) {
+    c.executionCtx.waitUntil(recordEvent(c.env, { accountId, name: 'ai_fetch', surface: 'ai', props: { path, agent: ai ?? 'markdown', markdown: markdownRequested, tokens: Number(c.res.headers.get('x-markdown-tokens')) || undefined } }));
+  }
 });
 
 // Advertise the API catalog from the site root, as RFC 9727 section 3 suggests.

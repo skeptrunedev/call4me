@@ -37,6 +37,62 @@ async function renderCallCount(db: D1Database, url: string, waiter: Pick<Executi
   }
 }
 
+/**
+ * Client-side engagement and CTA events to GA and a first-party mirror (/track, routes/public.tsx),
+ * so link clicks, form starts, prompt copies, recording plays and blog read depth are not lost to
+ * ad blockers and can be read next to server events.
+ */
+const TRACK_SCRIPT = `
+(function () {
+  var page = location.pathname;
+  function beacon(name, props) {
+    try { if (navigator.sendBeacon) navigator.sendBeacon('/track', new Blob([JSON.stringify({ name: name, props: props || {} })], { type: 'application/json' })); } catch (e) {}
+  }
+  function send(name, props) {
+    props = props || {};
+    props.page = props.page || page;
+    if (typeof window.gtag === 'function') window.gtag('event', name, props);
+    beacon(name, props);
+  }
+  beacon('page_view', { path: page, referrer: document.referrer ? String(document.referrer).slice(0, 200) : '' });
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    var copy = t && t.closest ? t.closest('.copy-prompt') : null;
+    if (copy) send('prompt_copied', { label: (copy.textContent || '').trim().slice(0, 60) });
+    var a = t && t.closest ? t.closest('a[href]') : null;
+    if (!a) return;
+    var raw = a.getAttribute('href') || '';
+    if (!raw || raw.charAt(0) === '#' || /^(javascript|mailto|tel):/i.test(raw)) return;
+    var u; try { u = new URL(a.href, location.href); } catch (e) { return; }
+    var internal = u.origin === location.origin;
+    if (internal && u.pathname === page && u.hash) return;
+    send('link_click', { target: internal ? u.pathname : u.hostname, outbound: !internal });
+  }, true);
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target;
+    if (!f || f.tagName !== 'FORM') return;
+    var action = new URL(f.getAttribute('action') || location.href, location.href).pathname;
+    send('form_submit', { action: action });
+    if (action === '/add-funds' || action === '/buy' || action === '/account/funds' || action.indexOf('/add/') === 0) send('begin_checkout', { action: action });
+  }, true);
+  document.addEventListener('play', function (ev) {
+    var el = ev.target;
+    if (el && el.tagName === 'AUDIO') send('audio_play', { src: String(el.getAttribute('src') || '').split('/').pop() });
+  }, true);
+  if (document.body && String(document.body.dataset.page || '').indexOf('blog') === 0) {
+    var seen = {};
+    window.addEventListener('scroll', function () {
+      var room = document.documentElement.scrollHeight - window.innerHeight;
+      if (room <= 0) return;
+      var pct = Math.round((window.scrollY / room) * 100);
+      [50, 100].forEach(function (depth) {
+        if (pct >= depth && !seen[depth]) { seen[depth] = 1; send('blog_scroll', { depth: depth }); }
+      });
+    }, { passive: true });
+  }
+})();
+`;
+
 /** Copies the textarea that follows a `.copy-prompt` button: execCommand first (works on any real click), clipboard API second. */
 const COPY_SCRIPT = `
 (function () {
@@ -319,6 +375,7 @@ export const Layout: FC<{
           </div>
         </footer>
         {staticConfig && <script src="/static/site-data.js" defer></script>}
+        {scripts && analytics && <script>{raw(TRACK_SCRIPT)}</script>}
         {scripts && <script>{raw(COPY_SCRIPT)}</script>}
         {scripts && <script>{raw(WEBMCP_SCRIPT)}</script>}
       </body>

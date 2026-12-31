@@ -3,6 +3,9 @@
  * reloads, and the calls its agent places. Events go out under the account's id (GA's user_id,
  * Meta's hashed external_id) and its browser's ids, so activity that happens with no browser
  * (webhooks, agents) still joins the visits and ad clicks that led to it.
+ *
+ * Every event also lands in the first-party analytics_events table (services/events.ts), even
+ * when GA/Meta/Reddit are unset or the browser blocks them.
  */
 import { decodeFirstTouch, firstTouchUserProperties, type FirstTouch } from '../lib/first-touch';
 import { gaEmailHash, sendGa, type GaClient, type GaEvent } from '../lib/ga';
@@ -11,6 +14,7 @@ import { newId, now } from '../lib/ids';
 import { metaConversions, type MetaBrowser, type MetaEvent } from '../lib/meta';
 import type { Account } from './accounts';
 import { attachRedditVisit, redditConversions } from '../lib/reddit';
+import { recordEvent } from './events';
 
 /**
  * A stable stand-in client id for an account GA has never seen in a browser, shaped like gtag's
@@ -59,12 +63,22 @@ export const emailHashOf = async (account: Pick<Account, 'email'>): Promise<stri
   return email ? gaEmailHash(email) : null;
 };
 
+/** The surface an account signed up from: its first landing tells checkout and MCP installs apart. */
+function signupSurface(touch: FirstTouch | null): string {
+  const landing = touch?.landing ?? '';
+  if (landing.startsWith('/mcp')) return 'mcp';
+  if (landing.startsWith('/welcome') || landing.startsWith('/add/')) return 'checkout';
+  if (landing.startsWith('/instinct')) return 'instinct';
+  if (landing.startsWith('/account/call-link') || landing.startsWith('/i/')) return 'call_link';
+  return 'web';
+}
+
 export function analytics(env: Pick<Env, 'DB' | 'GA_API_SECRET' | 'META_PIXEL_ID' | 'META_CAPI_TOKEN' | 'REDDIT_PIXEL_ID' | 'REDDIT_CAPI_TOKEN' | 'REDDIT_TEST_ID'>) {
   const db = env.DB;
   const metaOn = Boolean(env.META_PIXEL_ID && env.META_CAPI_TOKEN);
 
   /** sign_up goes out once per account, ahead of its first tracked activity, to GA and Meta alike. */
-  async function claimSignup(account: Account): Promise<{ events: GaEvent[]; claimed: boolean }> {
+  async function claimSignup(account: Account, touch: FirstTouch | null): Promise<{ events: GaEvent[]; claimed: boolean }> {
     if (account.ga_signup_at !== null) return { events: [], claimed: false };
     const claimed = await db.prepare(`UPDATE accounts SET ga_signup_at = ? WHERE id = ? AND ga_signup_at IS NULL`).bind(now(), account.id).run();
     if (!claimed.meta.changes) return { events: [], claimed: false };
@@ -73,7 +87,18 @@ export function analytics(env: Pick<Env, 'DB' | 'GA_API_SECRET' | 'META_PIXEL_ID
       .prepare(`SELECT p."providerId" AS provider FROM accounts a JOIN "account" p ON p."userId" = a.user_id WHERE a.id = ? LIMIT 1`)
       .bind(account.id)
       .first<{ provider: string }>();
-    return { events: [{ name: 'sign_up', params: { method: provider?.provider ?? 'checkout' } }], claimed: true };
+    return {
+      events: [{
+        name: 'sign_up',
+        params: {
+          method: provider?.provider ?? 'checkout',
+          surface: signupSurface(touch),
+          ...(touch?.source ? { source: touch.source } : {}),
+          ...(touch?.medium ? { medium: touch.medium } : {}),
+        },
+      }],
+      claimed: true,
+    };
   }
 
   /**
@@ -95,10 +120,12 @@ export function analytics(env: Pick<Env, 'DB' | 'GA_API_SECRET' | 'META_PIXEL_ID
       account.reddit_first_visit_id ??= from.redditVisitId;
       account.reddit_last_visit_id = from.redditVisitId;
     }
-    if (!env.GA_API_SECRET && !metaOn && !env.REDDIT_PIXEL_ID && !env.REDDIT_CAPI_TOKEN) return;
     const touch = await firstTouch(account, from);
-    const signup = await claimSignup(account);
+    const signup = await claimSignup(account, touch);
     const all = [...signup.events, ...events];
+    // The first-party record always lands, even with GA/Meta/Reddit unset or blocked.
+    await Promise.all(all.map((event) => recordEvent(env, { accountId: account.id, name: event.name, surface: typeof event.params?.surface === 'string' ? event.params.surface : typeof event.params?.channel === 'string' ? event.params.channel : null, props: event.params ?? {} })));
+    if (!env.GA_API_SECRET && !metaOn && !env.REDDIT_PIXEL_ID && !env.REDDIT_CAPI_TOKEN) return;
     const client = from.ga ?? (account.ga_client_id ? { clientId: account.ga_client_id, sessionId: null } : serverClient(account));
     // The account's last known Meta ids stand in for any the event's own browser lacks.
     const browser: MetaBrowser = {
@@ -123,6 +150,11 @@ export function analytics(env: Pick<Env, 'DB' | 'GA_API_SECRET' | 'META_PIXEL_ID
   return {
     track,
 
+    /** Record a first-party product event for an account without sending it to ad platforms. */
+    async event(account: Pick<Account, 'id'>, name: string, props: Record<string, string | number | boolean | null | undefined> = {}, surface?: string | null): Promise<void> {
+      await recordEvent(env, { accountId: account.id, name, props, surface });
+    },
+
     /** A signed-in page view: remember the browser for later server-side events, and report a new sign-up from it. */
     async seen(account: Account, from: Visitor): Promise<void> {
       if (from.redditVisitId) {
@@ -138,6 +170,13 @@ export function analytics(env: Pick<Env, 'DB' | 'GA_API_SECRET' | 'META_PIXEL_ID
       await firstTouch(account, from);
       if (from.ga && from.ga.clientId !== account.ga_client_id) await db.prepare(`UPDATE accounts SET ga_client_id = ? WHERE id = ?`).bind(from.ga.clientId, account.id).run();
       if (account.ga_signup_at === null) await track(account, [], from);
+      // A new GA session after signup is a returning visit: report it once per session.
+      const sessionId = from.ga?.sessionId ?? null;
+      if (sessionId && sessionId !== account.ga_last_session_id) {
+        await db.prepare(`UPDATE accounts SET ga_last_session_id = ? WHERE id = ?`).bind(sessionId, account.id).run();
+        account.ga_last_session_id = sessionId;
+        if (account.ga_signup_at !== null) await track(account, [{ name: 'login', params: { method: 'session' } }], from);
+      }
     },
 
     /** Credits bought: a checkout (`transactionId` is its Stripe session) or a monthly reload (its invoice). */
@@ -150,6 +189,27 @@ export function analytics(env: Pick<Env, 'DB' | 'GA_API_SECRET' | 'META_PIXEL_ID
       if (opts.firstPayment) {
         await reddit.queue(account, { trackingType: 'CUSTOM', customEventName: 'First payment', conversionId: `first_payment:${account.id}`, sourceRef: account.id, at: now(), website: true }, visitId);
       }
+    },
+
+    /** A checkout session was created, signed in or not: the step before purchase that was invisible. */
+    async checkoutStarted(opts: { account?: Account | null; transactionId: string; cents: number; monthly: boolean; promotion?: string | null; from?: Visitor }): Promise<void> {
+      const touch = opts.from?.touch ?? decodeFirstTouch(opts.account?.first_touch);
+      await recordEvent(env, {
+        accountId: opts.account?.id ?? null,
+        name: 'checkout_started',
+        surface: 'web',
+        props: { transaction_id: opts.transactionId, amount_cents: opts.cents, monthly: opts.monthly, promotion: opts.promotion ?? null, source: touch?.source ?? null, medium: touch?.medium ?? null },
+      });
+      if (!env.GA_API_SECRET) return;
+      const client = opts.from?.ga ?? (opts.account?.ga_client_id ? { clientId: opts.account.ga_client_id, sessionId: null } : null);
+      if (!client) return;
+      await sendGa(env, {
+        client,
+        userId: opts.account?.id,
+        emailHash: opts.account ? await emailHashOf(opts.account) : null,
+        userProperties: touch ? firstTouchUserProperties(touch) : undefined,
+        events: [{ name: 'begin_checkout', params: { transaction_id: opts.transactionId, currency: 'USD', value: opts.cents / 100, monthly: opts.monthly } }],
+      });
     },
   };
 }

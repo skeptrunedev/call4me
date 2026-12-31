@@ -154,7 +154,7 @@ instinct.post('/calls', async (c) => {
   const parsed = placeInput.safeParse(input.raw);
   if (!parsed.success) return homePage(c, account, { error: z.prettifyError(parsed.error), draft }, 400);
   try {
-    const row = await outlive(c.executionCtx, placeCall(c.env, origin(c), account, parsed.data, 'agents'));
+    const row = await outlive(c.executionCtx, placeCall(c.env, origin(c), account, parsed.data, 'agents', { channel: 'instinct' }));
     return c.redirect(`/instinct/calls/${row.id}`, 303);
   } catch (err) {
     if (err instanceof CallError || err instanceof NumberError || err instanceof ProfileError) return homePage(c, account, { error: err.message, draft }, 400);

@@ -5,6 +5,8 @@
 import { hmacHex, safeEqual } from '../lib/keys';
 import { isRecipientRejected, type Messenger } from '../lib/messaging';
 import { now } from '../lib/ids';
+import { trackEmailHtml } from '../lib/email-tracking';
+import { recordEvent } from './events';
 
 export interface DripEmail {
   subject: string;
@@ -213,7 +215,9 @@ export async function runDrip(opts: {
         const host = new URL(opts.origin).host;
         const email = fill(template, { host, addCredits: `${host}${await addCreditsPath(opts.secret, a.id)}` });
         const { subject, text, html } = render(email, await unsubscribeUrl(opts.origin, opts.secret, a.id), host);
-        await opts.messenger.sendEmail(a.email, subject, text, html);
+        const tracked = await trackEmailHtml(html, { origin: opts.origin, secret: opts.secret, accountId: a.id, campaign: `drip_${step.id}` });
+        await opts.messenger.sendEmail(a.email, subject, text, tracked);
+        await recordEvent({ DB: opts.db }, { accountId: a.id, name: 'email_sent', props: { campaign: `drip_${step.id}` } });
         tally.sent++;
       } catch (err) {
         tally.failed++;

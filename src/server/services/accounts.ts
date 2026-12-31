@@ -1,5 +1,6 @@
 import { newId, now } from '../lib/ids';
 import { keyHint, newApiKey, normalizeKey, sealKey, sha256Hex, unsealKey } from '../lib/keys';
+import { recordEvent } from './events';
 
 export interface Account {
   id: string;
@@ -11,6 +12,8 @@ export interface Account {
   ga_client_id: string | null;
   /** When GA was sent this account's sign_up; null until its first tracked activity. */
   ga_signup_at: number | null;
+  /** Latest GA session the account was seen in, so a new session can report a login once. */
+  ga_last_session_id: string | null;
   /** Meta's browser id and latest ad click from the account's signed-in browser (lib/meta.ts). */
   meta_fbp: string | null;
   meta_fbc: string | null;
@@ -40,7 +43,7 @@ export interface Account {
 
 /** The columns every Account is read with. */
 export const ACCOUNT_FIELDS = [
-  'id', 'email', 'display_name', 'key_prefix', 'created_at', 'ga_client_id', 'ga_signup_at', 'meta_fbp', 'meta_fbc',
+  'id', 'email', 'display_name', 'key_prefix', 'created_at', 'ga_client_id', 'ga_signup_at', 'ga_last_session_id', 'meta_fbp', 'meta_fbc',
   'first_touch', 'reddit_first_visit_id', 'reddit_last_visit_id', 'sales_calls', 'found_via', 'zdr', 'unmetered', 'answer_calls', 'incoming_call_emails_since',
   'auto_topup_cents', 'auto_topup_below_cents', 'auto_topup_card', 'auto_topup_error',
 ] as const;
@@ -122,6 +125,7 @@ export function accounts(db: D1Database) {
         .prepare(`UPDATE accounts SET key_hash = ?, key_prefix = ?, key_sealed = ? WHERE id = ?`)
         .bind(await sha256Hex(key), keyHint(key), await sealKey(secret, key), accountId)
         .run();
+      await recordEvent({ DB: db }, { accountId, name: 'api_key_rotated' });
       return key;
     },
 
@@ -141,7 +145,11 @@ export function accounts(db: D1Database) {
         .prepare(`UPDATE accounts SET key_hash = ?, key_prefix = ?, key_sealed = ? WHERE id = ? AND key_sealed IS NOT DISTINCT FROM ?`)
         .bind(await sha256Hex(key), keyHint(key), await sealKey(secret, key), accountId, row?.key_sealed ?? null)
         .run();
-      return (r.meta.changes ?? 0) > 0 ? key : this.promptKey(accountId, secret);
+      if ((r.meta.changes ?? 0) > 0) {
+        await recordEvent({ DB: db }, { accountId, name: 'api_key_created' });
+        return key;
+      }
+      return this.promptKey(accountId, secret);
     },
 
     async setDisplayName(accountId: string, name: string | null): Promise<void> {

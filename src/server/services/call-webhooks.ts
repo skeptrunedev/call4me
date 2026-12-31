@@ -2,6 +2,7 @@ import { newId, now } from '../lib/ids';
 import { hmacHex, sealKey, sha256Hex, unsealKey } from '../lib/keys';
 import { MAX_WEBHOOKS, webhookEventsInput, webhookInput, webhookUrl, type CallEvent, type Webhook } from '../lib/webhook-schema';
 import type { CallRow } from './call-store';
+import { recordEvent } from './events';
 
 export class WebhookError extends Error {
   constructor(message: string, public status: 400 | 404 | 409 | 429 = 400) {
@@ -9,7 +10,7 @@ export class WebhookError extends Error {
   }
 }
 
-type Destination = { id: string; url_sealed: string };
+type Destination = { id: string; url_sealed: string; account_id?: string | null };
 type Subscription = Destination & {
   events: string;
   last_attempt_at: number | null;
@@ -75,6 +76,7 @@ export function callWebhooks(env: Env, accountId: string) {
          ON CONFLICT(account_id, url_hash) DO NOTHING RETURNING *`,
       ).bind(id, accountId, sealed, hash, JSON.stringify(parsed.data.events), now()).first<Subscription>();
       if (!row) throw new WebhookError(`use a different URL or edit an existing webhook. you can have up to ${MAX_WEBHOOKS}.`, 409);
+      await recordEvent(env, { accountId, name: 'webhook_created', surface: 'web', props: { events: parsed.data.events.length } });
       return { ...await view(env, row), signing_secret: secret };
     },
 
@@ -86,12 +88,14 @@ export function callWebhooks(env: Env, accountId: string) {
          WHERE id = ?2 AND account_id = ?3 RETURNING *`,
       ).bind(JSON.stringify(parsed.data.events), id, accountId).first<Subscription>();
       if (!row) throw missing();
+      await recordEvent(env, { accountId, name: 'webhook_updated', surface: 'web', props: { events: parsed.data.events.length, webhook_id: id } });
       return view(env, row);
     },
 
     async remove(id: string) {
       const result = await db.prepare('DELETE FROM call_webhooks WHERE id = ? AND account_id = ?').bind(id, accountId).run();
       if (!result.meta.changes) throw missing();
+      await recordEvent(env, { accountId, name: 'webhook_removed', surface: 'web', props: { webhook_id: id } });
     },
 
     /** Send a signed ping, never a previous call or a real customer payload. */
@@ -106,6 +110,7 @@ export function callWebhooks(env: Env, accountId: string) {
       }
       const status = await post(env, row, JSON.stringify({ id: 'evt_' + newId(), type: 'webhook.test', occurred_at: iso(at) }));
       await record(db, id, 'webhook.test', at, status, null).run();
+      await recordEvent(env, { accountId, name: 'webhook_tested', surface: 'web', props: { webhook_id: id, ok: status !== null && status >= 200 && status < 300, status: status ?? 0 } });
       return status;
     },
   };
@@ -153,7 +158,7 @@ async function deliver(env: Env, id: string, at: number) {
   const [claim, target] = await db.batch([
     db.prepare('UPDATE call_webhook_deliveries SET next_at = ?, attempts = attempts + 1 WHERE id = ? AND next_at <= ? RETURNING *').bind(at + LEASE_MS, id, at),
     db.prepare(
-      `SELECT w.id, w.url_sealed FROM call_webhook_deliveries d
+      `SELECT w.id, w.url_sealed, w.account_id FROM call_webhook_deliveries d
        JOIN call_webhooks w ON w.id = d.webhook_id JOIN calls c ON c.id = d.call_id
        WHERE d.id = ? AND c.account_id = w.account_id AND c.purged_at IS NULL AND c.delete_requested_at IS NULL`,
     ).bind(id),
@@ -179,6 +184,14 @@ async function deliver(env: Env, id: string, at: number) {
     retry === null ? remove : db.prepare('UPDATE call_webhook_deliveries SET next_at = ? WHERE id = ? AND attempts = ?').bind(retry, id, d.attempts),
   ]);
   if (!ok) console.warn('webhook delivery failed', id, d.event, status, d.attempts);
+  if (!ok || retry === null) {
+    await recordEvent(env, {
+      accountId: to.account_id ?? null,
+      name: ok ? 'webhook_delivered' : 'webhook_delivery_failed',
+      surface: 'webhook',
+      props: { event: d.event, ok, status: status ?? 0, attempts: d.attempts, final: retry === null },
+    });
+  }
 }
 
 /** Carrier notifications can drain one call immediately. The minute cron also

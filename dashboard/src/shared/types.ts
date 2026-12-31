@@ -11,11 +11,39 @@ export interface AccountRow {
   reddit_last_visit_id?: string | null;
 }
 export interface TopupRow {
-  account_id: string;
+  account_id: string | null;
   amount_cents: number;
-  paid_at: number;
+  paid_at: number | null;
+  created_at: number;
+  status: string;
   monthly: number;
   reddit_visit_id?: string | null;
+  auto_topup_cents?: number | null;
+  auto_topup_choice?: string | null;
+  stripe_session_id?: string | null;
+}
+
+export interface AutoTopupRow {
+  id: string;
+  account_id: string;
+  cents: number;
+  charged_cents: number;
+  status: string;
+  created_at: number;
+}
+
+export interface EventRow {
+  account_id: string | null;
+  name: string;
+  surface: string | null;
+  props: string | null;
+  created_at: number;
+}
+
+export interface AcquisitionRow {
+  kind: "source" | "page" | "agent" | "total_view" | "total_ai";
+  value: string;
+  count: number;
 }
 
 export interface RedditVisitRow {
@@ -83,6 +111,14 @@ export interface CallRow {
   billed_seconds: number | null;
   cost_cents: number | null;
   result: string | null;
+  answered_at?: number | null;
+  ended_at?: number | null;
+  hold_seconds?: number | null;
+  person_seconds?: number | null;
+  price_cents?: number | null;
+  channel?: string | null;
+  destination_country?: string | null;
+  zdr?: number | null;
 }
 export interface LedgerRow {
   account_id: string;
@@ -157,9 +193,41 @@ export interface Metrics {
     repeatBuyers: number;
     spentCents: number;
     medianMinutesToPay: number | null;
+    checkoutStarted: number;
+    checkoutAbandoned: number;
+    refundsCents: number;
+    disputes: number;
+    autoTopupPaidCents: number;
+    autoTopupFailed: number;
+    autoTopupSuccessRate: number | null;
   };
   funnel: { label: string; users: number }[];
   outcomes: { result: string; calls: number }[];
+  quality: {
+    outboundAnswered: number;
+    outboundCompleted: number;
+    outboundAnsweredRate: number;
+    doneRate: number;
+    avgHoldSeconds: number;
+    avgPersonSeconds: number;
+    inboundCalls: number;
+    inboundAnswered: number;
+    inboundResolved: number;
+  };
+  economics: {
+    byCountry: { country: string; calls: number; minutes: number; revenueCents: number; zdrCalls: number; avgPricePerMinuteCents: number | null }[];
+    byChannel: { channel: string; calls: number; answered: number; done: number; revenueCents: number }[];
+  };
+  emails: { campaign: string; sent: number; opened: number; clicked: number; calledAfter: number; paidAfter: number }[];
+  promotions: { promotion: string; checkouts: number; paid: number }[];
+  events: { name: string; count: number; accounts: number }[];
+  acquisition: {
+    pageViews: number;
+    aiFetches: number;
+    topSources: { source: string; count: number }[];
+    topPages: { path: string; count: number }[];
+    aiAgents: { agent: string; count: number }[];
+  };
   days: Day[];
   cohorts: Cohort[];
   users: UserRow[];

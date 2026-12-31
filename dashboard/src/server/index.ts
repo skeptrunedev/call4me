@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { computeMetrics } from "./metrics";
 import { postgresBatch } from "./pg";
-import type { AccountRow, CallRow, LedgerRow, RedditConversionRow, RedditSpendRow, RedditVisitRow, TopupRow } from "../shared/types";
+import type { AccountRow, AcquisitionRow, AutoTopupRow, CallRow, EventRow, LedgerRow, RedditConversionRow, RedditSpendRow, RedditVisitRow, TopupRow } from "../shared/types";
 
 export interface Env {
   HYPERDRIVE?: { connectionString?: string };
@@ -68,8 +68,8 @@ const dashboardQueries = [
      (SELECT MIN(r.renews_at) FROM reloads r WHERE r.account_id = a.id AND r.status NOT IN ('canceled', 'incomplete_expired')) AS reload_renews_at,
      a.reddit_first_visit_id, a.reddit_last_visit_id
    FROM accounts a`,
-  "SELECT account_id, amount_cents, paid_at, monthly, reddit_visit_id FROM topups WHERE status = 'paid' AND account_id IS NOT NULL",
-  "SELECT account_id, created_at, direction, status, billed_seconds, cost_cents, json_extract(outcome, '$.result') AS result FROM calls",
+  "SELECT account_id, amount_cents, paid_at, created_at, status, monthly, reddit_visit_id, auto_topup_cents, auto_topup_choice, stripe_session_id FROM topups",
+  "SELECT account_id, created_at, direction, status, billed_seconds, cost_cents, json_extract(outcome, '$.result') AS result, answered_at, ended_at, hold_seconds, person_seconds, price_cents, channel, destination_country, zdr FROM calls",
   `SELECT account_id, CAST(SUM(amount_cents) AS BIGINT) AS balance_cents,
      CAST(SUM(CASE WHEN kind = 'adjustment' THEN amount_cents ELSE 0 END) AS BIGINT) AS granted_cents,
      CAST(SUM(CASE WHEN kind IN ('topup', 'reload') THEN amount_cents ELSE 0 END) AS BIGINT) AS funded_cents,
@@ -78,13 +78,20 @@ const dashboardQueries = [
   "SELECT id, visitor_id, account_id, campaign_id, campaign_name, ad_group_id, ad_group_name, audience, ad_id, ad_name, creative_id, creative_name, visited_at FROM reddit_visits",
   "SELECT campaign_id, campaign_name, ad_group_id, ad_group_name, ad_id, ad_name, creative_id, creative_name, spend_micros FROM reddit_ad_spend",
   "SELECT conversion_id, event_name, status, attempts, last_http_status, last_error, last_attempt_at, delivered_at, event_at FROM reddit_conversions ORDER BY event_at DESC LIMIT 200",
+  "SELECT id, account_id, cents, charged_cents, status, created_at FROM auto_topups",
+  "SELECT account_id, name, surface, props, created_at FROM analytics_events WHERE created_at >= (extract(epoch FROM now()) * 1000)::bigint - 7776000000 AND name NOT IN ('page_view', 'ai_fetch')",
+  `(SELECT 'source' AS kind, COALESCE(props::jsonb->>'source', '(direct)') AS value, COUNT(*) AS count FROM analytics_events WHERE name = 'page_view' AND created_at >= (extract(epoch FROM now()) * 1000)::bigint - 7776000000 GROUP BY 2 ORDER BY 3 DESC LIMIT 12)
+   UNION ALL (SELECT 'page', COALESCE(props::jsonb->>'path', 'unknown'), COUNT(*) FROM analytics_events WHERE name = 'page_view' AND created_at >= (extract(epoch FROM now()) * 1000)::bigint - 7776000000 GROUP BY 2 ORDER BY 3 DESC LIMIT 12)
+   UNION ALL (SELECT 'agent', COALESCE(props::jsonb->>'agent', 'unknown'), COUNT(*) FROM analytics_events WHERE name = 'ai_fetch' AND created_at >= (extract(epoch FROM now()) * 1000)::bigint - 7776000000 GROUP BY 2 ORDER BY 3 DESC LIMIT 12)
+   UNION ALL (SELECT 'total_view', 'page_views', COUNT(*) FROM analytics_events WHERE name = 'page_view' AND created_at >= (extract(epoch FROM now()) * 1000)::bigint - 7776000000)
+   UNION ALL (SELECT 'total_ai', 'ai_fetches', COUNT(*) FROM analytics_events WHERE name = 'ai_fetch' AND created_at >= (extract(epoch FROM now()) * 1000)::bigint - 7776000000)`,
 ];
 
 app.get("/api/metrics", async (c) => {
   const connectionString = c.env.HYPERDRIVE_CACHED?.connectionString ?? c.env.HYPERDRIVE?.connectionString;
   if (!connectionString) return c.json({ error: "Database is not configured" }, 503);
   const rows = await postgresBatch(connectionString, dashboardQueries);
-  const [accounts, topups, calls, ledger, redditVisits, redditSpend, redditConversions] = rows;
+  const [accounts, topups, calls, ledger, redditVisits, redditSpend, redditConversions, autoTopups, events, acquisitionRows] = rows;
   return c.json(
     computeMetrics(
       {
@@ -95,6 +102,9 @@ app.get("/api/metrics", async (c) => {
         redditVisits: redditVisits as unknown as RedditVisitRow[],
         redditSpend: redditSpend as unknown as RedditSpendRow[],
         redditConversions: redditConversions as unknown as RedditConversionRow[],
+        autoTopups: autoTopups as unknown as AutoTopupRow[],
+        events: events as unknown as EventRow[],
+        acquisitionRows: acquisitionRows as unknown as AcquisitionRow[],
       },
       list(c.env.INTERNAL_EMAILS),
       Date.now(),

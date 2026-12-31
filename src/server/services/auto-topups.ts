@@ -21,6 +21,7 @@ import { errorText } from '../lib/errors';
 import { realEmail } from '../lib/auth-options';
 import { isRecipientRejected, makeMessenger, type Messenger } from '../lib/messaging';
 import { accounts, type Account } from './accounts';
+import { recordEvent } from './events';
 import { unusedHoldCents, type CallRow } from './call-store';
 import { lifetimePromotion, makeStripe, MAX_TOPUP_CENTS, MIN_TOPUP_CENTS, reloadOf, STATEMENT_SUFFIX, TopupError } from './topups';
 import { supporters } from './supporters';
@@ -209,13 +210,17 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
   async function paid(id: string, accountId: string, paymentIntentId: string): Promise<void> {
     await db.prepare(`UPDATE auto_topups SET status = 'paid', payment_intent_id = ? WHERE id = ? AND status = 'pending'`).bind(paymentIntentId, id).run();
     const row = await db.prepare(`SELECT cents FROM auto_topups WHERE id = ? AND account_id = ?`).bind(id, accountId).first<{ cents: number }>();
-    if (row) await ledger.post(accountId, row.cents, 'topup', `autotopup:${id}`, 'card, auto top-up');
+    if (row) {
+      await ledger.post(accountId, row.cents, 'topup', `autotopup:${id}`, 'card, auto top-up');
+      await recordEvent({ DB: db }, { accountId, name: 'auto_topup_charged', surface: 'auto', props: { auto_topup_id: id, cents: row.cents } });
+    }
   }
 
   /** A declined charge: record it, and turn auto top-up off until a card is saved again. Returns true the first time. */
   async function failed(id: string, accountId: string, error: string, paymentIntentId: string | null): Promise<boolean> {
     const r = await db.prepare(`UPDATE auto_topups SET status = 'failed', error = ?, payment_intent_id = COALESCE(?, payment_intent_id) WHERE id = ? AND status = 'pending'`).bind(error, paymentIntentId, id).run();
     await db.prepare(`UPDATE accounts SET auto_topup_error = ? WHERE id = ?`).bind(error, accountId).run();
+    if ((r.meta.changes ?? 0) > 0) await recordEvent({ DB: db }, { accountId, name: 'auto_topup_failed', surface: 'auto', props: { auto_topup_id: id } });
     return (r.meta.changes ?? 0) > 0;
   }
 
@@ -394,6 +399,7 @@ export function autoTopups(db: D1Database, stripe: Stripe) {
       if (!pm) return false;
       const customer = typeof session.customer === 'string' ? session.customer : (session.customer?.id ?? null);
       await db.prepare(`UPDATE accounts SET auto_topup_payment_method = ?, auto_topup_card = ?, auto_topup_customer_id = ?, auto_topup_error = NULL WHERE id = ?`).bind(pm.id, cardName(pm), customer, owner).run();
+      await recordEvent({ DB: db }, { accountId: owner, name: 'auto_topup_card_saved', surface: 'web' });
       return true;
     },
 

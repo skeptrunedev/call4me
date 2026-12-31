@@ -92,6 +92,9 @@ export interface CallRow {
   /** Seconds on hold already over (billed at half price), and when a hold still going started. */
   hold_seconds: number;
   hold_since: number | null;
+  /** Seconds the account holder spent on the call (patched in), and when they joined if still on now. */
+  person_seconds: number;
+  person_since: number | null;
   /** When the call's audio first reached the voice session; null if Telnyx never connected it. */
   audio_at: number | null;
   /** When its audio stream dropped, while it has not come back; null once audio flows again. */
@@ -114,6 +117,10 @@ export interface CallRow {
   /** The Idempotency-Key the request placing it sent, and its body's fingerprint (lib/idempotency.ts). */
   idempotency_key: string | null;
   idempotency_hash: string | null;
+  /** Where the call was placed from: web, api, mcp, mcp_chatgpt, mcp_claude, x402, instinct, link, scheduled. */
+  channel: string | null;
+  /** ISO country of to_number when the call was placed (for destination economics). */
+  destination_country: string | null;
   /** 1 for a call made or answered with zero data retention on (services/zdr.ts): billed at 1.5x, its content deleted after it ends. */
   zdr: number;
   /** When the call's content was deleted (zero data retention, or on request); null before that. */

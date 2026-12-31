@@ -16,6 +16,7 @@ import { profileOf, profiles } from './profiles';
 import { accentOf, answeringInstructionsOf, assistantNameOf, namePronunciationOf, voiceOf, type Profile, type Surface } from './intake';
 import { calls, CallError, LIMITS, likelyTask, localTimeIn, openTaskOf, SECRET_MASK, todayUtc, zdrOf, type Brief, type CallRow, type OfferedTask, type Outcome, type PlaceCallInput, type TaskInFull } from './calls';
 import { analytics } from './analytics';
+import { channelOfSurface, recordEvent } from './events';
 import { errorText } from '../lib/errors';
 import { topUpNow } from './auto-topups';
 
@@ -187,16 +188,22 @@ export async function placeCall(
   account: Account,
   input: PlaceCallInput & { voice?: Voice },
   surface: Surface = 'agents',
-  execution: { unattended?: boolean; idempotency?: Idempotency } = {},
+  execution: { unattended?: boolean; idempotency?: Idempotency; channel?: string } = {},
 ): Promise<CallRow> {
   // Held at the destination's price; billed by the caller ID the call goes out from (callPrice).
   let price = zdrPrice(pricePerMinuteTo(env, input.to, input.from), zdrOf(account, input));
   const db = calls(env.DB);
+  const channel = execution.channel ?? channelOfSurface(surface);
   // A call refused for its balance on an account with auto top-up charges the saved card now and
   // goes ahead, instead of waiting for the cron (services/auto-topups.ts).
-  const created = await db.create(account, input, price, surface, execution.idempotency).catch(async (err: unknown) => {
-    if (!(err instanceof CallError && err.status === 402 && (await topUpNow(env, account.id)))) throw err;
-    return db.create(account, input, price, surface, execution.idempotency);
+  const created = await db.create(account, input, price, surface, execution.idempotency, channel).catch(async (err: unknown) => {
+    if (!(err instanceof CallError && err.status === 402)) throw err;
+    if (await topUpNow(env, account.id)) {
+      await recordEvent(env, { accountId: account.id, name: 'call_auto_topup', surface: channel, props: { succeeded: true, channel } });
+      return db.create(account, input, price, surface, execution.idempotency, channel);
+    }
+    await recordEvent(env, { accountId: account.id, name: 'call_auto_topup', surface: channel, props: { succeeded: false, channel } });
+    throw err;
   });
   const { call, secrets, to, personPhone, personName } = created;
   let controlId: string | null = null;
@@ -293,6 +300,7 @@ export async function placeCall(
   } catch (err) {
     // The full carrier error stays on the call row for debugging; the agent gets the short version.
     console.error('place call failed', call.id, errorText(err));
+    await recordEvent(env, { accountId: account.id, name: 'call_failed', surface: channel, props: { call_id: call.id, channel, reason: dialFailureReason(err) } });
     await db.finish(call.id, { status: 'failed', error: String(err), pricePerMinuteCents: price });
     // Refused before the carrier took it, the call was never placed, so a retry with its key places it.
     if (!controlId && execution.idempotency) await db.releaseIdempotencyKey(call.id);
@@ -321,8 +329,22 @@ export async function placeCall(
     throw new CallError(`could not place the call (${call.id}): the phone carrier refused it. nothing was charged; try again shortly.`, 502, call.id);
   }
   // No category: some (doctor, dentist) are health information, which ad platforms must not get.
-  await analytics(env).track(account, [{ name: 'call_placed', params: { surface, call_id: call.id } }]);
+  await analytics(env).track(account, [{ name: 'call_placed', params: { surface, channel, call_id: call.id, scheduled: execution.unattended ? 1 : 0 } }]);
   return (await db.byId(call.id))!;
+}
+
+/** A coarse failure bucket for analytics; never the carrier detail or destination. */
+function dialFailureReason(err: unknown): string {
+  if (err instanceof VoiceDeployLocked) return 'voice_deploy_lock';
+  if (err instanceof NumberError) return 'number';
+  if (err instanceof TelnyxError) {
+    if (/\bD11\b|destination number is invalid/i.test(err.detail)) return 'invalid_number';
+    if (/\bD13|D24|PE5\b|no routes found|destination rate limit|whitelisted countries/i.test(err.detail)) return 'unsupported_destination';
+    if (/\bD41\b|prefix that is forbidden/i.test(err.detail)) return 'forbidden_prefix';
+    if (/\bD1\b|channel limit/i.test(err.detail)) return 'rate_limited';
+    return 'carrier_refused';
+  }
+  return 'other';
 }
 
 /**

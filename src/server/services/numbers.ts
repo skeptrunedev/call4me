@@ -13,6 +13,8 @@ import { addCreditsPath } from './drip';
 import { isRecipientRejected, makeMessenger, type Messenger } from '../lib/messaging';
 import { errorText } from '../lib/errors';
 import { cachedDatabase } from '../lib/db';
+import { recordEvent } from './events';
+import { trackEmailHtml } from '../lib/email-tracking';
 
 /**
  * The phone numbers an account holds. Its first US number is free and bought on its first
@@ -344,7 +346,9 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
       const text = `Your call4me number ${formatPhone(n.phone_number)} could not renew because your available credits do not cover its ${dollars(n.monthly_cents)} monthly fee.\n\nAdd credits before ${deadline} to keep this number: ${link}\n\nWe will retry renewal automatically. If there are still insufficient credits at that deadline, the number will be released and may become unavailable to buy again.`;
       const esc = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const html = text.split('\n\n').map(p => `<p>${esc(p).replace(esc(link), `<a href="${esc(link)}">add credits</a>`)}</p>`).join('\n');
-      await messenger.sendEmail(account.email, 'Add credits to keep your call4me number', text, html);
+      const tracked = await trackEmailHtml(html, { origin: `https://${env.CANONICAL_HOST}`, secret: env.BETTER_AUTH_SECRET, accountId: n.account_id, campaign: 'number_renewal' });
+      await messenger.sendEmail(account.email, 'Add credits to keep your call4me number', text, tracked);
+      await recordEvent(env, { accountId: n.account_id, name: 'email_sent', props: { campaign: 'number_renewal' } });
       await db.prepare(`UPDATE numbers SET renewal_email_sent_at = ?, renewal_email_claim_until = NULL WHERE id = ? AND paid_through = ? AND renewal_email_claim_until = ?`).bind(at, n.id, n.paid_through, until).run();
     } catch (err) {
       console.error('number renewal email failed', n.id, String(err));
@@ -435,6 +439,7 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
       .prepare(`INSERT INTO verified_numbers (id, account_id, phone_number, country, method, status, attempts, created_at) VALUES (?, ?, ?, ?, ?, 'pending', 0, ?)`)
       .bind(id, account.id, p.e164, p.country, method, now())
       .run();
+    await recordEvent({ DB: db }, { accountId: account.id, name: 'own_number_verification_started', surface: 'web', props: { method, country: p.country } });
     return ownNumberView((await db.prepare(`SELECT * FROM verified_numbers WHERE id = ?`).bind(id).first<VerifiedNumberRow>())!);
   }
 
@@ -459,6 +464,7 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
     }
     const at = now();
     await db.prepare(`UPDATE verified_numbers SET status = 'verified', verified_at = ? WHERE id = ?`).bind(at, row.id).run();
+    await recordEvent({ DB: db }, { accountId: account.id, name: 'own_number_verified', surface: 'web', props: { country: p.country } });
     return ownNumberView({ ...row, status: 'verified', verified_at: at });
   }
 
@@ -470,6 +476,7 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
     // Off the carrier's list too, so the next account to verify it starts from a fresh code.
     if (row.status === 'verified') await provider.deleteVerifiedNumber(row.phone_number);
     await db.prepare(`UPDATE verified_numbers SET status = 'removed', removed_at = ? WHERE id = ?`).bind(now(), row.id).run();
+    await recordEvent({ DB: db }, { accountId: account.id, name: 'own_number_removed', surface: 'web', props: { country: row.country } });
     return ownNumberView(row);
   }
 
@@ -487,12 +494,14 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
     if ((r.meta.changes ?? 0) === 0) return false;
     const paid = await db.prepare(`SELECT -amount_cents AS cents FROM ledger WHERE ref = ?`).bind(`number:${row.id}:buy`).first<{ cents: number }>();
     await refundOrder(row, paid?.cents ?? 0);
+    await recordEvent({ DB: db }, { accountId: row.account_id, name: 'number_order_failed', surface: 'auto', props: { country: row.country, refund_cents: paid?.cents ?? 0 } });
     return true;
   }
 
   /** A completed order: the number goes live and its first month starts now. The free first number has no months to pay for. */
   async function activate(row: NumberRow, at = now()): Promise<boolean> {
     const r = await db.prepare(`UPDATE numbers SET status = 'active', paid_through = ? WHERE id = ? AND status = 'pending'`).bind(row.included ? null : at + RENEWAL_DAYS * DAY, row.id).run();
+    if ((r.meta.changes ?? 0) > 0) await recordEvent({ DB: db }, { accountId: row.account_id, name: 'number_activated', surface: 'auto', props: { country: row.country, included: row.included === 1 } });
     return (r.meta.changes ?? 0) > 0;
   }
 
@@ -553,6 +562,7 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
     }
     if (placed.status === 'success') await activate(row);
     const bought = (await db.prepare(`SELECT * FROM numbers WHERE id = ?`).bind(id).first<NumberRow>())!;
+    await recordEvent({ DB: db }, { accountId: account.id, name: 'number_bought', surface: 'web', props: { country, monthly_cents: found.monthlyCents, upfront_cents: found.upfrontCents, active: bought.status === 'active' } });
     return bought.status === 'active' ? { number: numberView(bought) } : { pending: pendingNumberView(bought) };
   }
 
@@ -724,6 +734,7 @@ export function numbers(env: Env, messenger: Messenger = makeMessenger(env)) {
       if (row.included) return this.swapIncluded(account);
       await carrier(() => provider.releaseNumber(row.phone_number));
       await db.prepare(`UPDATE numbers SET status = 'released', released_at = ? WHERE id = ?`).bind(now(), row.id).run();
+      await recordEvent({ DB: db }, { accountId: account.id, name: 'number_released', surface: 'web', props: { country: row.country, included: row.included === 1 } });
       return numberView({ ...row, status: 'released' });
     },
 

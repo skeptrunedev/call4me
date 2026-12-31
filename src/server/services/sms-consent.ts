@@ -1,4 +1,5 @@
 import { now } from '../lib/ids';
+import { recordEvent } from './events';
 
 /** alerts: call4me alerts about the account. texts: the owner's own phone getting texts from their call4me texting numbers. */
 export type SmsProgram = 'alerts' | 'texts';
@@ -54,6 +55,7 @@ export function smsConsent(db: D1Database, program: SmsProgram) {
         FROM verified_numbers WHERE account_id = ? AND phone_number = ? AND country = 'US' AND status = 'verified'`)
         .bind(at, disclosure.version, disclosure.text, at, program, accountId, phoneNumber).run();
       if (!result.meta.changes) throw new SmsConsentError('choose a US phone number you have verified on this account.');
+      await recordEvent({ DB: db }, { accountId, name: 'sms_consent_subscribed', surface: 'web', props: { program } });
     },
 
     async revoke(accountId: string): Promise<void> {
@@ -63,6 +65,7 @@ export function smsConsent(db: D1Database, program: SmsProgram) {
         SELECT account_id, verified_number_id, phone_number, 'revoke', consented_at, ?, disclosure_version, disclosure_text, ?, program
         FROM sms_consent_events WHERE id = (SELECT id FROM sms_consent_events WHERE account_id = ? AND program = ? ORDER BY id DESC LIMIT 1)
         AND action = 'subscribe'`).bind(at, at, accountId, program).run();
+      await recordEvent({ DB: db }, { accountId, name: 'sms_consent_revoked', surface: 'web', props: { program } });
     },
   };
 }
