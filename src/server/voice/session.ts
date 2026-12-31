@@ -249,6 +249,17 @@ const STREAM_STOPPED_WAIT_MS = 2_000;
  */
 const STREAM_STOPPED_SETTLE_MS = 200;
 /**
+ * A stop on the phone stream this soon after a reattach's start went through is the stream's, not
+ * the call's (onPhoneFrame), at most REATTACH_STOPS_FORGIVEN times a call. The old stream's stop can
+ * land after the new stream is asked for: on call_yblpioqcv9jeqrf1 (Dec 31) Telnyx's
+ * streaming.stopped reached us 2.4s after the stop, the start went through at once, and a stop came
+ * 0.7s later, after the reattach had finished; ending the call on it hung up on the business. The
+ * call beside it (call_fm5613lc1f9c254n), whose stop landed while its start was still being refused,
+ * was reattached again and finished normally.
+ */
+const REATTACH_STOP_GRACE_MS = 5_000;
+const REATTACH_STOPS_FORGIVEN = 2;
+/**
  * GPT-Live closes every session this long after it starts, as "expired": its docs give the reason
  * but not the length. call_f7ihvt0ubr23hf6e (2026-11-15, American Airlines) held two hours on one
  * session, which expired 7199.4s after it started and hung up on the customer. session.started's
@@ -485,6 +496,9 @@ export class VoiceSession extends DurableObject<Env> {
   private reattaching = false;
   /** Resolves the reattach's wait for Telnyx's streaming.stopped (/stream-stopped). */
   private streamStopped: (() => void) | null = null;
+  /** When the last reattach's start went through, and how many stops just after one were taken as the stream's (REATTACH_STOP_GRACE_MS). */
+  private reattachStartedAt = 0;
+  private reattachStops = 0;
   /** When the caller's last audible words finish playing; GPT-Live streams silence nonstop, so playback alone never goes quiet. */
   private speechEndsAt = 0;
   /** Until when keypad tones are playing; the caller's audio is held off the line until then. */
@@ -1017,6 +1031,10 @@ export class VoiceSession extends DurableObject<Env> {
       // is not, and the reattach brings the next one. A hang-up meanwhile still ends the call
       // through its webhook (/ended).
       if (this.reattaching && this.phone) return void this.phoneLost(this.phone, "stopped by the reattach's own stop");
+      // Or just after it finished (REATTACH_STOP_GRACE_MS): the stream is reattached again.
+      if (this.phone && Date.now() - this.reattachStartedAt < REATTACH_STOP_GRACE_MS && this.reattachStops++ < REATTACH_STOPS_FORGIVEN) {
+        return void this.phoneLost(this.phone, 'stopped just after a reattach');
+      }
       void this.shutdown(STREAM_STOPPED);
     }
   }
@@ -2719,6 +2737,7 @@ export class VoiceSession extends DurableObject<Env> {
           if (stop === 'stopping' && !(await this.ctx.storage.get('streamFailed'))) await this.untilStreamStopped(stopped, s.callId);
           console.warn('reattaching the media stream', s.callId);
           await this.startStream(s.callId, s.controlId, s.streamUrl);
+          this.reattachStartedAt = Date.now();
         }
         // Recorded once Telnyx has been asked, not before: an instance reset between the stop and the
         // start (an overloaded one is) left "reattached" recorded with no stream asked for, and the next
