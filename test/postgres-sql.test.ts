@@ -41,3 +41,11 @@ test('millisecond timestamps are bound as bigint so arithmetic with them is not 
   );
   assert.equal(translateSql(`SELECT ? + 1, '?1' AS literal`, 1, new Set([1])), `SELECT $1::bigint + 1, '?1' AS literal`);
 });
+
+test('mixed-case aliases keep their case, as on SQLite', () => {
+  // Postgres folds `AS cardCustomer` to cardcustomer, and no auto top-up charged after the Dec 30, 2026 cutover.
+  assert.equal(
+    translateSql(`SELECT COALESCE(a, b) AS cardCustomer, CAST(c AS BIGINT) AS n, 'AS fooBar' AS label FROM t WHERE id = ? ORDER BY cardCustomer, t.cardCustomer`, 1),
+    `SELECT COALESCE(a, b) AS "cardCustomer", CAST(c AS BIGINT) AS n, 'AS fooBar' AS label FROM t WHERE id = $1 ORDER BY "cardCustomer", t.cardCustomer`,
+  );
+});

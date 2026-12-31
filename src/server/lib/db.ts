@@ -76,6 +76,13 @@ export function translateSql(sql: string, argsCount: number, bigints: ReadonlySe
     }
   }
 
+  // SQLite keeps an alias's case and Postgres folds an unquoted one to lowercase: `AS cardCustomer`
+  // came back as row.cardcustomer, chargeOne read row.cardCustomer as undefined, and no auto top-up
+  // charged from the cutover (Dec 30, 2026) on. Each mixed-case alias, and the statement's other bare
+  // uses of it (ORDER BY, an outer query), is quoted. All capitals (CAST(x AS BIGINT)) is a type.
+  const aliases = new Set([...out.matchAll(/\bAS\s+([A-Za-z_]\w*)/gi)].map((m) => m[1]).filter((name) => /[a-z]/.test(name) && /[A-Z]/.test(name)));
+  const word = /\w+/y;
+
   // ? and ?N -> $1, $2, ...
   let result = '';
   let inSingle = false;
@@ -110,6 +117,13 @@ export function translateSql(sql: string, argsCount: number, bigints: ReadonlySe
       }
       max = Math.max(max, n);
       result += bigints.has(n) ? `$${n}::bigint` : `$${n}`;
+      continue;
+    }
+    if (aliases.size && /[A-Za-z_]/.test(ch) && !/[\w.]/.test(out[i - 1] ?? '')) {
+      word.lastIndex = i;
+      const name = word.exec(out)![0];
+      result += aliases.has(name) ? `"${name}"` : name;
+      i += name.length - 1;
       continue;
     }
     result += ch;
