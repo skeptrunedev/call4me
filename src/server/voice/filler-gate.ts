@@ -19,9 +19,20 @@ import { pcmuMs } from './dtmf';
 
 const collapse = (word: string) => word.toLowerCase().replace(/(.)\1+/gu, '$1');
 /** Sounds with no answer in them, repeated letters collapsed ("hmmm" is "hm", "mm-hmm" is "m-hm"). "Yeah" and "sure" answer a yes-or-no question, so they're not here. */
-const FILLERS = ['uh', 'um', 'uhm', 'hm', 'm', 'mhm', 'm-hm', 'uh-huh', 'ah', 'oh', 'okay', 'ok'];
-/** Words a listener says to show they're following ("got it" is two of them), collapsed the same way. */
-const ACKNOWLEDGMENTS = ['yeah', 'yep', 'yup', 'sure', 'right', 'gotcha', 'got', 'it', 'perfect', 'great', 'awesome', 'cool', 'alright', 'nice', 'wow', 'totally', 'exactly'].map(collapse);
+const FILLERS = ['uh', 'um', 'uhm', 'hm', 'm', 'mhm', 'm-hm', 'uh-huh', 'ah', 'oh', 'okay', 'ok', 'äh', 'ähm', 'öh', 'euh', 'eh', 'ehm'];
+/**
+ * Words a listener says to show they're following ("got it" is two of them), collapsed the same way,
+ * in the languages calls are made in. In English only, "Alles klar." went out twice into Zoo Basel's
+ * pauses mid-sentence, and the employee heard the caller talking over them (call_xcqby3ixr2e4t7fa, Dec 31, 2026).
+ */
+const ACKNOWLEDGMENTS = [
+  ...['yeah', 'yep', 'yup', 'sure', 'right', 'gotcha', 'got', 'it', 'perfect', 'great', 'awesome', 'cool', 'alright', 'nice', 'wow', 'totally', 'exactly'],
+  ...['ja', 'genau', 'alles', 'klar', 'gut', 'super', 'prima', 'perfekt', 'stimmt', 'verstanden'],
+  ...['oui', 'ouais', "d'accord", 'parfait', 'génial', 'voilà', 'très', 'bien', 'entendu', 'exactement'],
+  ...['sí', 'vale', 'claro', 'perfecto', 'genial', 'dale', 'bueno', 'exacto', 'entendido'],
+  ...['sì', 'certo', 'perfetto', 'esatto', 'va', 'bene', 'ecco'],
+  ...['sim', 'perfeito', 'beleza', 'exato', 'tá'],
+].map(collapse);
 
 /**
  * Who hears the caller, which decides what of its speech says nothing to them. An automated line
@@ -72,17 +83,18 @@ const wordsOf = (text: string) =>
 /**
  * The caller saying its hang-up aloud, the hand-off spoken instead of made: "Thanks so much for
  * your help. Bye. End the call." (call_jsb2x1e19g785q14, Dec 20), and "End the call", "I'll end the
- * call" and "Sure, ending the call" on four calls in the two weeks before. The prompt says to hang up
- * without a word (prompt.ts delegationPolicy) and had already named "'Kay, hanging up." (Nov 29): the
- * voice model finds other words for it, so a stretch that is nothing but one says nothing to anyone.
+ * call" and "Sure, ending the call" on four calls in the two weeks before, and in German "Merci, bye.
+ * Und auflegen." (call_h35zssrvlspzb7pm, Dec 31, 2026). The prompt says to hang up without a word
+ * (prompt.ts delegationPolicy) and had already named "'Kay, hanging up." (Nov 29): the voice model
+ * finds other words for it, so a stretch that is nothing but one says nothing to anyone.
  */
 // Only words seen leading one: a stretch is held while its words so far may still become a hang-up,
 // and "I'm" and "Let me" start over a thousand caller sentences a fortnight without ever leading one.
-const HANG_UPS = [[], ["i'll"]].flatMap((lead) =>
-  [['end', 'the', 'call'], ['end', 'call'], ['ending', 'the', 'call'], ['ending', 'call'], ['hang', 'up'], ['hanging', 'up']].flatMap((core) =>
-    [[], ['now']].map((tail) => [...lead, ...core, ...tail]),
-  ),
-);
+const spokenHangUps = (leads: string[][], cores: string[][], tails: string[][]) => leads.flatMap((lead) => cores.flatMap((core) => tails.map((tail) => [...lead, ...core, ...tail])));
+const HANG_UPS = [
+  ...spokenHangUps([[], ["i'll"]], [['end', 'the', 'call'], ['end', 'call'], ['ending', 'the', 'call'], ['ending', 'call'], ['hang', 'up'], ['hanging', 'up']], [[], ['now']]),
+  ...spokenHangUps([[], ['und']], [['auflegen'], ['anruf', 'beenden'], ['gespräch', 'beenden']], [[], ['jetzt']]),
+];
 /** What may lead a spoken hang-up in the same stretch: "Sure, ending the call", "'Kay, hanging up." */
 const HANG_UP_LEAD = new Set([...FILLERS, ...ACKNOWLEDGMENTS, 'kay']);
 
