@@ -231,9 +231,9 @@ export default {
   // retention calls an hour after they end and calls deleted on request (services/zdr.ts), and the email to add credits for a call
   // on hold that is about to run out of them (services/low-credits.ts), the one to an account refused a call for
   // its balance (services/low-balance.ts), auto top-ups for balances under their threshold (services/auto-topups.ts), and the one for each call answered on an account's numbers when it asked
-  // for them (services/incoming-emails.ts). Every 15 minutes, number
+  // for them (services/incoming-emails.ts), and Nick's payment and signup notices. Every 15 minutes, number
   // renewals, free numbers on idle accounts and numbers waiting on the carrier (services/numbers.ts), calls that never dialed
-  // or whose hangup was lost (services/dialer.ts), signup notices, IndexNow pings for new or changed pages
+  // or whose hangup was lost (services/dialer.ts), IndexNow pings for new or changed pages
   // (services/indexnow.ts), First Orion Business Registration sync (services/first-orion.ts), and the
   // signup drip (services/drip.ts), which is off while DRIP_START is empty.
   async scheduled(event, rawEnv, ctx) {
@@ -254,12 +254,12 @@ export default {
       defer(chargeAutoTopups(env).then((r) => (r.paid || r.failed || r.pending) && console.log('auto top-ups', JSON.stringify(r))));
       defer(emailIncomingCalls(env).then((n) => n && console.log('incoming call emails sent', n)));
       defer(grantTopupBonuses(env).then((n) => n && console.log('top-up bonuses granted', n)));
-      // Every minute, not with the signups: Nick hears about a payment as it lands.
-      defer(
-        notifyPayments({ db: env.DB, messenger: makeMessenger(env), to: adminEmails(env), origin: `https://${env.CANONICAL_HOST}` }).then(
-          (r) => (r.sent || r.failed) && console.log('payment notices', JSON.stringify(r)),
-        ),
-      );
+      // Every minute, so Nick hears about a payment or a signup as it lands. Signups ran every
+      // 15 minutes until Dec 30, 2026, and reached him up to 15 minutes after they happened.
+      const messenger = makeMessenger(env);
+      const origin = `https://${env.CANONICAL_HOST}`;
+      defer(notifyPayments({ db: env.DB, messenger, to: adminEmails(env), origin }).then((r) => (r.sent || r.failed) && console.log('payment notices', JSON.stringify(r))));
+      defer(notifySignups({ db: env.DB, messenger, to: adminEmails(env), origin }).then((r) => (r.sent || r.failed) && console.log('signup notices', JSON.stringify(r))));
       finish();
       return;
     }
@@ -274,7 +274,6 @@ export default {
     defer(n.refreshOffers().then((r) => console.log('number offers', JSON.stringify(r))));
     const origin = `https://${env.CANONICAL_HOST}`;
     const messenger = makeMessenger(env);
-    defer(notifySignups({ db: env.DB, messenger, to: adminEmails(env), origin }).then((r) => console.log('signup notices', JSON.stringify(r))));
     if (env.INDEXNOW_KEY) {
       defer(submitIndexNow({ db: env.DB, site: origin, key: env.INDEXNOW_KEY, entries: sitemapEntries(origin, posts()) }).then((r) => console.log('indexnow', JSON.stringify(r))));
     }

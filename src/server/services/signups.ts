@@ -1,7 +1,7 @@
 /**
- * An email to Nick (ADMIN_EMAILS) for every new account. Runs on the cron with the drip; each
- * account is claimed in signup_notices before sending and released if the send fails, so every
- * signup is announced once.
+ * An email to Nick (ADMIN_EMAILS) for every new account. Runs on the every-minute cron with the
+ * payment notices (payments.ts); each account is claimed in signup_notices before sending and
+ * released if the send fails, so every signup is announced once.
  */
 import type { Messenger } from '../lib/messaging';
 import { now } from '../lib/ids';
