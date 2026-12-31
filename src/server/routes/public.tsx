@@ -8,7 +8,7 @@ import { field, origin, ownerKey, sameOrigin, stripeFor, viewerKey, visitor, typ
 import { accountPrompt, aiCallAssistantPrompt, callPrompt, companiesPrompt, studentsPrompt, examplesPrompt, voicesPrompt, installPrompt, privacyPrompt, rulesPrompt, supportPrompt, taskPrompt, termsPrompt } from '../lib/prompts';
 import { PAGES } from '../lib/pages';
 import { confirmVerificationInput } from '../lib/number-schema';
-import { callView, usageView } from '../services/call-ops';
+import { callView, hangUp, usageView } from '../services/call-ops';
 import { accounts, type Account } from '../services/accounts';
 import { ACTIVE, calls, CallError } from '../services/calls';
 import { placeCall, pricePerMinute } from '../services/dialer';
@@ -506,6 +506,26 @@ pub.get('/account/calls/:id', async (c) => {
     if (err instanceof CallError) return c.html(<MessagePage title="not found" message="no such call on this account." signedIn />, 404);
     throw err;
   }
+});
+
+/**
+ * The call page's hang up button: the same hang-up as call4me_hang_up and the Instinct page. Until
+ * Dec 30, 2026 the page had no way to end a call, and a user whose call sat on a hotel's hold line
+ * could only email us while it ran to its 30 minute limit. A call that ended before the click just
+ * shows its ended state.
+ */
+pub.post('/account/calls/:id/hang-up', async (c) => {
+  if (!sameOrigin(c)) return c.text('request origin is not allowed', 403);
+  const account = c.get('account');
+  const id = c.req.param('id');
+  if (!account) return c.redirect(`/login?next=${encodeURIComponent(`/account/calls/${id}`)}`, 303);
+  try {
+    await outlive(c.executionCtx, hangUp(c.env, account.id, id));
+  } catch (err) {
+    if (!(err instanceof CallError)) throw err;
+    if (err.status === 404) return c.html(<MessagePage title="not found" message="no such call on this account." signedIn />, 404);
+  }
+  return c.redirect(`/account/calls/${id}`, 303);
 });
 
 /** A finished call's recordings for its page. A provider failure is shown on the page, not hidden. */

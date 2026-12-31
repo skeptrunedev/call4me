@@ -740,9 +740,9 @@ export const CallPage: FC<{ call: CallView; recordings: CallRecordings; agentPro
       )}
     </div>
     {!call.finished && (
-      <p class="small muted">
-        in progress. <a href="">refresh</a>
-      </p>
+      <form method="post" action={`/account/calls/${call.id}/hang-up`} class="inline small muted">
+        in progress. <a href="">refresh</a> / <button type="submit" class="linkbutton">hang up</button>
+      </form>
     )}
     <p>
       <a href="/account">back to my account</a>
