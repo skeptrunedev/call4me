@@ -35,7 +35,7 @@ export function profiles(db: D1Database) {
           continue;
         }
         const k = key as ProfileKey;
-        const trimmed = (raw ?? '').trim().slice(0, 500);
+        const trimmed = (raw ?? '').trim();
         const value = k === 'accent' ? normalizeAccent(trimmed) : k === 'assistant_name' ? normalizeName(trimmed) : k === 'voice' ? trimmed.toLowerCase() : trimmed;
         if (!value) {
           delete current[k];

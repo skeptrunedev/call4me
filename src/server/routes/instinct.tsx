@@ -173,7 +173,7 @@ instinct.post('/calls/:id/answer', async (c) => {
   const account = await viewer(c);
   if (!account) return c.redirect('/instinct', 303);
   const form = await c.req.formData();
-  const input = answerInput.safeParse({ question_id: field(form, 'question_id', 40), answer: field(form, 'answer', 1000) });
+  const input = answerInput.safeParse({ question_id: field(form, 'question_id', Infinity), answer: field(form, 'answer', Infinity) });
   if (!input.success) return callPage(c, account, c.req.param('id'), z.prettifyError(input.error), 400);
   try {
     await answerQuestion(c.env, account.id, c.req.param('id'), input.data.question_id, input.data.answer);

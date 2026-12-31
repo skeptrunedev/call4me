@@ -88,15 +88,15 @@ export function createCall4meClient(options: Call4meOptions = {}) {
 }
 
 const placeCallInput = z.object({
-  to: z.string().min(3).max(40).describe('the number to call, e.g. "+14155550123" or "(415) 555-0123"; abroad, include the country code'),
-  business: z.string().min(1).max(120).describe('who you are calling, as a person would say it: "Nopa", "Dr. Chen\'s office"'),
-  goal: z.string().min(5).max(1500).describe('what the call should achieve, in plain words: "Book a table for 4 tomorrow (Sat Oct 3) around 7pm under Khami."'),
+  to: z.string().min(3).describe('the number to call, e.g. "+14155550123" or "(415) 555-0123"; abroad, include the country code'),
+  business: z.string().min(1).describe('who you are calling, as a person would say it: "Nopa", "Dr. Chen\'s office"'),
+  goal: z.string().min(5).describe('what the call should achieve, in plain words: "Book a table for 4 tomorrow (Sat Oct 3) around 7pm under Khami."'),
   category: z.enum(CATEGORIES).describe('the kind of call; decides what must be known first. Use "general" for questions and anything that fits no other category'),
-  details: z.object({}).catchall(z.string().max(1000)).optional().describe('answers to the category\'s required fields by key, e.g. {"questions":"..."} for general, or {"party_size":"4","date":"Sat Oct 3","time_window":"7pm"} for restaurant. If the call is refused for missing information, the result lists the keys to add'),
-  on_behalf_of: z.string().min(1).max(80).optional().describe('who the call is for, as the caller should say it. The caller calls FOR this person and never claims to be them'),
-  facts: z.string().max(3000).optional().describe('anything else the caller may share, one per line'),
-  flexibility: z.string().max(1500).optional().describe('what the caller may accept without asking: "any time 6:30-8pm", "up to $300"'),
-  timezone: z.string().max(60).optional().describe('IANA time zone of the business, e.g. "America/Los_Angeles"'),
+  details: z.object({}).catchall(z.string()).optional().describe('answers to the category\'s required fields by key, e.g. {"questions":"..."} for general, or {"party_size":"4","date":"Sat Oct 3","time_window":"7pm"} for restaurant. If the call is refused for missing information, the result lists the keys to add'),
+  on_behalf_of: z.string().min(1).optional().describe('who the call is for, as the caller should say it. The caller calls FOR this person and never claims to be them'),
+  facts: z.string().optional().describe('anything else the caller may share, one per line'),
+  flexibility: z.string().optional().describe('what the caller may accept without asking: "any time 6:30-8pm", "up to $300"'),
+  timezone: z.string().optional().describe('IANA time zone of the business, e.g. "America/Los_Angeles"'),
   max_minutes: z.number().int().min(1).max(240).optional().describe('cap on talk time; leaves credits free for other calls'),
 });
 
@@ -138,7 +138,7 @@ export function call4meTools(options: Call4meOptions = {}) {
     getCall: tool({
       description: 'Status, open questions, live transcript and (once finished) the outcome of a call. Waits up to 50 seconds for something to change.',
       inputSchema: z.object({
-        call_id: z.string().min(1).max(40).describe('the call id, e.g. "call_ab12..."'),
+        call_id: z.string().min(1).describe('the call id, e.g. "call_ab12..."'),
         wait_seconds: z.number().int().min(0).max(50).default(50).describe('wait up to this long for the call to finish or ask a question'),
       }),
       execute: async (input) => callTool('call4me_get_call', input),
@@ -146,15 +146,15 @@ export function call4meTools(options: Call4meOptions = {}) {
     answerQuestion: tool({
       description: 'Answer a question the business is waiting on mid-call (listed in open_questions). The caller relays it on the line.',
       inputSchema: z.object({
-        call_id: z.string().min(1).max(40),
-        question_id: z.string().min(1).max(40),
-        answer: z.string().min(1).max(1000).describe('e.g. "Yes, 8:15 works."'),
+        call_id: z.string().min(1),
+        question_id: z.string().min(1),
+        answer: z.string().min(1).describe('e.g. "Yes, 8:15 works."'),
       }),
       execute: async (input) => callTool('call4me_answer_question', input),
     }),
     hangUp: tool({
       description: 'End a call in progress now. Talk time so far is billed.',
-      inputSchema: z.object({ call_id: z.string().min(1).max(40) }),
+      inputSchema: z.object({ call_id: z.string().min(1) }),
       execute: async (input) => callTool('call4me_hang_up', input),
     }),
     getBalance: tool({

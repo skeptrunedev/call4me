@@ -446,7 +446,7 @@ pub.post('/account/profile', async (c) => {
   const account = c.get('account');
   if (!account) return c.redirect('/login?next=/account', 303);
   const form = await c.req.formData();
-  const changes = Object.fromEntries((Object.keys(PROFILE_FIELDS) as ProfileKey[]).filter((k) => form.has(k)).map((k) => [k, field(form, k, 500)]));
+  const changes = Object.fromEntries((Object.keys(PROFILE_FIELDS) as ProfileKey[]).filter((k) => form.has(k)).map((k) => [k, field(form, k, Infinity)]));
   try {
     await profiles(c.env.DB).update(account.id, changes);
     await recordEvent(c.env, { accountId: account.id, name: 'profile_saved', surface: 'web', props: { fields: Object.keys(changes).filter((k) => changes[k as ProfileKey]?.trim()).length } });

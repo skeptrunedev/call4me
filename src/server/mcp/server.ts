@@ -403,7 +403,7 @@ export function createCall4meServer(deps: McpDeps): McpServer {
       description: 'What the account spent over the last N days (default 30): total spent on calls, talk and hold minutes, spending on numbers, credits added, the current balance, and the spend by day and by business. Use it when the user asks where their balance went or how much they spend; call4me_list_calls has each call.',
       inputSchema: z.object({
         days: z.number().int().min(1).max(90).default(30).describe('how many days back, 1 to 90'),
-        timezone: z.string().max(60).optional().describe('the user\'s IANA time zone for the daily totals, e.g. "America/New_York" (default UTC)'),
+        timezone: z.string().optional().describe('the user\'s IANA time zone for the daily totals, e.g. "America/New_York" (default UTC)'),
       }),
       annotations: RO,
     }),
@@ -552,7 +552,7 @@ function registerTextTools(server: McpServer, deps: McpDeps, run: (inbox: string
   );
 }
 
-const webhookIdInput = z.strictObject({ webhook_id: z.string().min(1).max(40).describe('The id from call4me_list_webhooks.') });
+const webhookIdInput = z.strictObject({ webhook_id: z.string().min(1).describe('The id from call4me_list_webhooks.') });
 const webhookView = webhookOutput.omit({ url: true }).extend({ host: z.string().nullable(), settings_url: z.string() });
 
 function registerWebhookTools(server: McpServer, deps: McpDeps, run: (fn: () => Promise<CallToolResult>) => Promise<CallToolResult>) {

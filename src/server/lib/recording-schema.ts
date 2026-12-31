@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const recordingInput = z.object({ call_id: z.string().min(1).max(40).describe('The call id returned when placing or listing calls.') });
+export const recordingInput = z.object({ call_id: z.string().min(1).describe('The call id returned when placing or listing calls.') });
 // Loose, like the number outputs (lib/number-schema.ts): a cached outputSchema must accept fields added later.
 export const recordingOutput = z.looseObject({
   call_id: z.string(),

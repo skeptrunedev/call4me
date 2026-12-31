@@ -358,7 +358,7 @@ export const AccountPage: FC<{
         return (
           <div class="row">
             <label for={`profile-${k}`}>{PROFILE_FIELDS[k].label}</label>
-            {k === 'voice' ? <VoiceSelect saved={shown.voice} /> : <input type="text" id={`profile-${k}`} name={k} value={shown[k] ?? ''} maxlength={500} aria-invalid={p.profileProblems?.some((x) => x.key === k) ? 'true' : undefined} />}
+            {k === 'voice' ? <VoiceSelect saved={shown.voice} /> : <input type="text" id={`profile-${k}`} name={k} value={shown[k] ?? ''} aria-invalid={p.profileProblems?.some((x) => x.key === k) ? 'true' : undefined} />}
           </div>
         );
       })}

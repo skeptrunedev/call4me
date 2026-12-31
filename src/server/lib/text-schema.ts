@@ -9,7 +9,7 @@ export const OWN_TEXTS_PATH = '/sms/me';
 // Pilot spending cap and the carrier's limit without a separate frequent messaging opt in.
 export const DAILY_LIMIT = 25;
 export const RECIPIENT_LIMIT = 10;
-const inboxId = z.string().min(1).max(40).describe('ID of a text inbox on this account, from call4me_list_text_inboxes or GET /api/texts/inboxes.');
+const inboxId = z.string().min(1).describe('ID of a text inbox on this account, from call4me_list_text_inboxes or GET /api/texts/inboxes.');
 const messageId = z.string().regex(/^txt_[0-9a-f]{32}$/);
 export const inboxesOutput = z.looseObject({
   inboxes: z.array(z.looseObject({ inbox_id: inboxId, number: z.string(), can_send: z.boolean().describe('Whether the line is enabled for sending. Connected apps also need permission.') })),
@@ -26,7 +26,7 @@ export const listTextsInput = z.strictObject({
 
 export const sendTextInput = z.strictObject({
   inbox_id: inboxId,
-  to: z.string().trim().min(1).max(40).describe("One US phone number with its area code: a number that already texted this inbox, or the user's own phone once they opt in."),
+  to: z.string().trim().min(1).describe("One US phone number with its area code: a number that already texted this inbox, or the user's own phone once they opt in."),
   text: z.string().min(1).max(TEXT_LIMIT).describe('Exact wording the user approved. The first text in a conversation starts with "call4me for <saved name>: ", which counts toward the limit.'),
   // Required until texts became replies only (Dec 29, 2026); clients built then still send it, so it's accepted and ignored.
   recipient_consented: z.boolean().optional().describe('Ignored. Texts are replies only, so no attestation is needed.'),

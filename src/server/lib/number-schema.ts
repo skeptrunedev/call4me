@@ -90,7 +90,7 @@ export const buyNumberInput = z.object({
   area_code: z.string().regex(/^\d{2,5}$/).optional().describe('preferred area code (national destination code), e.g. "415" or "20"; the nearest available is used otherwise'),
 });
 
-export const releaseNumberInput = z.object({ number: z.string().min(3).max(40).describe('one of the account\'s numbers, e.g. "+31612345678"') });
+export const releaseNumberInput = z.object({ number: z.string().min(3).describe('one of the account\'s numbers, e.g. "+31612345678"') });
 
 /** Verification codes an account may request a day: each costs a carrier fee and texts or rings a phone. */
 export const VERIFICATIONS_PER_DAY = 5;
@@ -100,7 +100,7 @@ export const CODE_ATTEMPTS = 5;
 const verificationCode = z.string().regex(/^[0-9A-Za-z]{3,12}$/).describe('the code the user received');
 
 export const sendVerificationInput = z.object({
-  number: z.string().min(3).max(40).describe('the user\'s own phone number, e.g. "+14155550123" or "(415) 555-0123"'),
+  number: z.string().min(3).describe('the user\'s own phone number, e.g. "+14155550123" or "(415) 555-0123"'),
   method: z.enum(['sms', 'call']).default('sms').describe('how to send the code: a text, or a call that reads it out (for landlines)'),
   extension: z
     .string()
@@ -114,7 +114,7 @@ export const confirmVerificationInput = z.object({ code: verificationCode });
 /** The MCP tool does both: without code it sends one, with code it submits it. */
 export const verifyNumberInput = sendVerificationInput.extend({ code: verificationCode.optional().describe('the code the user received; leave out to send one') });
 
-export const ownNumberInput = z.object({ number: z.string().min(3).max(40).describe('one of the user\'s own numbers on the account, e.g. "+14155550123"') });
+export const ownNumberInput = z.object({ number: z.string().min(3).describe('one of the user\'s own numbers on the account, e.g. "+14155550123"') });
 
 export const listNumbersDescription =
   `The account's phone numbers, and the countries more can be bought in with today's prices. Calls go out from a number in the callee's country when the account holds one. Businesses in any country can be called (${CALLING_COVERAGE}): a number in the country changes only the caller ID the business sees. Numbers cost exactly what the carrier charges: the upfront cost plus the first month when bought, then the monthly cost every 30 days, taken from the balance. own_numbers are the user's own phone numbers verified with call4me_verify_number: free, and used only when call4me_place_call names one in from.`;

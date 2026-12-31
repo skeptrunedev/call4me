@@ -14,13 +14,13 @@ export interface CallFormDraft {
 /** The call form's fields, shared by the account page and call4me for Instinct. */
 export function callFormDraft(form: FormData): CallFormDraft {
   return {
-    to: field(form, 'to', 40),
-    business: field(form, 'business', 120),
-    goal: field(form, 'goal', 1500),
-    category: field(form, 'category', 40),
-    details: field(form, 'details', 4000),
-    facts: field(form, 'facts', 3000),
-    flexibility: field(form, 'flexibility', 1500),
+    to: field(form, 'to', Infinity),
+    business: field(form, 'business', Infinity),
+    goal: field(form, 'goal', Infinity),
+    category: field(form, 'category', Infinity),
+    details: field(form, 'details', Infinity),
+    facts: field(form, 'facts', Infinity),
+    flexibility: field(form, 'flexibility', Infinity),
   };
 }
 
