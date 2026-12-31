@@ -33,6 +33,8 @@ export interface Brief {
   flexibility: string;
   timezone: string | null;
   max_minutes: number;
+  /** Hang up when no person has come on this many seconds after pickup (place_call wait_for_person_seconds). */
+  wait_for_person_seconds?: number;
   /** When to patch the user in without being asked. */
   connect_when?: string | null;
   /** Ring the user to listen in as soon as the business answers. */

@@ -28,6 +28,8 @@ export interface PlaceCallInput {
   flexibility?: string;
   timezone?: string;
   max_minutes?: number;
+  /** Hang up when no person has come on this many seconds after pickup: menus, screeners, recordings and hold music don't count. */
+  wait_for_person_seconds?: number;
   /** When to patch the user in without being asked, e.g. "as soon as a person picks up". */
   connect_when?: string;
   /** Ring the user as soon as the business answers so they can listen in (press 1 to join). */
@@ -235,6 +237,7 @@ export function calls(db: D1Database) {
         flexibility: [...whenFields.map((k) => `${k.label}: ${k.value}`), input.flexibility?.trim() ?? ''].filter(Boolean).join('\n'),
         timezone: input.timezone ?? null,
         max_minutes: maxMinutes,
+        ...(input.wait_for_person_seconds ? { wait_for_person_seconds: input.wait_for_person_seconds } : {}),
         connect_when: input.connect_when?.trim() || null,
         ...(input.listen_in ? { listen_in: true } : {}),
         ...(personName && personPhone ? { connect_number: personPhone, connect_name: personName } : {}),

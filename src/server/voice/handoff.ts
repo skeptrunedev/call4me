@@ -546,6 +546,36 @@ const PERSON_ANSWERS = 2;
 const ANSWER_CHARS = 6;
 
 /**
+ * How many times the other side has answered our caller since `from`: a turn of theirs right after
+ * one of ours that says something (ANSWER_CHARS) and is no phone menu or voicemail prompt. A user's
+ * wait for a person (session.ts checkPersonWait) counts a person by it. Unlike conversedSince, an
+ * answer our caller hasn't replied to yet counts: whoever just answered may be a person talking.
+ */
+export function personAnswers(lines: TranscriptLine[], from: number): number {
+  const since = lines.filter((l) => l.role !== 'note' && l.at >= from);
+  let answers = 0;
+  for (let i = 1; i < since.length; i++) {
+    if (since[i].role !== 'them' || since[i - 1].role !== 'caller') continue;
+    let turn = '';
+    for (let j = i; j < since.length && since[j].role === 'them'; j++) turn += ` ${since[j].text}`;
+    if ((turn.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= ANSWER_CHARS && !isPhoneMenu(turn) && !asksForMessage(turn)) answers++;
+  }
+  return answers;
+}
+
+/**
+ * The voicemail is recording (the carrier's beep at `beepAt`) and our caller has said fewer than
+ * MESSAGE_WORDS into it, with nothing from their side since: its message stopped short, or never
+ * started (session.ts restartStalledMessage).
+ */
+export function messageStalled(lines: TranscriptLine[], beepAt: number | null): boolean {
+  if (beepAt === null) return false;
+  const since = lines.filter((l) => l.role !== 'note' && l.at >= beepAt);
+  if (since.some((l) => l.role === 'them')) return false;
+  return since.reduce((n, l) => n + l.text.trim().split(/\s+/).filter(Boolean).length, 0) < MESSAGE_WORDS;
+}
+
+/**
  * A message left after a greeting that asked for one, on a line the carrier never flagged: the
  * greeting is the other side's last word, and only our caller has spoken since. A person who asks
  * for a message mid-call keeps talking, so an earlier "leave a message" never counts.

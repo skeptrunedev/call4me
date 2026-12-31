@@ -14,7 +14,8 @@
  * silent line billing past its limit (Fiola's events line, 12 minutes after the message was left).
  */
 import { judge as judgeFiller } from './filler-gate';
-import { asksForMessage, asksUsToWait, isPhoneMenu, JA_KEYPAD, JA_WAIT, KEY_TRANSCRIPT_LAG_MS, SENTENCE_END, turnsAway, withoutOffersToWait } from './handoff';
+import type { TranscriptLine } from '../services/call-store';
+import { asksForMessage, asksUsToWait, isPhoneMenu, JA_KEYPAD, JA_WAIT, KEY_TRANSCRIPT_LAG_MS, personAnswers, SENTENCE_END, turnsAway, withoutOffersToWait } from './handoff';
 
 // "Please stay on the line" asks us to wait; "I'll stay on the line until you have those details"
 // is them waiting on us. "Please continue to hold", "connecting you" and "higher than normal call
@@ -137,6 +138,31 @@ const talksToUser = (sentence: string) =>
 const personBack = (sentence: string) => PERSON_BACK.test(sentence) || EL_PERSON_BACK.test(el(sentence));
 const acknowledges = (turn: string) => ACKNOWLEDGMENT.test(turn) || EL_ACKNOWLEDGMENT.test(el(turn));
 
+/** Letters or digits in a turn of theirs that make it say something, not a stray fragment ("you"). */
+const TALK_CHARS = 6;
+
+/**
+ * Whether the transcript since pickup (`from`) shows a person on the other side, for a user's wait
+ * for a person (session.ts checkPersonWait). Generous, since hanging up on a person is worse than
+ * waiting longer: someone greeting us as a person does ("how can I help"); on a line the carrier
+ * didn't take for automated, anything said that is no menu, hold recording or voicemail prompt;
+ * and on one it did, two answers to our caller (personAnswers), since a screener answers once.
+ * The Edwardian Hotel's front desk said "how can I help", heard our caller's request and looked it
+ * up for a minute in silence; our caller had answered nothing yet (call_br0q3yxbv2bi2xct, Dec 30).
+ */
+export function personHeard(lines: TranscriptLine[], from: number, automated: boolean): boolean {
+  const since = lines.filter((l) => l.role !== 'note' && l.at >= from);
+  for (let i = 0; i < since.length; i++) {
+    if (since[i].role !== 'them' || since[i - 1]?.role === 'them') continue;
+    let turn = '';
+    for (let j = i; j < since.length && since[j].role === 'them'; j++) turn += ` ${since[j].text}`;
+    if (personBack(turn)) return true;
+    const talk = (turn.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= TALK_CHARS;
+    if (!automated && talk && !isPhoneMenu(turn) && !asksForMessage(turn) && !isHoldLine(turn)) return true;
+  }
+  return personAnswers(lines, from) >= 2;
+}
+
 /**
  * Their words after this long a silence start over, punctuated or not. Buck Mason's clerk said
  * "Okay. Alright", went to check the stockroom for five minutes, and came back with "Hello, still
@@ -226,6 +252,8 @@ export class HoldMeter {
   private heard: string[] = [];
   /** When someone greeting us ("my name is", "how can I help") ended the latest hold. */
   private greeted: number | null = null;
+  /** When a person last came back from a hold: greeting us, or saying something our caller answered. */
+  private back: number | null = null;
   /** The hold under way is someone we spoke with stepping away, by the latest words that asked us to wait (byPerson). */
   private person = false;
   /** The user is on the call (userOnLine): they answer the business, not our caller. */
@@ -274,6 +302,11 @@ export class HoldMeter {
   /** When the latest hold ended on someone greeting us, the person the wait was for; null if it didn't. */
   greetedAt(): number | null {
     return this.greeted;
+  }
+
+  /** When a person last came back from a hold (greeting us, or saying something our caller answered); null if none has. */
+  personBackAt(): number | null {
+    return this.back;
   }
 
   /**
@@ -376,6 +409,7 @@ export class HoldMeter {
     if (this.since === null) return isHoldLine(sentence) && !personBack(sentence) && !asksForMessage(sentence) ? this.start(at, !waitsOnLine(sentence)) : null;
     if (personBack(sentence)) {
       this.greeted = at;
+      this.back = this.speechAt ?? at;
       return this.end(this.speechAt ?? at);
     }
     // Judged once the sentence is finished: "To leave a message," may still end "press two".
@@ -444,7 +478,10 @@ export class HoldMeter {
     const mine = this.mine.trim();
     this.mine = '';
     if (!mine || acknowledges(mine) || judgeFiller(mine, true, 'automated') === 'filler') return null;
-    if (this.since !== null && this.speechAt !== null) return this.end(this.speechAt);
+    if (this.since !== null && this.speechAt !== null) {
+      this.back = this.speechAt;
+      return this.end(this.speechAt);
+    }
     this.keepLastHeard();
     this.theirs = '';
     this.sentences = 0;

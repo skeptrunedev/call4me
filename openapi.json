@@ -423,6 +423,12 @@
                     "minimum": 1,
                     "maximum": 60
                   },
+                  "wait_for_person_seconds": {
+                    "description": "hang up if no person has come on the line this many seconds after the call is answered, e.g. 60. Phone menus, call screeners, recordings, hold music and voicemail are not a person. Pass it whenever the user says to hang up if nobody answers within some time, or not to wait on hold: the caller keeps no time, so a limit written only into goal or flexibility is not kept. Default: no such limit; a call on hold keeps waiting (see max_minutes)",
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 14400
+                  },
                   "voice": {
                     "description": "caller voice for this call only (default: the profile's voice, else marin); hear each at https://call4.me/voices",
                     "type": "string",
@@ -3373,6 +3379,12 @@
                     "minimum": 1,
                     "maximum": 240
                   },
+                  "wait_for_person_seconds": {
+                    "description": "hang up if no person has come on the line this many seconds after the call is answered, e.g. 60. Phone menus, call screeners, recordings, hold music and voicemail are not a person. Pass it whenever the user says to hang up if nobody answers within some time, or not to wait on hold: the caller keeps no time, so a limit written only into goal or flexibility is not kept. Default: no such limit; a call on hold keeps waiting (see max_minutes)",
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 14400
+                  },
                   "voice": {
                     "description": "caller voice for this call only (default: the profile's voice, else marin); hear each at https://call4.me/voices",
                     "type": "string",
@@ -5189,6 +5201,12 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 240
+                  },
+                  "wait_for_person_seconds": {
+                    "description": "hang up if no person has come on the line this many seconds after the call is answered, e.g. 60. Phone menus, call screeners, recordings, hold music and voicemail are not a person. Pass it whenever the user says to hang up if nobody answers within some time, or not to wait on hold: the caller keeps no time, so a limit written only into goal or flexibility is not kept. Default: no such limit; a call on hold keeps waiting (see max_minutes)",
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 14400
                   },
                   "voice": {
                     "description": "caller voice for this call only (default: the profile's voice, else marin); hear each at https://call4.me/voices",

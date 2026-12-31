@@ -7,9 +7,9 @@ import { FillerGate, hearing, narratesHangUp, type GateOut, type Line } from './
 import { InputPace } from './input-pace';
 import { kind, Tally } from './tally';
 import { Playout } from './playout';
-import { asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, greetingWaitingUnflagged, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress } from './handoff';
+import { asksForMessage, asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, greetingWaitingUnflagged, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageStalled, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress } from './handoff';
 import { alreadyUnreachable, callerHoldsFor, joinDelay, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, ringingMessage, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
-import { HoldMeter, type HoldChange } from './hold';
+import { HoldMeter, personHeard, type HoldChange } from './hold';
 import { correction, NumberGuard, numbersToRead, readBackCorrection, type Misread } from './number-guard';
 import { joinNotPossible, notThem, PersonGuard, type PersonSaid } from './person-guard';
 import { heardTwice, RepeatGuard } from './repeat-guard';
@@ -164,6 +164,21 @@ const JOIN_PROMISE_MS = 6_000;
 const UNANSWERED_MS = 45_000;
 /** Silence after a message on a line the carrier flagged as automated before it counts as left on voicemail. */
 const VOICEMAIL_QUIET_MS = 6_000;
+/** How long after telling the caller to say a stalled voicemail message (restartStalledMessage) the line is checked again. */
+const STALLED_RECHECK_MS = 15_000;
+/** What the caller is told when its voicemail message stopped short (restartStalledMessage). */
+const STALLED_MESSAGE =
+  'The voicemail is recording, and it has heard only the start of your message, or none of it. Say your whole message now in one or two sentences: who you are, what it is about, and the callback number. Then hand off to hang up (end_call). If your task says not to leave a message, hand off to hang up (end_call) now without one.';
+/**
+ * How long past a user's wait for a person (checkPersonWait) the hang-up may wait on words just in
+ * that could be a person picking up, or on our caller mid-sentence (a voicemail message).
+ */
+const PERSON_WAIT_GRACE_MS = 30_000;
+const PERSON_WAIT_RECHECK_MS = 2_000;
+/** Their words this recent may be a person who just picked up (checkPersonWait). */
+const PERSON_TALKING_MS = 4_000;
+/** How long after our caller stops talking someone may still be about to answer it (checkPersonWait). */
+const PERSON_REPLY_MS = 10_000;
 /** Quiet after a greeting's "leave a message" before its recording counts as started, beep or not (greetingWaiting). */
 const GREETING_QUIET_MS = 4_000;
 /**
@@ -347,6 +362,11 @@ export interface SessionSetup {
   taskLookup?: { first: number; ids: string[]; opened?: string[] };
   /** How many updates the user has sent the caller mid-call (steer), each now part of `instructions`. */
   steered?: number;
+  /**
+   * place_call's wait_for_person_seconds: hang up when no person has come on this long after pickup
+   * (checkPersonWait). The caller keeps no time, so a limit written only into its task went unkept.
+   */
+  waitForPersonSeconds?: number | null;
 }
 
 type Stored = SessionSetup;
@@ -509,6 +529,11 @@ export class VoiceSession extends DurableObject<Env> {
   private handoffTimer: ReturnType<typeof setTimeout> | null = null;
   /** Checks for a callback request nobody answered, UNANSWERED_MS after the caller last spoke. */
   private unansweredTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The caller was told once to say its stalled voicemail message (restartStalledMessage). */
+  private stallNudged = false;
+  /** The user's wait for a person (checkPersonWait): its timer, and whether a person has come on. */
+  private personWaitTimer: ReturnType<typeof setTimeout> | null = null;
+  private personSeen = false;
   /** Back-office functions still running (an ask_user waits on the person). Its response already reported completed. */
   private toolsRunning = 0;
   /** ask_user calls waiting on the person, by question id. */
@@ -612,6 +637,7 @@ export class VoiceSession extends DurableObject<Env> {
         await this.startLive();
         // A session opened while it rang has no time limit yet: it counts from pickup.
         await this.startTimeLimit();
+        this.schedulePersonWait();
         this.nudgeWhenSilent();
         // place_call's listen_in: they hear the call from the moment the business answers.
         if (this.setup?.person?.listenIn) void this.connectPerson(undefined, 'listen');
@@ -1739,6 +1765,79 @@ export class VoiceSession extends DurableObject<Env> {
     }, wait + 500);
   }
 
+  /**
+   * The voicemail is recording and our caller's message stopped a few words in, or never started,
+   * with nothing from their side since (messageStalled): it is told once to say it now, as its hello
+   * is (nudgeWhenSilent), and a line that then still hears nothing is hung up, since a recording
+   * waits forever. At Duet the caller said "reservation. Hi" into the recording, went quiet as the
+   * line played a tone, and sat silent six minutes before saying the rest; the name change it was
+   * calling about most likely never reached the restaurant (call_bf30rdobavrt3e0m, Dec 31).
+   */
+  private restartStalledMessage(): void {
+    if (this.stallNudged) {
+      this.note('the voicemail was recording and the caller left no message');
+      void this.hangup('the voicemail recorded no message').catch((err) => console.warn('hanging up a stalled voicemail failed', this.setup?.callId, String(err)));
+      return;
+    }
+    this.stallNudged = true;
+    this.mark('voicemail recording and the message stopped short: telling the caller to say it now');
+    this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: STALLED_MESSAGE });
+    this.scheduleUnansweredCheck(STALLED_RECHECK_MS);
+  }
+
+  // ---- place_call's wait_for_person_seconds
+
+  /**
+   * At pickup: the user's wait for a person (SessionSetup.waitForPersonSeconds) is checked when it
+   * runs out (checkPersonWait). Not on an instance resumed after a reset, which can't tell who it
+   * heard before it.
+   */
+  private schedulePersonWait(): void {
+    const seconds = this.setup?.waitForPersonSeconds;
+    if (!seconds || !this.answeredAt || this.personWaitTimer) return;
+    this.personWaitTimer = setTimeout(() => this.checkPersonWait(), Math.max(0, this.answeredAt + seconds * 1000 - Date.now()));
+  }
+
+  /**
+   * The user's wait for a person ran out: hang up unless one has come on, by the transcript
+   * (personHeard), by coming back to us from a hold (HoldMeter.personBackAt), or by the user joining
+   * or being rung to. A menu, a screener, a recording, music or silence is no person. Hanging up on
+   * one is worse than waiting a little longer, so it waits, up to PERSON_WAIT_GRACE_MS, while words
+   * just in might be a person picking up, and while our caller is talking or has just asked
+   * something (PERSON_REPLY_MS): a towing yard's dispatcher picked up 42s in and was reading back
+   * the plate 12s after our caller asked (call_1282njsa7ohuxi8y, Dec 30). Javen's calls to Bangkok
+   * hotels said to hang up without a person after 40 to 60 seconds, and each sat silent on a
+   * screener's hold until its time limit, 11 to 30 minutes (call_12d7b1req7cqguqs and three more,
+   * Dec 30).
+   */
+  private checkPersonWait(): void {
+    this.personWaitTimer = null;
+    const seconds = this.setup?.waitForPersonSeconds;
+    if (!seconds || this.ended || this.endingCall || this.personSeen) return;
+    const phase = this.machineState?.phase;
+    const automated = phase === 'voicemail' || phase === 'machine' || phase === 'screening';
+    if (this.personHolds() || this.hold.personBackAt() !== null || personHeard(this.transcript, this.answeredAt, automated)) {
+      this.personSeen = true;
+      this.mark(`a person came on within the ${seconds}s wait for one`);
+      return;
+    }
+    const now = Date.now();
+    if (now - (this.answeredAt + seconds * 1000) < PERSON_WAIT_GRACE_MS && (now < this.speechEndsAt + PERSON_REPLY_MS || this.personMayBeTalking(now))) {
+      this.personWaitTimer = setTimeout(() => this.checkPersonWait(), PERSON_WAIT_RECHECK_MS);
+      return;
+    }
+    this.note(`no person came on within ${seconds} seconds of pickup, so call4me hung up as asked`);
+    void this.hangup(`no person came on within ${seconds}s of pickup (wait_for_person_seconds)`).catch((err) => console.warn('hanging up after the wait for a person failed', this.setup?.callId, String(err)));
+  }
+
+  /** Their latest words came in the last PERSON_TALKING_MS and are no phone menu or voicemail prompt: maybe a person picking up. */
+  private personMayBeTalking(now: number): boolean {
+    let i = this.transcript.length - 1;
+    while (i >= 0 && this.transcript[i].role === 'note') i--;
+    const last = this.transcript[i];
+    return last?.role === 'them' && now - this.lastSpokeAt.them < PERSON_TALKING_MS && !isPhoneMenu(last.text) && !asksForMessage(last.text);
+  }
+
   /** When a menu's choice is due: at its next pause, or right away once it has started over, since a looping greeting never pauses. */
   private menuDueAt(menu: { text: string; at: number }): number {
     return menuStartedOver(menu.text) ? 0 : this.menuQuietAt(menu.at);
@@ -1826,6 +1925,7 @@ export class VoiceSession extends DurableObject<Env> {
     }
     const miss = menu ?? voicemail ?? unanswered ?? greeting ?? promise;
     if (!miss) {
+      if (phase === 'voicemail' && quietFor >= UNANSWERED_MS && messageStalled(this.transcript, this.machineState!.occurredAt)) return this.restartStalledMessage();
       this.checkConnectCondition();
       return;
     }

@@ -252,6 +252,7 @@ export async function placeCall(
         backOffice: backOfficeInstructions(cb),
         voice: cb.voice,
         maxSeconds: brief.max_minutes * 60,
+        waitForPersonSeconds: brief.wait_for_person_seconds ?? null,
         pricePerMinuteCents: price,
         redact: secrets.map((sec) => sec.value),
         inbandKeys: inbandKeysFor(call.to_number),
