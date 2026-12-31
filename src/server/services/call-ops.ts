@@ -1,6 +1,7 @@
 import { LISTED_PRICE_CENTS, zdrPrice } from '../lib/rates';
 import { checkDialable, formatPhone } from '../lib/phone';
 import { sessionFor } from '../voice/stub';
+import type { HangUpFrom } from '../voice/session';
 import { accounts, dollars, type Account } from './accounts';
 import { ACTIVE, BLOCKED_REDIAL_MS, CallError, calls, type CallRow, type CallWaitState, type Outcome, type Question, type TranscriptLine } from './calls';
 import { callStore, callListColumns, creditMinutesLeft } from './call-store';
@@ -374,10 +375,11 @@ export async function connectPerson(env: Env, accountId: string, callId: string,
   return { call_id: row.id, message };
 }
 
-export async function hangUp(env: Env, accountId: string, callId: string) {
+/** Ends a live call for the user; `from` says where, for the call's end reason. */
+export async function hangUp(env: Env, accountId: string, callId: string, from: HangUpFrom = 'agent') {
   const row = await calls(env.DB).forAccount(accountId, callId);
   if (!ACTIVE.includes(row.status)) throw new CallError('the call is not live', 409);
-  const res = await sessionFor(env, row.id).fetch('https://session/hang-up', { method: 'POST' });
+  const res = await sessionFor(env, row.id).fetch('https://session/hang-up', { method: 'POST', body: JSON.stringify({ from }) });
   const { message } = (await res.json()) as { message: string };
   return { call_id: row.id, message };
 }

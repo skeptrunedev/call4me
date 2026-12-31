@@ -371,6 +371,9 @@ export interface SessionSetup {
 
 type Stored = SessionSetup;
 
+/** Where the user ended a call from (hangUpForUser): their agent or the REST API, or a call page on the website. */
+export type HangUpFrom = 'agent' | 'site';
+
 /**
  * A voice session starting up to take over the call before the live one expires (maybeRollLive).
  * It hears nothing from the call until it does, and nothing it says reaches the call.
@@ -688,8 +691,11 @@ export class VoiceSession extends DurableObject<Env> {
         if (this.theirLeg(leg)) this.personLeft(sip, cause);
         return new Response('ok');
       }
-      case '/hang-up':
-        return Response.json({ message: await this.hangUpForUser() });
+      case '/hang-up': {
+        // No body from a site Worker older than the voice one, mid-deploy: its hang-up came from an agent.
+        const { from } = (await req.json().catch(() => ({}))) as { from?: HangUpFrom };
+        return Response.json({ message: await this.hangUpForUser(from === 'site' ? 'site' : 'agent') });
+      }
       case '/machine': {
         const { event, occurredAt } = (await req.json()) as { event: MachineEvent; occurredAt?: string };
         await this.machineDetected(event, occurredAt);
@@ -2154,11 +2160,15 @@ export class VoiceSession extends DurableObject<Env> {
   }
 
   /** call4me_hang_up: the user ends the call from their agent. */
-  private async hangUpForUser(): Promise<string> {
+  /**
+   * The user ended the call, from their agent (call4me_hang_up, the REST API) or from a call page on
+   * the website. Until Dec 31, 2026 both read as their agent's, the website's hang up button new then.
+   */
+  private async hangUpForUser(from: HangUpFrom): Promise<string> {
     const s = await this.load();
     if (!s?.controlId || this.ended) return 'the call is not live';
     this.note('the call was ended by the user');
-    await this.hangup('the user hung up from their agent (call4me_hang_up)');
+    await this.hangup(from === 'site' ? 'the user hung up from the website' : 'the user hung up from their agent (call4me_hang_up)');
     return 'hung up';
   }
 

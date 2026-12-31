@@ -189,7 +189,7 @@ instinct.post('/calls/:id/hang-up', async (c) => {
   const account = await viewer(c);
   if (!account) return c.redirect('/instinct', 303);
   try {
-    await hangUp(c.env, account.id, c.req.param('id'));
+    await hangUp(c.env, account.id, c.req.param('id'), 'site');
     return c.redirect(`/instinct/calls/${c.req.param('id')}`, 303);
   } catch (err) {
     if (err instanceof CallError) return callPage(c, account, c.req.param('id'), err.message, 400);

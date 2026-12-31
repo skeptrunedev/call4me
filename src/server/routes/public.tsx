@@ -520,7 +520,7 @@ pub.post('/account/calls/:id/hang-up', async (c) => {
   const id = c.req.param('id');
   if (!account) return c.redirect(`/login?next=${encodeURIComponent(`/account/calls/${id}`)}`, 303);
   try {
-    await outlive(c.executionCtx, hangUp(c.env, account.id, id));
+    await outlive(c.executionCtx, hangUp(c.env, account.id, id, 'site'));
   } catch (err) {
     if (!(err instanceof CallError)) throw err;
     if (err.status === 404) return c.html(<MessagePage title="not found" message="no such call on this account." signedIn />, 404);
