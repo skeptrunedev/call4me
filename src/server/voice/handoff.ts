@@ -870,6 +870,23 @@ export function holdingLineMessage(question: string, owner: string): string {
   return `You're waiting on ${owner}'s answer to: "${question.slice(0, 300)}". The line has gone quiet and they're waiting on you. Right now, say one short casual line that fits what you're waiting for: if it's a detail they could find another way, say you don't have it yet and ask if there's another way to look it up; if ${owner} is trying something or checking something, say you're still waiting on them. This is for this moment only: after you've said it, don't say it again. Carry on with anything else you can accomplish using the facts you have. Don't make up the answer.`;
 }
 
+/** What the user sent while a phone menu has the caller on hold, for the back office to act on now (session.ts actOnUpdate). */
+export function updateOnHoldMessage(owner: string, message: string, lines: TranscriptLine[], keypadHistory: string): string {
+  const recent = lines
+    .slice(-8)
+    .map((l) => `${l.role}: ${l.text.trim()}`)
+    .join('\n');
+  return `${owner} just sent this update while the call is on hold in a phone system: ${message}
+
+Act only if the update itself asks for it to happen on the line now: press_digits for a key they named, or for an option the menu offered that they're now asking for (the callback, the operator), even if the menu has finished playing; end_call if they want the call over now. Anything to ask or tell a person waits until one picks up: write nothing, press nothing and keep the place in line, whatever the menu offered. Never write a line to say: nobody is listening.
+
+Keypad history (carrier accepted these requests; navigation may still have failed):
+${keypadHistory}
+
+Latest conversation:
+${recent}`;
+}
+
 /**
  * When the user asked to be patched in on a condition ("as soon as a person picks up"), the
  * back office checks each time the other side finishes speaking, rather than trusting the voice

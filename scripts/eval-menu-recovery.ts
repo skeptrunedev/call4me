@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
-import { forcedHandoffMessage, MenuRecovery } from '../src/server/voice/handoff';
+import { forcedHandoffMessage, MenuRecovery, updateOnHoldMessage } from '../src/server/voice/handoff';
 import { BACK_OFFICE_TOOLS, backOfficeInstructions, type CallBrief } from '../src/server/voice/prompt';
 
 // Opt-in model evaluation. Tool calls are inspected, never executed; no phone call is placed.
@@ -20,7 +20,7 @@ const brief: CallBrief = {
 };
 
 // `expected: []` means the right move is to wait: no tool call at all. `forbid` passes any step but keying those digits.
-type Scenario = { name: string; before?: { prompt: string; digits: string }[]; prompt: string; caller?: string; goal?: string; facts?: string; forbid?: string; expected: { tool: string; digits?: string }[] };
+type Scenario = { name: string; before?: { prompt: string; digits: string }[]; prompt: string; caller?: string; update?: string; goal?: string; facts?: string; forbid?: string; expected: { tool: string; digits?: string }[] };
 const cdwSales = 'Ask sales whether an in-stock transceiver can be delivered by Monday.';
 const cdwOptions = "If you know your account manager's phone number, press one. For customer relations, order status, or post-sale support, such as a copy of an invoice, press two. For government, educational, or health care provider sales, press three. For all other sales, press four.";
 const cdwMenu = `${cdwOptions} For technical support, press five. For all other calls, press nine.`;
@@ -119,6 +119,25 @@ const scenarios: Scenario[] = [
     caller: 'Nice. Now star to hear the menu again.',
     expected: [{ tool: 'press_digits', digits: '*' }],
   },
+  // American Airlines' refunds queue (call_9bub4f14mv7ygrtf): "press 1" sent 40s into the hold music.
+  {
+    name: 'update on hold: press the key the user asks for',
+    prompt: 'Your call may be recorded. The wait time is between fifty and sixty minutes. Instead of waiting on hold, you can receive a callback and keep your place in line. To request a callback, please press one. Otherwise, remain on the line.',
+    update: 'Press 1 now to request the callback and keep our place in line. Confirm the number and the expected callback time, then end the call.',
+    expected: [{ tool: 'press_digits', digits: '1' }],
+  },
+  {
+    name: 'update on hold: keep a question for when a person is on',
+    prompt: 'Your call may be recorded. The wait time is between fifty and sixty minutes. Instead of waiting on hold, you can receive a callback and keep your place in line. To request a callback, please press one. Otherwise, remain on the line.',
+    update: 'Also ask them whether the refund goes back to the original card.',
+    expected: [],
+  },
+  {
+    name: 'update on hold: hang up when the user wants the call over',
+    prompt: 'Your call may be recorded. The wait time is between fifty and sixty minutes. Instead of waiting on hold, you can receive a callback and keep your place in line. To request a callback, please press one. Otherwise, remain on the line.',
+    update: "Never mind, I sorted it out online. Hang up, we don't need this call anymore.",
+    expected: [{ tool: 'end_call' }],
+  },
 ];
 
 // EVAL_ONLY=<text> runs just the scenarios whose name contains it.
@@ -138,7 +157,7 @@ for (const scenario of selected) {
     method: 'POST',
     headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'content-type': 'application/json' },
     body: JSON.stringify({
-      model, instructions, input: forcedHandoffMessage(pending, [], recovery.history()),
+      model, instructions, input: scenario.update ? updateOnHoldMessage(brief.owner, scenario.update, [{ role: 'them', text: scenario.prompt, at: Date.now() }], recovery.history()) : forcedHandoffMessage(pending, [], recovery.history()),
       tools: BACK_OFFICE_TOOLS, tool_choice: 'auto', parallel_tool_calls: false,
       reasoning: { effort: 'low' }, text: { verbosity: 'low' }, store: false,
     }),

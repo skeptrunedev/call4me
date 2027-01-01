@@ -7,7 +7,7 @@ import { FillerGate, hearing, narratesHangUp, type GateOut, type Line } from './
 import { InputPace } from './input-pace';
 import { kind, Tally } from './tally';
 import { Playout } from './playout';
-import { asksForMessage, asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, greetingWaitingUnflagged, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageStalled, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress, saidIntoHold } from './handoff';
+import { asksForMessage, asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, greetingWaitingUnflagged, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageStalled, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress, saidIntoHold, updateOnHoldMessage } from './handoff';
 import { alreadyUnreachable, callerHoldsFor, joinDelay, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, ringingMessage, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
 import { HoldMeter, personHeard, type HoldChange } from './hold';
 import { correction, NumberGuard, numbersToRead, readBackCorrection, type Misread } from './number-guard';
@@ -2568,6 +2568,8 @@ export class VoiceSession extends DurableObject<Env> {
     // Settled before the write below, which a goodbye's hang-up or an end_call could otherwise slip past.
     const keptUp = this.keepUpForUpdate(owner);
     if (!keptUp) this.updateAt = Date.now();
+    const sentAt = Date.now();
+    setTimeout(() => this.actOnUpdate(owner, message, sentAt), HANDOFF_QUIET_MS);
     // Kept on the call's row too, masked as its transcript is, so a callback about its task follows
     // it (call-store.ts openTaskOf): the business calling back about call_te0h1w0cd9m2mv19 was asked
     // to cancel all three cards, never told the user's "send the cards now if possible, cancel only
@@ -2578,6 +2580,30 @@ export class VoiceSession extends DurableObject<Env> {
       .catch((err) => console.error('update not kept for a callback', s.callId, String(err)));
     if (keptUp) return { sent: true, message: 'sent; the caller was saying goodbye, so the call stays up for the caller to pass this on before hanging up' };
     return { sent: true, message: this.personOn ? `sent; the caller acts on it once ${owner} hands the call back` : 'sent; the caller follows it from now on' };
+  }
+
+  /**
+   * An update sent while a phone menu has the caller on hold, when the voice model didn't hand it
+   * off: GPT-Live acts only on what it hears, and hold music says nothing. American Airlines
+   * offered a callback for 1, the user's "press 1 now" came 40s later, and the key went in 73s
+   * after that, when the queue's next recording played (call_9bub4f14mv7ygrtf, Jan 1, 2027). Only
+   * on a queue's hold: everywhere else someone is talking, or about to, and the caller works the
+   * update in at its turn.
+   */
+  private actOnUpdate(owner: string, message: string, sentAt: number): void {
+    if (this.ended || this.endingCall || this.personHolds()) return;
+    if (!this.hold.holding() || this.hold.byPerson() || !this.menuRecovery.heardMenu()) return;
+    // A response already under way may have started before the update: look again once it's done.
+    if (this.toolsRunning || (this.backOfficeBusy && Date.now() - this.lastHandoffAt < BACK_OFFICE_STALE_MS)) {
+      setTimeout(() => this.actOnUpdate(owner, message, sentAt), HANDOFF_QUIET_MS);
+      return;
+    }
+    if (this.lastHandoffAt > sentAt) return;
+    this.backOfficeBusy = true;
+    this.lastHandoffAt = Date.now();
+    this.mark('an update from the user came in on hold; starting the back office');
+    this.sendLive({ type: 'response.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: updateOnHoldMessage(owner, message, this.transcript, this.menuRecovery.history()) }] } });
+    this.sendLive({ type: 'response.create' });
   }
 
   /**
