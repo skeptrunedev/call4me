@@ -68,6 +68,7 @@
     "test:menu:live": "tsx scripts/eval-menu-recovery.ts",
     "test:speech-menu:live": "tsx scripts/eval-speech-menu.ts",
     "test:backchannel:live": "tsx scripts/eval-backchannel.ts",
+    "test:voicemail:live": "tsx scripts/eval-voicemail.ts",
     "build:site": "tsx scripts/build-site.tsx",
     "db:migrate:pg": "tsx scripts/pg-migrate.ts",
     "db:verify:pg": "tsx scripts/pg-verify.ts",

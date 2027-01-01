@@ -1,4 +1,5 @@
 import { asksForMessage } from './handoff';
+import { VOICEMAIL_MESSAGE } from './prompt';
 
 /**
  * Premium AMD distinguishes a recording beep from an expired detector and an iOS screening
@@ -136,7 +137,7 @@ export const MACHINE_GUIDANCE: Record<MachineGuidance, string> = {
   machine:
     'The carrier detected an automated greeting, which may be voicemail or a call screener. Stay silent while the greeting plays. If a live person speaks to you, respond normally. Do not leave a message or hang up unless the audio confirms voicemail is recording.',
   greeting_ended:
-    'The carrier detected a beep. If the audio confirms a voicemail greeting has finished and is recording, leave one or two sentences saying who you are, what it is about, and the callback number. Then hand off to hang up (end_call). If a live person is speaking, continue the conversation instead; a detector signal alone is not a reason to leave a message or hang up.',
+    `The carrier detected a beep. If the audio confirms a voicemail greeting has finished and is recording: when the task or facts say not to leave a voicemail or a message, say nothing and hand off to hang up (end_call) now; otherwise leave your message, then hand off to hang up (end_call). The message is ${VOICEMAIL_MESSAGE}. If a live person is speaking, continue the conversation instead; a detector signal alone is not a reason to leave a message or hang up.`,
   greeting_timeout:
     'The carrier timed out without detecting a voicemail beep. Follow the actual audio: respond normally to a live person, or wait quietly if a recorded greeting is still playing. This timeout does not mean voicemail is recording and is not a reason to leave a message or hang up.',
   screening:

@@ -14,7 +14,7 @@ import { correction, NumberGuard, numbersToRead, readBackCorrection, type Misrea
 import { joinNotPossible, notThem, PersonGuard, type PersonSaid } from './person-guard';
 import { heardTwice, RepeatGuard } from './repeat-guard';
 import { midConversation } from './time-limit';
-import { BACK_OFFICE_TOOLS, backOfficeTaskLine, OPEN_TASK_TOOL, steerBackOfficeLine, steerLine, taskBlock, taskBroughtUp } from './prompt';
+import { BACK_OFFICE_TOOLS, backOfficeTaskLine, OPEN_TASK_TOOL, steerBackOfficeLine, steerLine, taskBlock, taskBroughtUp, VOICEMAIL_MESSAGE } from './prompt';
 import { EDGE_COLO_HEADER } from './stub';
 import { answeredAfterScreener, INITIAL_MACHINE_STATE, MACHINE_GUIDANCE, machineTransition, screenerAskedRecently, SCREENING_NOTE, voicemailGreeting, type MachineEvent, type MachineGuidance, type MachineState } from './voicemail';
 
@@ -168,7 +168,7 @@ const VOICEMAIL_QUIET_MS = 6_000;
 const STALLED_RECHECK_MS = 15_000;
 /** What the caller is told when its voicemail message stopped short (restartStalledMessage). */
 const STALLED_MESSAGE =
-  'The voicemail is recording, and it has heard only the start of your message, or none of it. Say your whole message now in one or two sentences: who you are, what it is about, and the callback number. Then hand off to hang up (end_call). If your task says not to leave a message, hand off to hang up (end_call) now without one.';
+  `The voicemail is recording, and it has heard only the start of your message, or none of it. Say your whole message now: ${VOICEMAIL_MESSAGE}. Then hand off to hang up (end_call). If your task says not to leave a message, hand off to hang up (end_call) now without one.`;
 /**
  * How long past a user's wait for a person (checkPersonWait) the hang-up may wait on words just in
  * that could be a person picking up, or on our caller mid-sentence (a voicemail message).

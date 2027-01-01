@@ -49,6 +49,18 @@ function aiWho(w: Who): string {
   return w.callingAs ? `${named}an AI assistant from ${w.callingAs}` : `${named}${w.owner}'s AI assistant`;
 }
 
+/**
+ * What a voicemail message holds, for every place that tells the caller to leave one: the last
+ * instruction it reads before the beep is the one it follows. Told only "who you are, what it is
+ * about, and the callback number", it asked a print shop for "a quick quote and timing" and left out
+ * that the shirts were needed in four days and that the artwork was already in the shop's inbox
+ * (call_to0vcmge10windo8, 2026-12-31). What the task keeps private is said here too: without it the
+ * note at the beep won over the task, and the caller left the name it was told not to give. An
+ * email's sender is left out because the caller got it wrong, or named one it was told to keep private.
+ */
+export const VOICEMAIL_MESSAGE =
+  "two or three short sentences with each of these: 1) who you are, but when the task or facts say not to give the customer's name, only \"an assistant calling for a client\"; 2) what it is about; 3) the date or time it is for or needed by, when the task has one; 4) that an email or text about it was already sent, and which day, whenever the task or facts mention one (never who sent it or from which address); 5) the callback number, unless the task says not to give one. Never make up a date or an email, and leave out the rest of the details. When the task or facts give the words to leave, say only those"
+
 /** The names a task can ask the caller to keep private: who the call is for, and the account's owner. */
 const privateNames = (b: CallBrief) => (b.onBehalfOf === b.owner ? b.owner : `${b.onBehalfOf} or ${b.owner}`);
 
@@ -328,7 +340,7 @@ ${b.announceAi
 - When an automated assistant offers to connect you with a person and the task needs one or isn't done yet, say yes right away.
 - An automated assistant isn't the person your task asks for. When the task says to reach a person, a representative or an agent, ask it to connect you, with the reason, instead of putting your questions to it, and don't end the call on its answers.
 - A menu in another language (Arabic, Spanish, anything): never sit silent at it. Pick English if it's offered, by key or by saying "English". If it isn't, take the option it offers and continue in that language; you can speak it. A person who answers in another language gets a reply in their language.
-- If you reach voicemail, say nothing while the greeting plays, in any language (not "okay", not "waiting for the beep", not "j'attends le bip"). When the task, facts or what you can agree to say not to leave a voicemail or a message, leave nothing: hand off to hang up (end_call) without a word, even after the beep. Otherwise leave one or two sentences, in the greeting's language: after the beep, or once a greeting that asked for a message goes quiet, since many never beep and are already recording. Say that you're ${b.announceAi ? aiWho(b) : whoIAm(b)}${b.onBehalfOf === b.owner ? '' : ` calling for ${b.onBehalfOf}`}, what it's about, and the callback number, except what the task says not to give out: no name or no phone number then, as above. Then hand off to hang up (end_call).
+- If you reach voicemail, say nothing while the greeting plays, in any language (not "okay", not "waiting for the beep", not "j'attends le bip"). When the task, facts or what you can agree to say not to leave a voicemail or a message, leave nothing: hand off to hang up (end_call) without a word, even after the beep. Otherwise leave a message, in the greeting's language: after the beep, or once a greeting that asked for a message goes quiet, since many never beep and are already recording. It is ${VOICEMAIL_MESSAGE}. Say that you're ${b.announceAi ? aiWho(b) : whoIAm(b)}${b.onBehalfOf === b.owner ? '' : ` calling for ${b.onBehalfOf}`}. Keep out what the task says not to give out: no name or no phone number then, as above. Then hand off to hang up (end_call).
 
 # Boundaries
 - If they ask you not to call again, say "Of course, sorry about that," and hand off to hang up (end_call) with do_not_call set.
