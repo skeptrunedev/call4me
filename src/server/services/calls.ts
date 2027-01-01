@@ -58,6 +58,11 @@ export interface PlaceCallInput {
 /** What a per-call secret looks like wherever the call is stored. */
 export const SECRET_MASK = '(given for this call only; not stored)';
 
+/** Accounts whose calls open with the AI + recording announcement. */
+const ANNOUNCE_AI_ACCOUNTS = new Set(['directory-review@call4.me', 'claude-review@call4.me']);
+
+export const canAnnounceAi = (account: Pick<Account, 'email'>): boolean => ANNOUNCE_AI_ACCOUNTS.has(account.email.trim().toLowerCase());
+
 /**
  * How long a number the phone network blocked stays off limits to the account that called it, from
  * the number that call went out from. A carrier's robocall screening scores each redial against the
@@ -247,7 +252,7 @@ export function calls(db: D1Database) {
         ...(accent ? { accent } : {}),
         ...(callingAs ? { calling_as: callingAs } : {}),
         ...(callbackNumber ? { callback_number: callbackNumber } : {}),
-        ...(input.announce_ai ? { announce_ai: true } : {}),
+        ...(input.announce_ai && canAnnounceAi(account) ? { announce_ai: true } : {}),
       };
       const id = `call_${newId()}`;
       // The hold and the row commit together: the row is written only if the hold was, and a row the
