@@ -40,9 +40,15 @@ export interface ProfileField {
   optional?: true;
 }
 
+/**
+ * Phonetic notation (ˈfʁeːdəʁɪk), which the voice model spells out instead of saying
+ * (call_q0mbpzc6kr4umzc0, Dec 31, 2026). Not ə, which is a letter in Azerbaijani names.
+ */
+const IPA = /[\u0250-\u0258\u025A-\u02AF\u02C8\u02CC\u02D0]/;
+
 export const PROFILE_FIELDS: Record<ProfileKey, ProfileField> = {
   full_name: { label: 'full name', ask: "What's your full legal name (as it appears on your ID/insurance card)?" },
-  name_pronunciation: { label: 'name pronunciation', ask: 'Only if the user asks for it, or their name is easy to say wrong: how to say their name, written the way it sounds, stressed syllable in capitals (e.g. "ah-MEER tah-ree-GAHT"). The caller says it exactly this way.', optional: true },
+  name_pronunciation: { label: 'name pronunciation', ask: 'Only if the user asks for it, or their name is easy to say wrong: how to say their name, written the way it sounds, stressed syllable in capitals (e.g. "ah-MEER tah-ree-GAHT"). The caller says it exactly this way.', check: (v) => (IPA.test(v) ? `write it the way it sounds in ordinary letters, not in phonetic symbols, which the caller reads out as they're written (got "${v}")` : null), optional: true },
   assistant_name: { label: 'assistant name', ask: 'Only if the user asks for it: a first name the caller introduces itself with ("Hi, I\'m Sam, Alex\'s assistant"). Unset, it is just "Alex\'s assistant".', check: (v) => (/^[\p{L}][\p{L}' -]*$/u.test(v) ? null : `use a first name, letters only (got "${v}")`), optional: true },
   accent: { label: 'caller accent', ask: 'Only if the user asks for it: the accent or dialect the caller speaks with on every call, e.g. "Austrian German" or "Scottish". Unset, it uses its voice\'s own.', check: (v) => (/^[\p{L}][\p{L}' -]*$/u.test(v) ? null : `name an accent, letters only, e.g. "Austrian German" (got "${v}")`), optional: true },
   voice: { label: 'caller voice', ask: `Only if the user asks for it: the voice the caller speaks with on every call, placed or answered, one of ${VOICES.join(', ')} (hear each at https://call4.me/voices). A call's own voice overrides it. Unset, it is ${DEFAULT_VOICE}.`, check: (v) => (isVoice(v) ? null : `pick one of ${VOICES.join(', ')} (got "${v}")`), optional: true },
