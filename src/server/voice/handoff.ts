@@ -12,6 +12,9 @@ import { VOICEMAIL_MESSAGE } from './prompt';
 const KEY = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|zero|pound|star|hash|asterisk|[*#])`;
 const KEY_ES = String.raw`(?:\d+|cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|asterisco|estrella|numeral|almohadilla|[*#])`;
 const KEY_PT = String.raw`(?:\d+|zero|um|uma|dois|duas|tr[êe]s|quatro|cinco|seis|sete|oito|nove|asterisco|estrela|cerquilha|jogo da velha|sustenido|[*#])`;
+// A lone digit only: "wählen Sie 089 1234567" reads out a phone number.
+const KEY_IT = String.raw`(?:\d(?![\d ]*\d)|zero|uno|due|tre|quattro|cinque|sei|sette|otto|nove|asterisco|cancelletto|[*#])`;
+const KEY_DE = String.raw`(?:\d(?![\d ]*\d)|null|eins|zwei|zwo|drei|vier|f[üu]nf|sechs|sieben|acht|neun|raute|stern|taste|[*#])`;
 // JavaScript's \b only knows ASCII letters, so Spanish patterns never put \b next to an accented one.
 const KEYPAD_MENU = [
   new RegExp(String.raw`\bpress(?:ing)?\s+(?:the\s+)?${KEY}(?!\w)`, 'i'),
@@ -27,6 +30,10 @@ const KEYPAD_MENU = [
   new RegExp(String.raw`\b(?:oprima|presione|pulse|marque|digite|teclee)\b[^.?!]{0,30}?\b${KEY_ES}(?!\w)`, 'i'),
   // Apple São Paulo's "Para suporte técnico, pressione um" and "pressione jogo da velha".
   new RegExp(String.raw`\b(?:pressione|tecle|digite|disque|aperte)\b[^.?!]{0,30}?\b${KEY_PT}(?!\w)`, 'i'),
+  // "Digitate uno per il ristorante" at Pontejel Bierstube in Cortina went unheard as a menu, so the tone
+  // after our key was taken for a voicemail's beep and the call ended as it was being put through (Jan 1).
+  new RegExp(String.raw`\b(?:digit(?:are|ate|a|i)|prem(?:ere|ete|a|i)|selezion(?:are|ate|a|i)|schiacci(?:are|ate|a))\b[^.?!]{0,30}?\b${KEY_IT}(?!\w)`, 'i'),
+  new RegExp(String.raw`\b(?:dr[üu]cken?|w[äa]hlen?)\b[^.?!]{0,30}?\b${KEY_DE}(?!\w)`, 'i'),
 ];
 const ENTER_NUMBER = [
   /\b(?:please )?enter\b[^.?!]{0,60}\b(?:order|account|extension|pin|code|number)\b/i,
@@ -282,7 +289,7 @@ function recordingControl(text: string, at: number): boolean {
   const end = text.slice(at).search(/[.?!\n]/);
   return RECORDING_CONTROL.test(text.slice(start, end < 0 ? text.length : at + end)) && VOICEMAIL_PROMPT.test(text.slice(0, at));
 }
-const RECORDING_CONTROL = /\b(?:(?:end|finish|stop|complete)\b[^.?!]{0,20}\brecording|finished recording|when (?:you(?:'re| are| have|'ve) )?(?:finished|done))\b/i;
+const RECORDING_CONTROL = /\b(?:(?:end|finish|stop|complete)\b[^.?!]{0,20}\brecording|finished recording|when (?:you(?:'re| are| have|'ve) )?(?:finished|done)|(?:aufnahme|aufzeichnung|nachricht)\b[^.?!]{0,20}\b(?:beenden|abschlie(?:ß|ss)en)|wenn sie fertig sind|(?:terminare|interrompere|concludere)\b[^.?!]{0,20}\bregistrazione|al termine (?:del messaggio|della registrazione))\b/i;
 
 /** Recognize keypad intent, not acknowledgments such as "you pressed two" or ordinary filler. */
 function spokenKeypadDigits(text: string): string | null {
@@ -449,6 +456,14 @@ export class MenuRecovery {
   keyUnanswered(): boolean {
     const last = this.attempts.at(-1);
     return last !== undefined && this.input.length <= last.inputEnd;
+  }
+
+  /**
+   * A tone now answers our key, not a caller's message: the line has said nothing since the key went
+   * in, and the menu it answered never spoke of leaving one.
+   */
+  toneAfterKey(): boolean {
+    return this.keyUnanswered() && !/messag|mensa[jg]|nachricht|voice ?mail|mailbox|segreteria|r[ée]pondeur|buz[óo]n|correio/i.test(this.attempts.at(-1)!.prompt);
   }
 
   /** Call only after the carrier accepts DTMF, consuming input from before submission. */
@@ -763,7 +778,7 @@ const SPOKEN_MESSAGE_OPTION = /\bsay\b[^.?!]{0,40}\bto (?:leave|record)\b|\bto (
 // "please state your name after the tone and Google Voice will try to connect you", then rings the
 // person. Taken for a voicemail, our caller's introduction was its message and the call hung up on
 // the ringing (Fairy Meadow Flowers, 2026-11-13 and 11-14).
-const VOICEMAIL_PROMPT = /삐\s?소리\s?(?:후|가 나면)|메시지를\s?(?:녹음|남겨)|\b(?<!\bpour (?:nous |me )?)(?:laiss(?:er|ez)(?:-(?:nous|moi)| (?:nous|moi))? (?:(?:un |votre )?(?:bref |court |petit )?message|vos coordonn[ée]es|votre nom)|apr[eè]s (?:le (?:signal(?: sonore)?|bip|top(?: sonore)?)|la tonalit[ée])|au (?:signal sonore|bip)|enregistr(?:er|ez) votre message)(?![\wÀ-ÿ])|\b(?:leave (?:me |us )?(?:a |an |your )?(?:brief |short |quick |detailed |additional )?(?:message|voice ?mail|(?:full |first and last )?name)|(?:provide|state) your name and (?:a |your )?(?:brief |short )?message|(?<!\b(?:state|say|record) your (?:full |first and last )?name )(?:after|at) the (?:tone|beep)|record your message|(?<!\bpara )d[eé]ja(?:r|me)? (?:un|su) mensaje|d[eé]je(?:me)? (?:un|su) mensaje|(?<!\b(?:diga|grabe) su nombre )despu[eé]s del tono|nach dem (?:signalton|piepton|ton)|hinterlass(?:en sie|e) (?:mir )?(?:eine|ihre) nachricht)\b/i;
+const VOICEMAIL_PROMPT = /삐\s?소리\s?(?:후|가 나면)|메시지를\s?(?:녹음|남겨)|\b(?<!\bpour (?:nous |me )?)(?:laiss(?:er|ez)(?:-(?:nous|moi)| (?:nous|moi))? (?:(?:un |votre )?(?:bref |court |petit )?message|vos coordonn[ée]es|votre nom)|apr[eè]s (?:le (?:signal(?: sonore)?|bip|top(?: sonore)?)|la tonalit[ée])|au (?:signal sonore|bip)|enregistr(?:er|ez) votre message)(?![\wÀ-ÿ])|\b(?<!\bper )lasci(?:are|ate|a|i)(?:ci|mi)? (?:un |il (?:suo|tuo|vostro) )?(?:breve )?messaggio\b|\b(?:dopo il|al) (?:segnale(?: acustico)?|bip|tono)\b|\b(?:leave (?:me |us )?(?:a |an |your )?(?:brief |short |quick |detailed |additional )?(?:message|voice ?mail|(?:full |first and last )?name)|(?:provide|state) your name and (?:a |your )?(?:brief |short )?message|(?<!\b(?:state|say|record) your (?:full |first and last )?name )(?:after|at) the (?:tone|beep)|record your message|(?<!\bpara )d[eé]ja(?:r|me)? (?:un|su) mensaje|d[eé]je(?:me)? (?:un|su) mensaje|(?<!\b(?:diga|grabe) su nombre )despu[eé]s del tono|nach dem (?:signalton|piepton|ton)|hinterlass(?:en sie|e) (?:mir )?(?:eine|ihre) nachricht)\b/i;
 
 /**
  * The caller asked to be called, texted or emailed back and nobody answered: a voicemail the carrier

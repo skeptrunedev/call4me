@@ -2202,6 +2202,10 @@ export class VoiceSession extends DurableObject<Env> {
   private machineDetected(event: MachineEvent, occurredAt?: string): Promise<void> {
     return this.queueMachineUpdate(async () => {
       if (this.ended || this.endingCall) return;
+      if (event === 'greeting_ended' && this.menuRecovery.toneAfterKey()) {
+        this.mark('answering machine detection: a beep right after our key, from the menu putting us through; not a voicemail');
+        return;
+      }
       const previous = await this.loadMachineState();
       const { state, guidance: detected } = machineTransition(previous, event, occurredAt);
       // Every verdict, guidance or not: a "human" that sets the phase silently turns off the voicemail checks.
