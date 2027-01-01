@@ -7,7 +7,7 @@ import { VOICEMAIL_MESSAGE } from './prompt';
  * https://developers.telnyx.com/docs/voice/programmable-voice/answering-machine-detection
  */
 export type MachineEvent = 'machine' | 'greeting_ended' | 'greeting_timeout' | 'screening_prompt_ended' | 'screening' | 'human';
-export type MachineGuidance = 'machine' | 'greeting_ended' | 'greeting_timeout' | 'screening' | 'human';
+export type MachineGuidance = 'machine' | 'greeting_ended' | 'late_beep' | 'greeting_timeout' | 'screening' | 'human';
 
 /** Preserve the carrier's distinction before applying the per-call state below. */
 export function machineEventOf(type: string | undefined, result: string | undefined): MachineEvent | null {
@@ -31,6 +31,8 @@ export interface MachineState {
   phase: 'unknown' | 'machine' | 'screening' | 'human' | 'voicemail' | 'uncertain';
   occurredAt: number;
   screeningIntroduced: boolean;
+  /** 'voicemail' came from a quiet line after a screening verdict, not a detected beep (session.ts): a real beep still counts. */
+  beepAssumed?: boolean;
 }
 
 export const INITIAL_MACHINE_STATE: MachineState = { phase: 'unknown', occurredAt: 0, screeningIntroduced: false };
@@ -50,6 +52,10 @@ export function machineTransition(previous: MachineState, event: MachineEvent, o
   if (event === 'human') {
     if (state.phase !== 'unknown' && state.phase !== 'human') guidance = 'human';
     state.phase = 'human';
+  } else if (event === 'greeting_ended' && state.phase === 'voicemail' && state.beepAssumed) {
+    // Nothing said before the real beep was recorded, so the message starts over.
+    state.beepAssumed = false;
+    guidance = 'late_beep';
   } else if (state.phase !== 'human' && state.phase !== 'voicemail') {
     switch (event) {
       case 'machine':
@@ -138,6 +144,8 @@ export const MACHINE_GUIDANCE: Record<MachineGuidance, string> = {
     'The carrier detected an automated greeting, which may be voicemail or a call screener. Stay silent while the greeting plays. If a live person speaks to you, respond normally. Do not leave a message or hang up unless the audio confirms voicemail is recording.',
   greeting_ended:
     `The carrier detected a beep. If the audio confirms a voicemail greeting has finished and is recording: when the task or facts say not to leave a voicemail or a message, say nothing and hand off to hang up (end_call) now; otherwise leave your message, then hand off to hang up (end_call). The message is ${VOICEMAIL_MESSAGE}. If a live person is speaking, continue the conversation instead; a detector signal alone is not a reason to leave a message or hang up.`,
+  late_beep:
+    `The voicemail's beep came only now, so nothing you said before it was recorded. Unless the task or facts say not to leave a voicemail or a message, say the whole message again from its beginning, then hand off to hang up (end_call). The message is ${VOICEMAIL_MESSAGE}. If a live person is speaking, continue the conversation instead.`,
   greeting_timeout:
     'The carrier timed out without detecting a voicemail beep. Follow the actual audio: respond normally to a live person, or wait quietly if a recorded greeting is still playing. This timeout does not mean voicemail is recording and is not a reason to leave a message or hang up.',
   screening:

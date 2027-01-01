@@ -327,6 +327,14 @@ const UNHEARD_SCREENER_MS = 15_000;
  * up 18s in. A prompt still playing is audible, so it is still waited out.
  */
 const UNHEARD_SCREENER_QUIET_MS = 2_000;
+
+/**
+ * Quiet after a voicemail greeting before a screening verdict is taken for its beep. The verdict also
+ * fires at a pause inside the greeting ("...is not available" / "At the tone, please record"): in the
+ * last week of 2026 the greeting went on after 25 of 57, nearly always within 2.5s, and Blake's New
+ * Year message to Chris was spoken over the rest of it. A mailbox gives up after about 5s of quiet.
+ */
+const ASSUMED_BEEP_QUIET_MS = 2_000;
 const MACHINE_NOTE = 'carrier detected an automated greeting';
 
 export interface SessionSetup {
@@ -2211,6 +2219,7 @@ export class VoiceSession extends DurableObject<Env> {
         const notes: Record<MachineGuidance, string> = {
           machine: MACHINE_NOTE,
           greeting_ended: 'carrier detected a possible voicemail beep',
+          late_beep: 'carrier detected a voicemail beep after the message began',
           greeting_timeout: 'carrier greeting detection timed out without a beep',
           screening: SCREENING_NOTE,
           human: 'carrier detected a live person',
@@ -2256,11 +2265,22 @@ export class VoiceSession extends DurableObject<Env> {
       return;
     }
     // After a voicemail's greeting ("...is not available"), with no screener question, screening
-    // detection was the beep: the recording has started, and it gives up after a few seconds of quiet.
+    // detection was the beep, once the greeting has stopped talking: the recording has started, and it
+    // gives up after a few seconds of quiet. On a noisy line, no words for a while counts as stopped.
     if (this.pendingMachineGuidance === 'screening' && !this.screenerAsked() && this.transcript.some((l) => l.role === 'note' && l.text === MACHINE_NOTE) && voicemailGreeting(this.transcript)) {
-      this.mark('screening detection came after a voicemail greeting; taking it for the beep');
+      if (this.ended || this.endingCall) return;
+      this.screenerWaitSince ||= Date.now();
+      const due = Math.min(
+        Math.max(this.screenerWaitSince, this.themAudibleAt) + ASSUMED_BEEP_QUIET_MS,
+        Math.max(this.screenerWaitSince, this.lastTranscriptAt) + SCREENER_QUIET_MS,
+      );
+      if (Date.now() < due) {
+        setTimeout(() => void this.sendMachineGuidance(), due - Date.now() + 100);
+        return;
+      }
+      this.mark('screening detection came after a voicemail greeting, quiet since; taking it for the beep');
       this.pendingMachineGuidance = 'greeting_ended';
-      this.machineState = { ...this.machineState!, phase: 'voicemail' };
+      this.machineState = { ...this.machineState!, phase: 'voicemail', beepAssumed: true };
       await this.saveMachineState();
     }
     // A screener whose question we don't recognize still waits on us: once the line has been quiet

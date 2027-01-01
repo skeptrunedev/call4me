@@ -26,7 +26,7 @@ import { autoTopupOf, autoTopupOfAccount, autoTopupOn, autoTopups, parseBelowCen
 import { addCreditsAccount, addCreditsPath, validUnsubscribe } from '../services/drip';
 import { safeEqual } from '../lib/keys';
 import { validCampaignUnsubscribe } from '../services/campaign-unsubscribe';
-import { getCallRecordings, recordingUrl } from '../services/recordings';
+import { getCallRecordings, linkedAudio, recordingUrl } from '../services/recordings';
 import { AccountPage, CallPage, NewKeyPage, type CallRecordings } from '../views/account';
 import { InstinctCallLinkPage } from '../views/instinct';
 import { AboutPage, AddCreditsPage, HomePage, MessagePage, PricingPage, PrivacyPage, RulesPage, SupportPage, TermsPage, UnsubscribePage, WelcomePage } from '../views/public';
@@ -620,6 +620,26 @@ pub.get('/account/calls/:id/recordings/:recording/:format{mp3|wav}', async (c) =
     if (err instanceof CallError) return c.html(<MessagePage title={err.status === 404 ? 'not found' : 'not yet'} message={err.status === 404 ? 'no such call on this account.' : err.message} signedIn />, err.status === 404 ? 404 : 409);
     console.error('recording lookup failed', err instanceof Error ? err.name : 'unknown error');
     return c.html(<MessagePage title="try again" message="the recording could not be retrieved right now. try again in a moment." signedIn />, 502);
+  }
+});
+
+/**
+ * A recording link an agent or the API handed out (linkedRecordings): plays without signing in until
+ * it expires. One that was miscopied or is too old says so and points at the call page.
+ */
+pub.get('/recordings/:call/:recording/:file', async (c) => {
+  const { call, recording, file } = c.req.param();
+  const [, expires, signature, format] = /^([0-9a-z]+)-([0-9a-f]+)\.(mp3|wav)$/.exec(file) ?? [];
+  try {
+    const audio = format ? await linkedAudio(c.env, { callId: call, recordingId: recording, expires, signature, format: format as 'mp3' | 'wav' }, c.req.header('range')) : null;
+    if (audio) {
+      for (const [name, value] of Object.entries(UNLISTED)) audio.headers.set(name, value);
+      return audio;
+    }
+    return c.html(<MessagePage title="this recording link no longer works" message="recording links expire after an hour, and a link that lost a character when it was copied doesn't open either. ask your assistant for a new one, or sign in and play the recording from the call's page under your account." signedIn={signedIn(c)} />, 410, UNLISTED);
+  } catch (err) {
+    console.error('recording link failed', err instanceof Error ? err.name : 'unknown error');
+    return c.html(<MessagePage title="try again" message="the recording could not be retrieved right now. try again in a moment." signedIn={signedIn(c)} />, 502);
   }
 });
 

@@ -5,7 +5,7 @@ import { openApiDocument } from '../lib/openapi';
 import { recordingInput, recordingPath } from '../lib/recording-schema';
 import { CallError } from '../services/calls';
 import { pricePerMinute } from '../services/dialer';
-import { getCallRecordings } from '../services/recordings';
+import { linkedRecordings } from '../services/recordings';
 
 export const recordings = new Hono<AppEnv>();
 
@@ -25,7 +25,7 @@ recordings.get(recordingPath.replace('{call_id}', ':call_id'), async (c) => {
   const input = recordingInput.safeParse({ call_id: c.req.param('call_id') });
   if (!input.success) return c.json({ error: 'invalid call id' }, 400);
   try {
-    return c.json(await getCallRecordings(c.env, account.id, input.data.call_id));
+    return c.json(await linkedRecordings(c.env, origin(c), account.id, input.data.call_id));
   } catch (err) {
     if (err instanceof CallError) return c.json({ error: err.message }, err.status === 404 ? 404 : 409);
     console.error('recording lookup failed', err instanceof Error ? err.name : 'unknown error');

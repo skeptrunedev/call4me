@@ -243,8 +243,9 @@ Calls are recorded and transcribed by Telnyx unless zero data retention is enabl
 can be played or opened from the signed in call page after a call ends, or retrieved using `call4me_get_recordings({ call_id })` over MCP, or
 `GET /api/calls/{call_id}/recordings` with a call4me API key or OAuth token in the Bearer header.
 Both check account ownership before contacting Telnyx and return fresh download links without
-storing them. Empty results can mean processing is pending or no recording was saved. Links may
-expire and should only be shared with the account owner.
+storing them. The links are signed ones on our own domain that stream the carrier's audio for an
+hour without signing in. Empty results can mean processing is pending or no recording was saved.
+Links should only be shared with the account owner.
 
 Trunk recordings use call leg IDs. A separate provider ID table receives these from verified
 webhooks; existing calls resolve them from an exact control ID match in Telnyx webhook history.

@@ -22,7 +22,7 @@ import { webhookAccess } from '../services/webhook-access';
 import { recordingDescription, recordingInput, recordingOutput } from '../lib/recording-schema';
 import { buyNumberDescription, buyNumberInput, listNumbersDescription, numbersOutput, ownNumberInput, releaseNumberDescription, releaseNumberInput, removeOwnNumberDescription, verifyNumberDescription, verifyNumberInput } from '../lib/number-schema';
 import { NumberError, numbers, type NumberView, type OwnNumberView, type PendingNumberView } from '../services/numbers';
-import { getCallRecordings } from '../services/recordings';
+import { linkedRecordings } from '../services/recordings';
 import { scheduledCalls, scheduledText, scheduledView, type ScheduledInput } from '../services/scheduled';
 import { errorText } from '../lib/errors';
 import { outlive } from '../lib/outlive';
@@ -237,7 +237,7 @@ export function createCall4meServer(deps: McpDeps): McpServer {
     'call4me_get_recordings',
     titled({ title: 'Get call recordings', description: recordingDescription, inputSchema: recordingInput, outputSchema: recordingOutput, annotations: RO }),
     (async (args: { call_id: string }) => guard(async () => {
-      const result = await getCallRecordings(env, account.id, args.call_id);
+      const result = await linkedRecordings(env, deps.origin, account.id, args.call_id);
       const links = result.recordings.flatMap((r) => Object.entries(r.download_urls).map(([format, url]) => `${r.id} (${format}): ${url}`));
       return ok([result.message, ...links].join('\n'), result);
     })()) as never,

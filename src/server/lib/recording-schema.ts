@@ -16,5 +16,5 @@ export const recordingOutput = z.looseObject({
   message: z.string(),
 });
 
-export const recordingDescription = "Get existing recordings of a call owned by the signed in account. Returns fresh download links when available. An empty list means no recording is available yet. A call still going has none: its recording is saved when it ends, and the reply points to the call's live transcript in the meantime. Links may expire; request this again for fresh links. Only share the links with the user.";
+export const recordingDescription = "Get existing recordings of a call owned by the signed in account. Returns fresh download links when available. An empty list means no recording is available yet. A call still going has none: its recording is saved when it ends, and the reply points to the call's live transcript in the meantime. Links expire after an hour; request this again for fresh links. Only share the links with the user.";
 export const recordingPath = '/api/calls/{call_id}/recordings';
