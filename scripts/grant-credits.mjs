@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Give an existing account credits (a ledger 'adjustment'), e.g. the $25 for drip feedback, or
+ * Give an existing account credits (a ledger 'adjustment'), e.g. the $5 for drip feedback, or
  * take credits given by mistake back.
  *
  *   npm run grant -- <email> <dollars> [note]          production D1
