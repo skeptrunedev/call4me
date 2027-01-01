@@ -7,7 +7,7 @@ import { FillerGate, hearing, narratesHangUp, type GateOut, type Line } from './
 import { InputPace } from './input-pace';
 import { kind, Tally } from './tally';
 import { Playout } from './playout';
-import { asksForMessage, asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, greetingWaitingUnflagged, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageStalled, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress } from './handoff';
+import { asksForMessage, asksUsToWait, connectCheckMessage, KEY_TRANSCRIPT_LAG_MS, forcedHandoffMessage, greetingWaiting, greetingWaitingUnflagged, holdingLineMessage, isPhoneMenu, MenuRecovery, menuStartedOver, messageAfterGreeting, messageStalled, messageUnanswered, missedHandoff, signedOff, voicemailLeft, type KeyPress, saidIntoHold } from './handoff';
 import { alreadyUnreachable, callerHoldsFor, joinDelay, joinedMessage, lastTokens, leftMessage, legEnded, listeningMessage, mergeTranscript, resumeInput, ringingMessage, unreachableMessage, unreachableNote, type LiveInput, type PersonMode } from './person';
 import { HoldMeter, personHeard, type HoldChange } from './hold';
 import { correction, NumberGuard, numbersToRead, readBackCorrection, type Misread } from './number-guard';
@@ -1946,6 +1946,7 @@ export class VoiceSession extends DurableObject<Env> {
     // check's; on a line taken for a person, there is no such check and the promise is handed off.
     let promise = this.forcedHandoffs.size < MAX_FORCED_HANDOFFS ? missedHandoff(this.transcript, this.lastHandoffAt, this.forcedHandoffs) : null;
     if (promise && promise.line.at === settlingMessage) promise = null;
+    if (promise && this.hold.holding() && saidIntoHold(this.transcript, promise)) promise = null;
     // The caller's transcript lands ahead of its audio, so its line may still be being said: judged
     // 1.5s after "One sec. Sorry, Sam can't" landed, half a sentence rang in a patient the task said
     // not to bring on (call_jhxh2ohnntx04d22). A promise waits until the caller has been quiet as long.

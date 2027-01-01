@@ -508,6 +508,18 @@ export function missedHandoff(lines: TranscriptLine[], lastHandoffAt: number, fo
 }
 
 /**
+ * A promise or goodbye said into a hold: their last words asked us to wait and nobody has come on
+ * since, so no one heard it. SpotHero's queue said "Please hold while we connect you", our caller
+ * mumbled "Bye. Just holding", and the back office hung up 23s in (call_miyb5icu6a76jpdw, Jan 1).
+ * Words that give the hold up ("I'll call back later, bye") still count.
+ */
+const GIVES_UP = /\b(?:call|try|ring|phone)(?:ing)?\b[^.?!]{0,20}\b(?:back|again|later|another|tomorrow)\b|\bhang(?:ing)? up\b/i;
+export function saidIntoHold(lines: TranscriptLine[], miss: MissedHandoff): boolean {
+  const theirs = lines.filter((l) => l.role === 'them').at(-1);
+  return theirs !== undefined && theirs.at < miss.line.at && asksUsToWait(theirs.text) && !GIVES_UP.test(miss.line.text);
+}
+
+/**
  * The caller has left its message on voicemail: the latest line is ours, spoken after the beep (or
  * after the greeting asked for a message), and the line has gone quiet. A message ending "thank you!" has no goodbye for missedHandoff to see, and
  * an unhung voicemail bills every silent minute up to the cap.
