@@ -1,6 +1,6 @@
 import { closeDatabase, withPostgres } from '../lib/db';
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIVE, callStore, ceilingAt, LIMITS, lowCreditDeadline, openTaskOf, redact, STREAM_STOPPED, type CallRow, type TranscriptLine } from '../services/call-store';
+import { ACTIVE, callStore, ceilingAt, LIMITS, lowCreditDeadline, openTaskOf, OUT_OF_CREDITS, redact, STREAM_STOPPED, type CallRow, type TranscriptLine } from '../services/call-store';
 import { callEnded, streamSlotTaken, telnyx } from '../lib/telnyx';
 import { beepFrames, dtmfFrames, FRAME_MS, pcmuAudible, pcmuMs } from './dtmf';
 import { FillerGate, hearing, narratesHangUp, type GateOut, type Line } from './filler-gate';
@@ -2859,7 +2859,7 @@ export class VoiceSession extends DurableObject<Env> {
       // A stop the balance set is the credits running out, not a length the user chose: 22 of the 28
       // calls that read "time limit" in the 14 days to Dec 27 had nothing left for another minute,
       // Panera and a JetBlue callback cut off mid-sentence among them (Dec 26).
-      await this.hangup((await this.creditsEndAt(s, stopAt, now)) ? 'the account ran out of credits' : 'the call reached its time limit');
+      await this.hangup((await this.creditsEndAt(s, stopAt, now)) ? OUT_OF_CREDITS : 'the call reached its time limit');
       return;
     }
     if (!stopAt && wrapAt && now >= wrapAt) {

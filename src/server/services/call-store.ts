@@ -23,6 +23,8 @@ const AUDIO_LOSS_GRACE_MS = 5_000;
  * being refused).
  */
 export const STREAM_STOPPED = 'the phone audio stream stopped';
+/** The session's reason when it hangs up because the credits that paid for the call are used up. */
+export const OUT_OF_CREDITS = 'the account ran out of credits';
 /** SQL: Telnyx's hangup_source naming the other side of this call: the callee we called, or the caller who called us. */
 const OTHER_SIDE = `CASE direction WHEN 'outbound' THEN 'callee' ELSE 'caller' END`;
 
@@ -653,6 +655,10 @@ export function callStore(db: D1Database) {
             `call:${id}`,
             `${Math.ceil(talkSeconds / 60)} min to ${row.business}${holdMinutes ? `, ${holdMinutes} on hold at half price` : ''}`,
           );
+        // For the add-credits email (services/low-balance.ts), unless the on-hold warning already
+        // told the user this call was running out (services/low-credits.ts).
+        if (row.end_reason === OUT_OF_CREDITS && !row.low_credit_email_sent_at)
+          await db.prepare(`UPDATE accounts SET low_balance_refused_at = ? WHERE id = ?`).bind(endedAt, row.account_id).run();
       }
       return this.byId(id);
     },
