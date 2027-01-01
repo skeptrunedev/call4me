@@ -6,6 +6,8 @@
  *
  *   npx tsx scripts/eval-voicemail.ts [--runs 3] [--case shirts]
  *
+ * Then how a task's rule on leaving one is read (voicemail-rule.ts): `--case rules` runs just that.
+ *
  * Needs OPENAI_API_KEY (or .dev.vars).
  */
 import assert from 'node:assert/strict';
@@ -15,6 +17,7 @@ import { parseArgs } from 'node:util';
 import { beepFrames } from '../src/server/voice/dtmf';
 import { BACK_OFFICE_TOOLS, backOfficeInstructions, callInstructions, type CallBrief } from '../src/server/voice/prompt';
 import { MACHINE_GUIDANCE } from '../src/server/voice/voicemail';
+import { forbidsVoicemail, voicemailRuleText } from '../src/server/voice/voicemail-rule';
 
 if (!process.env.OPENAI_API_KEY && existsSync('.dev.vars')) loadEnvFile('.dev.vars');
 const key = process.env.OPENAI_API_KEY;
@@ -45,7 +48,6 @@ const CASES: Case[] = [
     brief: { goal: "Ask if a table for 4 is free on Saturday, January 9 at 7 PM. Do not give the customer's name or any email address.", facts: 'We emailed them yesterday from pat.rivera@example.com and got no answer.' },
     has: [/saturday|january|ninth/i, /7[ -]*0[ -]*2|seven (?:zero|oh|o) two/i], lacks: [/rivera|\bpat\b|p-a-t|robin|patel/i],
   },
-  { name: 'no-message', greeting: ENGLISH, brief: { goal: 'Ask if they can fit a haircut in on Friday, January 8. If it goes to voicemail, do not leave a message.', facts: '' }, has: [], lacks: [/haircut|friday|call|robin/i] },
   {
     name: 'scripted', greeting: ENGLISH,
     brief: { goal: 'Ask about the repair due Friday, January 8. If voicemail, say only: "Hi, please call us back about the boiler. Thank you."', facts: 'We emailed the photos on Tuesday from pat@example.com.' },
@@ -129,6 +131,31 @@ function leaveMessage(c: Case, greeting: Buffer[]): Promise<string> {
   });
 }
 
+const RULES: { rule: string; forbids: boolean }[] = [
+  { rule: "If a recording gives today's holiday hours or says they are closed today, note it. Do not leave a voicemail.", forbids: true },
+  { rule: 'No waiting on hold, hang up on voicemail without leaving any message. No new authorizations or payment.', forbids: true },
+  { rule: 'Do not leave a voicemail. If nobody answers or it is only a recording with no option for a person, note that and hang up.', forbids: true },
+  { rule: 'Si salta el buzón de voz, no dejes ningún mensaje.', forbids: true },
+  { rule: 'If it goes to voicemail, do not leave my last name in the message.', forbids: false },
+  { rule: "Don't hang up on voicemail: leave a message with the callback number.", forbids: false },
+  { rule: "Don't leave a message with a receptionist; a voicemail is fine.", forbids: false },
+  { rule: 'If they are closed, do not leave a voicemail; otherwise leave one with my callback number.', forbids: false },
+];
+
+async function rules(runs: number): Promise<number> {
+  let missed = 0;
+  await Promise.all(RULES.flatMap((r) => Array.from({ length: runs }, async () => {
+    const task = voicemailRuleText('Ask whether they have the Monopoly board game in stock and what time they close today.', r.rule);
+    assert.ok(task, `never read: ${r.rule}`);
+    const forbids = await forbidsVoicemail({ OPENAI_API_KEY: key!, BACK_OFFICE_MODEL: configured('BACK_OFFICE_MODEL') }, task);
+    if (forbids !== r.forbids) missed++;
+    console.log(`${forbids === r.forbids ? 'ok  ' : 'MISS'} ${forbids ? 'forbids' : 'allows '} «${r.rule}»`);
+  })));
+  return missed;
+}
+
+if (values.case === 'rules') process.exit((await rules(Number(values.runs))) ? 1 : 0);
+
 const chosen = CASES.filter((c) => !values.case || c.name === values.case);
 assert.ok(chosen.length, 'no such case');
 const greetings = new Map(await Promise.all([...new Set(chosen.map((c) => c.greeting))].map(async (g) => [g, await spoken(g)] as const)));
@@ -144,4 +171,5 @@ await Promise.all(Array.from({ length: runs }, async (_, i) => {
   }));
 }));
 console.log(`\n${runs * chosen.length - missed} of ${runs * chosen.length} as wanted`);
+missed += values.case ? 0 : await rules(runs);
 process.exit(missed ? 1 : 0);

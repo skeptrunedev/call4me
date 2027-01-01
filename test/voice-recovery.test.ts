@@ -171,5 +171,33 @@ test('a call whose voice sockets all drop before a session starts fails unbilled
   assert.match(String(fail.mock.calls[0].arguments[0]), /the voice model disconnected before its session started/);
 });
 
-// The Academe at 198: the carrier's detection said a person answered, 4s into the greeting.
-
+// "Do not leave a voicemail", which the voice model broke on 3 of 15 calls in three days. The greetings are theirs.
+const TOYS = 'Thank you for calling Five Little Monkeys. For all other questions, please leave us a message and we will return it as soon as we can';
+for (const [name, them, noVoicemail, hangsUp] of [
+  ['the toy store, with no beep', [TOYS], true, true],
+  ['a garage', ['You have reached Rincon Central Garage. Currently, we are not available to take your call. But please leave your name, number and brief message. We\'ll get back to you as soon as we can. Thank you'], true, true],
+  ['a forwarded line', ['Forwarded to voicemail. The person you\'re trying to reach is not available. At the tone, please record your message. When you have finished recording, you may hang up'], true, true],
+  ['the same greeting on a task that allows a message', [TOYS], false, false],
+  ['someone picking up after the greeting', [TOYS, ' Hello?'], true, false],
+  ['a queue that offers a message', ['All agents are busy. Please leave us a message after the tone, or stay on the line and someone will be with you'], true, false],
+  ['a menu option for a message', ['To leave us a message, press 3. To speak to a sales associate, press 2'], true, false],
+  ['a screener', ['Please record your name and reason for calling, and I\'ll see if this person is available'], true, false],
+] as [string, string[], boolean, boolean][]) {
+  test(`a call that may leave no voicemail ${hangsUp ? 'hangs up without a word' : 'stays up'}: ${name}`, async (t) => {
+    const { h, live, said } = await liveCall(t);
+    const shutdown = t.mock.method(h.session, 'shutdown', async () => {});
+    h.session.setup.noVoicemail = noVoicemail;
+    await h.session.machineDetected('machine');
+    for (const words of them) {
+      ringOn(h, t, 1_000, true);
+      await said(live, 'them', words);
+    }
+    const heard = h.phone.sent.length;
+    live.message({ type: 'session.output_audio.delta', delta: LOUD });
+    await said(live, 'caller', 'Hi, just calling to check whether you have Monopoly in stock.');
+    if (hangsUp) assert.equal(h.phone.sent.length, heard, 'the caller was heard');
+    ringOn(h, t, 3_000);
+    await settle();
+    assert.equal(shutdown.mock.callCount(), hangsUp ? 1 : 0);
+  });
+}

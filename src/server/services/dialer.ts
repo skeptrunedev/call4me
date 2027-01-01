@@ -9,6 +9,7 @@ import { numbersToRead } from '../voice/number-guard';
 import { principalNames } from '../voice/person-guard';
 import type { SessionSetup } from '../voice/session';
 import { sessionFor } from '../voice/stub';
+import { voicemailRuleText } from '../voice/voicemail-rule';
 import type { Voice } from '../voice/voices';
 import { accounts, fundsOf, type Account } from './accounts';
 import { answeringAccountId, NumberError, numbers, ringablePhone } from './numbers';
@@ -264,6 +265,7 @@ export async function placeCall(
         redact: secrets.map((sec) => sec.value),
         inbandKeys: inbandKeysFor(call.to_number),
         zdr: call.zdr === 1,
+        voicemailRule: voicemailRuleText(cb.goal, cb.facts, cb.flexibility),
         numbers: numbersToRead([cb.goal, cb.facts, cb.flexibility], [cb.callbackNumber]),
       };
       const session = sessionFor(env, call.id);

@@ -14,6 +14,7 @@ import { correction, NumberGuard, numbersToRead, readBackCorrection, type Misrea
 import { joinNotPossible, notThem, PersonGuard, type PersonSaid } from './person-guard';
 import { heardTwice, RepeatGuard } from './repeat-guard';
 import { midConversation } from './time-limit';
+import { forbidsVoicemail, voicemailRuleText } from './voicemail-rule';
 import { BACK_OFFICE_TOOLS, backOfficeTaskLine, OPEN_TASK_TOOL, steerBackOfficeLine, steerLine, taskBlock, taskBroughtUp, VOICEMAIL_MESSAGE } from './prompt';
 import { EDGE_COLO_HEADER } from './stub';
 import { answeredAfterScreener, INITIAL_MACHINE_STATE, MACHINE_GUIDANCE, machineTransition, screenerAskedRecently, SCREENING_NOTE, voicemailGreeting, type MachineEvent, type MachineGuidance, type MachineState } from './voicemail';
@@ -335,6 +336,10 @@ const UNHEARD_SCREENER_QUIET_MS = 2_000;
  * Year message to Chris was spoken over the rest of it. A mailbox gives up after about 5s of quiet.
  */
 const ASSUMED_BEEP_QUIET_MS = 2_000;
+/** Quiet after a voicemail greeting before a call that may leave no message hangs up (keepToVoicemailRule): someone may yet pick up as it ends. */
+const FORBIDDEN_VOICEMAIL_QUIET_MS = 2_000;
+const FORBIDDEN_VOICEMAIL_NOISY_MS = 8_000;
+const NONE_FORCED: ReadonlySet<number> = new Set();
 const MACHINE_NOTE = 'carrier detected an automated greeting';
 
 export interface SessionSetup {
@@ -386,6 +391,10 @@ export interface SessionSetup {
    * (checkPersonWait). The caller keeps no time, so a limit written only into its task went unkept.
    */
   waitForPersonSeconds?: number | null;
+  /** The task's text when it may forbid leaving a voicemail, for the session to read while the phone rings (readVoicemailRule). */
+  voicemailRule?: string | null;
+  /** What it read: this call leaves no voicemail (keepToVoicemailRule). */
+  noVoicemail?: boolean;
 }
 
 type Stored = SessionSetup;
@@ -521,6 +530,9 @@ export class VoiceSession extends DurableObject<Env> {
   private updateAt = 0;
   /** Back-office bookkeeping for starting it ourselves when the voice model skips a hand-off (handoff.ts). */
   private backOfficeBusy = false;
+  /** This call leaves no voicemail and a greeting asked for a message: the caller is off the line until the hang-up, or someone picks up (keepToVoicemailRule). */
+  private atForbiddenVoicemail = false;
+  private forbiddenTimer: ReturnType<typeof setTimeout> | null = null;
   /** Delegations the voice model started that haven't finished, by id, with when each started: one finishing clears backOfficeBusy while another runs. */
   private delegations = new Map<string, number>();
   private lastHandoffAt = 0;
@@ -620,6 +632,7 @@ export class VoiceSession extends DurableObject<Env> {
         this.personGuard = null;
         this.transcriptComplete = true;
         await this.ctx.storage.put('setup', this.setup);
+        if (this.setup.voicemailRule) void this.readVoicemailRule(this.setup.voicemailRule);
         return new Response('ok');
       }
       case '/control': {
@@ -1371,7 +1384,7 @@ export class VoiceSession extends DurableObject<Env> {
         // the model filling the silence before the line drops, so it never reaches the phone.
         // Before pickup the session is only warming up: nothing it says is heard. With the person on
         // the call, the caller can't hear them, so anything it says would be said over them (joinedMessage).
-        if (!this.answered || this.endingCall || this.personOn || Date.now() < this.keysPlayingUntil || this.menuHoldsCaller()) {
+        if (!this.answered || this.endingCall || this.personOn || Date.now() < this.keysPlayingUntil || this.offLine()) {
           this.fillerGate.reset();
           break;
         }
@@ -1390,6 +1403,7 @@ export class VoiceSession extends DurableObject<Env> {
         if (delta) this.menuRecovery.observe(delta, Date.now());
         if (delta && Date.now() - this.keySentAt >= KEY_TRANSCRIPT_LAG_MS) this.keyReplyBy = 0;
         if (this.pendingMachineGuidance === 'screening') void this.queueMachineUpdate(() => this.sendMachineGuidance());
+        this.keepToVoicemailRule();
         this.trackHold(this.hold.them(delta, Date.now(), Date.now() < this.speechEndsAt));
         this.sayAgain(this.numberGuard.them(delta));
         this.persons().them(delta);
@@ -1411,7 +1425,7 @@ export class VoiceSession extends DurableObject<Env> {
         if (this.answered && !this.endingCall && !this.personOn) {
           const delta = (ev as { delta: string }).delta;
           // Kept off a menu's line, a key the caller announces ("pressing 3") still needs pressing.
-          const offLine = this.menuHoldsCaller();
+          const offLine = this.offLine();
           if (!offLine) this.appendTranscript('caller', this.fillerGate.hear(delta, this.hearer()));
           if (delta) this.menuRecovery.observeCaller(delta, Date.now());
           if (!offLine) {
@@ -2027,6 +2041,52 @@ export class VoiceSession extends DurableObject<Env> {
     return this.choosingKey || Date.now() < this.keyReplyBy || this.menuRecovery.awaitingKey();
   }
 
+  /** Nothing the caller says reaches the line: a menu waits on a key, or it reached a voicemail it may not leave a message on. */
+  private offLine(): boolean {
+    return this.atForbiddenVoicemail || this.menuHoldsCaller();
+  }
+
+  /** Whether the task forbids leaving a voicemail, known well before a greeting ends. Unread, the voice model's own instructions are left to keep it. */
+  private async readVoicemailRule(task: string): Promise<void> {
+    try {
+      const forbids = await forbidsVoicemail(this.env, task);
+      const s = await this.load();
+      if (!s || this.ended) return;
+      s.noVoicemail = forbids;
+      await this.ctx.storage.put('setup', s);
+      this.mark(`the task ${forbids ? 'forbids' : 'allows'} leaving a voicemail`);
+      this.keepToVoicemailRule();
+    } catch (err) {
+      console.warn('voicemail rule not read', this.setup?.callId, String(err));
+    }
+  }
+
+  /**
+   * A greeting asked for a message on a call that may leave none: the caller is kept off the line
+   * and the call hangs up once the greeting has gone quiet. Anything after the request that isn't a
+   * voicemail's (someone picking up, a question like "Hello?", "stay on the line", a menu) puts the
+   * caller back on (greetingWaitingUnflagged), and so does a person the carrier hears.
+   */
+  private keepToVoicemailRule(): void {
+    if (this.forbiddenTimer) clearTimeout(this.forbiddenTimer);
+    this.forbiddenTimer = null;
+    const phase = this.machineState?.phase;
+    const automated = phase === 'voicemail' || phase === 'machine' || phase === 'screening' || phase === 'uncertain';
+    const was = this.atForbiddenVoicemail;
+    this.atForbiddenVoicemail = Boolean(this.setup?.noVoicemail) && !this.ended && !this.endingCall && !this.personHolds() && automated && !this.menuRecovery.awaitingKey() && !this.screenerAsked() && greetingWaitingUnflagged(this.transcript, NONE_FORCED) !== null;
+    if (!this.atForbiddenVoicemail) return;
+    if (!was) this.mark('a voicemail greeting, and the task forbids leaving a message: the caller is off the line');
+    // A noisy line is never quiet: no words for a while counts too.
+    const quietAt = Math.min(Math.max(this.lastSpokeAt.them, this.themAudibleAt) + FORBIDDEN_VOICEMAIL_QUIET_MS, this.lastSpokeAt.them + FORBIDDEN_VOICEMAIL_NOISY_MS);
+    if (Date.now() < quietAt) {
+      this.forbiddenTimer = setTimeout(() => this.keepToVoicemailRule(), quietAt - Date.now() + 50);
+      return;
+    }
+    this.endingCall = true;
+    this.note('reached voicemail, and the task says not to leave a message');
+    void this.hangup('reached voicemail, and the task says not to leave a message').catch((err) => console.warn('hanging up at a voicemail failed', this.setup?.callId, String(err)));
+  }
+
   // ---- patching the person in (and handing back)
 
   private checkConnectCondition(): void {
@@ -2219,6 +2279,7 @@ export class VoiceSession extends DurableObject<Env> {
       this.machineState = state;
       if (guidance) this.pendingMachineGuidance = guidance;
       await this.saveMachineState();
+      this.keepToVoicemailRule();
       if (this.ended || this.endingCall || this.personHolds()) return;
       if (guidance) {
         const notes: Record<MachineGuidance, string> = {
@@ -2559,6 +2620,11 @@ export class VoiceSession extends DurableObject<Env> {
     s.backOffice = `${s.backOffice}\n${steerBackOfficeLine(owner, message)}`;
     s.numbers = [...(s.numbers ?? []), ...numbers];
     s.steered = (s.steered ?? 0) + 1;
+    // Read with the task's own rule, which the update may lift, tighten or leave alone.
+    if (s.voicemailRule || voicemailRuleText(message)) {
+      s.voicemailRule = [s.voicemailRule, `Update sent during the call, over anything earlier it contradicts: ${message}`].filter(Boolean).join('\n\n');
+      void this.readVoicemailRule(s.voicemailRule);
+    }
     this.numberGuard.learn(numbers);
     await this.ctx.storage.put('setup', s);
     this.note(`${owner} sent the caller an update: ${message}`);
