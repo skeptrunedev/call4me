@@ -2448,6 +2448,9 @@ export class VoiceSession extends DurableObject<Env> {
           }
           const snapshot = this.menuRecovery.snapshot();
           await this.pressKeys(s, s.controlId, digits);
+          // Without it the recap told a customer no key was pressed, when nobody had answered at the desk
+          // it reached (call_rg0o4vt369x806t9). More than a menu choice may be an account number or PIN.
+          this.note(digits.length > 2 ? `the caller keyed in ${digits.length} digits` : `the caller pressed ${digits}`);
           if (s.keyBeep && !this.keysAsTones(s)) this.playInCall(beepFrames(), `played the key beep for ${digits}`);
           this.menuRecovery.submitted(digits, snapshot, Date.now());
           // A session taking over after a reset is told which keys went in (callSoFar), not that none did.

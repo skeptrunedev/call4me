@@ -37,8 +37,8 @@ const KEYPAD_MENU = [
   // after our key was taken for a voicemail's beep and the call ended as it was being put through (Jan 1).
   new RegExp(String.raw`\b(?:digit(?:are|ate|a|i)|prem(?:ere|ete|a|i)|selezion(?:are|ate|a|i)|schiacci(?:are|ate|a))\b[^.?!]{0,30}?\b${KEY_IT}(?!\w)`, 'i'),
   new RegExp(String.raw`\b(?:dr[üu]cken?|w[äa]hlen?)\b[^.?!]{0,30}?\b${KEY_DE}(?!\w)`, 'i'),
-  // Three calls to the customs office at Dereköy spoke into "operatöre bağlanmak için lütfen 0'ı tuşlayınız",
-  // never pressed the 5 their task gave, and were cut off (call_rg0o4vt369x806t9, Jan 2, 2027).
+  // The customs office at Dereköy: "çıkış tescil için 5'i, ... operatöre bağlanmak için lütfen 0'ı tuşlayınız".
+  // Not known as a menu, the caller talked into it as it pressed the key (call_rg0o4vt369x806t9, Jan 2, 2027).
   new RegExp(String.raw`(?<![\p{L}\d])${KEY_TR}(?!\p{L})[^.?!]{0,20}?(?<!\p{L})${PRESS_TR}`, 'iu'),
 ];
 const ENTER_NUMBER = [

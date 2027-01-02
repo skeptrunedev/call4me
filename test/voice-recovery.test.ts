@@ -216,7 +216,7 @@ for (const noNumber of [true, false]) {
   });
 }
 
-// Turkish recordings from our calls. Missed as a menu, the customs office's was spoken into and the line was cut off.
+// Turkish recordings from our calls. Missed as a menu, the customs office's was spoken into.
 for (const [name, heard, waiting] of [
   ["a menu with digits", "Aradığınız kişinin dahili numarasını biliyorsanız tuşlayınız. Bilmiyorsanız giriş tescil için 4'ü, çıkış tescil için 5'i, ambar destek birimi için 6'yı, operatöre bağlanmak için lütfen 0'ı tuşlayınız", true],
   ['a menu with words', 'Le Vapeur Magic için biri, The Grace İstanbul için ikiyi, Sea Limo deniz taksi için üçü, Port Bosphorus için dördü tuşlayınız', true],
