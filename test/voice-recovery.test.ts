@@ -216,6 +216,21 @@ for (const noNumber of [true, false]) {
   });
 }
 
+// Turkish recordings from our calls. Missed as a menu, the customs office's was spoken into and the line was cut off.
+for (const [name, heard, waiting] of [
+  ["a menu with digits", "Aradığınız kişinin dahili numarasını biliyorsanız tuşlayınız. Bilmiyorsanız giriş tescil için 4'ü, çıkış tescil için 5'i, ambar destek birimi için 6'yı, operatöre bağlanmak için lütfen 0'ı tuşlayınız", true],
+  ['a menu with words', 'Le Vapeur Magic için biri, The Grace İstanbul için ikiyi, Sea Limo deniz taksi için üçü, Port Bosphorus için dördü tuşlayınız', true],
+  ['an extension or the operator', 'Dahili numarayı biliyorsanız lütfen tuşlayınız. Bilmiyorsanız operatöre bağlanmak için lütfen bekleyiniz', false],
+  ['a person after the menu', "Operatöre bağlanmak için lütfen 0'ı tuşlayınız\nAlo", false],
+  ['a person reading out a number', 'Tamam, bu numarasını verebilirim. Sıfır üç yüz on iki', false],
+] as [string, string, boolean][]) {
+  test(`Turkish: ${name} ${waiting ? 'waits on a key' : 'waits on no key'}`, () => {
+    const menu = new MenuRecovery();
+    menu.observe(heard, Date.now());
+    assert.equal(menu.awaitingKey(), waiting);
+  });
+}
+
 // Keys a menu doesn't hear go out the other way next (keysSwapped). The spam check is XL Smart's, as transcribed.
 for (const [name, prompts, keys, unheard] of [
   ['a spam check asking for a new key each time', ['Customer Service XL Smart, please press seven to continue your call to designated number', ' This is Anti-Spam Service XL Smart. Please press 9 to continue your call to designated number', ' This is Anti-Spam Service XL Smart. Please press 3 to continue your call to designated number'], ['7', '9', '3'], [true, true]],

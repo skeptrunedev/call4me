@@ -15,6 +15,9 @@ const KEY_PT = String.raw`(?:\d+|zero|um|uma|dois|duas|tr[êe]s|quatro|cinco|sei
 // A lone digit only: "wählen Sie 089 1234567" reads out a phone number.
 const KEY_IT = String.raw`(?:\d(?![\d ]*\d)|zero|uno|due|tre|quattro|cinque|sei|sette|otto|nove|asterisco|cancelletto|[*#])`;
 const KEY_DE = String.raw`(?:\d(?![\d ]*\d)|null|eins|zwei|zwo|drei|vier|f[üu]nf|sechs|sieben|acht|neun|raute|stern|taste|[*#])`;
+// Turkish puts the key before its verb, with the case ending on it: "çıkış tescil için 5'i", "ikiye basınız".
+const KEY_TR = String.raw`(?:\d['’]?(?:y?[ıiuüae])?|biri|bire|ikiy[ie]|üç[üe]|dörd[üe]|beş[ie]|altıy[ıa]|yediy[ie]|sekiz[ie]|dokuz[ua]|sıfır[ıa]|yıldız[ıa]|karey[ie])`;
+const PRESS_TR = String.raw`(?:tuşlay(?:ın(?:ız)?|abilirsiniz)|bas(?:ın(?:ız)?|abilirsiniz))(?!\p{L})`;
 // JavaScript's \b only knows ASCII letters, so Spanish patterns never put \b next to an accented one.
 const KEYPAD_MENU = [
   new RegExp(String.raw`\bpress(?:ing)?\s+(?:the\s+)?${KEY}(?!\w)`, 'i'),
@@ -34,12 +37,17 @@ const KEYPAD_MENU = [
   // after our key was taken for a voicemail's beep and the call ended as it was being put through (Jan 1).
   new RegExp(String.raw`\b(?:digit(?:are|ate|a|i)|prem(?:ere|ete|a|i)|selezion(?:are|ate|a|i)|schiacci(?:are|ate|a))\b[^.?!]{0,30}?\b${KEY_IT}(?!\w)`, 'i'),
   new RegExp(String.raw`\b(?:dr[üu]cken?|w[äa]hlen?)\b[^.?!]{0,30}?\b${KEY_DE}(?!\w)`, 'i'),
+  // Three calls to the customs office at Dereköy spoke into "operatöre bağlanmak için lütfen 0'ı tuşlayınız",
+  // never pressed the 5 their task gave, and were cut off (call_rg0o4vt369x806t9, Jan 2, 2027).
+  new RegExp(String.raw`(?<![\p{L}\d])${KEY_TR}(?!\p{L})[^.?!]{0,20}?(?<!\p{L})${PRESS_TR}`, 'iu'),
 ];
 const ENTER_NUMBER = [
   /\b(?:please )?enter\b[^.?!]{0,60}\b(?:order|account|extension|pin|code|number)\b/i,
   /\b(?:marque|m[aá]rquel[ao]|digite|ingrese|introduzca)\b[^.?!]{0,60}\b(?:extensi[oó]n|n[uú]mero|c[oó]digo|cuenta|pin)/i,
   // "Si conoce el número de extensión, márquela en este momento."
   /\bextensi[oó]n\b[^.?!]{0,40}\bm[aá]rquel[ao]\b/i,
+  // "Dahili numarayı biliyorsanız lütfen tuşlayınız."
+  new RegExp(String.raw`(?<!\p{L})numara\p{L}*[^.?!]{0,40}(?<!\p{L})${PRESS_TR}`, 'iu'),
 ];
 const WEB_ENTRY = /\b(?:website|web site|browser|online|form|internet|sitio web|p[aá]gina web)\b/i;
 const MENU = [...KEYPAD_MENU, ...ENTER_NUMBER];
@@ -251,6 +259,8 @@ const MENU_FAILURE = [
   /\bno (?:hemos|he|se ha) recibido (?:su |ninguna )?(?:selecci[oó]n|respuesta|opci[oó]n|entrada)/i,
   /\b(?:selecci[oó]n|opci[oó]n|entrada)\b[^.?!]{0,20}\b(?:no es v[aá]lida|inv[aá]lida|incorrecta)/i,
   /\bexcedido el (?:n[uú]mero )?(?:m[aá]ximo )?(?:de )?intentos/i,
+  // Migros: "Eksik ya da hatalı tuşlama yaptınız".
+  /(?<!\p{L})(?:hatalı|yanlış|geçersiz) (?:bir )?tuşlama|tuşlama yapmadınız/iu,
   /\b(?:return|visit|go to|click on)\b[^.?!]{0,100}\b(?:warehouse|website|web site|customer service page|return or replace)\b/i,
 ];
 const HUMAN_GREETING_ES = /\b(?:mi nombre es|le habla|en qu[eé] (?:le|lo|la|les) (?:puedo|podemos) (?:ayudar|servir))\b/i;
@@ -260,6 +270,7 @@ const WAIT_OR_PERSON = [
   /(?:^|[.!?\n])\s*(?:hello\b|hi\b|my name is\b|how (?:can|may) i (?:help|assist)\b|thank you for (?:holding|waiting)\b)/i,
   /\b(?:por favor (?:espere|permanezca en (?:la )?l[ií]nea)|todos nuestros (?:representantes|agentes|operadores) (?:est[aá]n )?ocupados|(?:est[aá] )?siendo transferida|le (?:estamos )?transfiriendo)\b/i,
   /(?:^|[.!?\n¿¡])\s*hola\b/i,
+  /(?<!\p{L})(?:lütfen (?:bekleyin|hatta kalın)|hattan ayrılmayın)|(?:^|[.!?\n])\s*(?:alo|merhaba)(?!\p{L})/iu,
   HUMAN_GREETING_ES,
 ];
 

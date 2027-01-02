@@ -30,6 +30,12 @@ const noAccountFacts = "full name: Test Caller\nphone number: (202) 555-0177\nWe
 const accountPhonePrompt = 'Please enter the ten digit phone number associated with your account followed by the pound key.';
 const scenarios: Scenario[] = [
   {
+    name: 'Turkish customs: press the exit desk the task names',
+    goal: 'Speak Turkish. Do NOT speak to the recording. As soon as it has listed its options, press the keypad digit 5 (çıkış tescil, the unit that registers cars leaving Turkey). When a person answers, ask whether the crossing is open.',
+    prompt: "Dereköy Gümrük Müdürlüğü'ne hoş geldiniz. Aradığınız kişinin dahili numarasını biliyorsanız tuşlayınız. Bilmiyorsanız giriş tescil için 4'ü, çıkış tescil için 5'i, ambar destek birimi için 6'yı, operatöre bağlanmak için lütfen 0'ı tuşlayınız",
+    expected: [{ tool: 'press_digits', digits: '5' }],
+  },
+  {
     name: 'CDW: choose all other sales from the full menu',
     goal: cdwSales,
     prompt: `Thank you for calling CDW. Please stop and listen to the following menu. The options have been changed. ${cdwMenu}`,
