@@ -294,7 +294,7 @@ export const AccountPage: FC<{
       </select>{' '}
       <button type="submit">buy from balance</button>
     </form>
-    <AnsweringBox on={p.account.answer_calls !== 0} emails={p.account.incoming_call_emails_since !== null} />
+    <AnsweringBox on={p.account.answer_calls !== 0} emails={p.account.incoming_call_emails_since !== null && (p.account.zdr === 0 || p.account.incoming_call_emails_chosen === 1)} />
     <h2 id="webhooks">call webhooks</h2>
     <p class="small"><a href="/account/webhooks">manage webhooks</a> to notify your app when a call starts, needs your input, ends or has a recap ready.</p>
     <h2>your own number</h2>
@@ -532,8 +532,8 @@ const AnsweringBox: FC<{ on: boolean; emails: boolean }> = ({ on, emails }) => (
       <button type="submit" class={on ? 'linkbutton' : undefined}>{on ? 'turn off incoming calls' : 'turn on incoming calls'}</button>
     </form>
     <p class="small">
-      {emails ? <b>emails on.</b> : <b>emails off.</b>} call4me can email you each call it answers as soon as it's written up: who called, what they wanted and how it
-      went, with a link to the call. a call with zero data retention is still deleted an hour after it ends, but the email stays in your inbox.
+      {emails ? <b>emails on.</b> : <b>emails off.</b>} with them on, call4me emails you each call it answers as soon as it's written up: who called, what they wanted
+      and how it went, with a link to the call. a call with zero data retention is emailed only if you turn this on yourself: the call is still deleted an hour after it ends, but the email stays in your inbox.
     </p>
     <form method="post" action="/account/incoming-emails" class="inline">
       <input type="hidden" name="on" value={emails ? '0' : '1'} />

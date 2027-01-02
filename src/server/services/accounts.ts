@@ -32,8 +32,10 @@ export interface Account {
   unmetered: number;
   /** 1 when call4me answers calls to the account's numbers (migrations/0050, answerInbound); 0 turns them all away. */
   answer_calls: number;
-  /** When the account turned on an email for each call call4me answers (services/incoming-emails.ts); null while it's off. */
+  /** Since when each call call4me answers is emailed to the account (services/incoming-emails.ts): from signup, unless turned off; null while it's off. */
   incoming_call_emails_since: number | null;
+  /** 1 once the account turned those emails on or off itself: only then is a call with zero data retention emailed. */
+  incoming_call_emails_chosen: number;
   /** Auto top-up settings, read with the account so balance/account pages do not query them again. */
   auto_topup_cents: number | null;
   auto_topup_below_cents: number | null;
@@ -44,7 +46,7 @@ export interface Account {
 /** The columns every Account is read with. */
 export const ACCOUNT_FIELDS = [
   'id', 'email', 'display_name', 'key_prefix', 'created_at', 'ga_client_id', 'ga_signup_at', 'ga_last_session_id', 'meta_fbp', 'meta_fbc',
-  'first_touch', 'reddit_first_visit_id', 'reddit_last_visit_id', 'sales_calls', 'found_via', 'zdr', 'unmetered', 'answer_calls', 'incoming_call_emails_since',
+  'first_touch', 'reddit_first_visit_id', 'reddit_last_visit_id', 'sales_calls', 'found_via', 'zdr', 'unmetered', 'answer_calls', 'incoming_call_emails_since', 'incoming_call_emails_chosen',
   'auto_topup_cents', 'auto_topup_below_cents', 'auto_topup_card', 'auto_topup_error',
 ] as const;
 export const ACCOUNT_COLUMNS = ACCOUNT_FIELDS.join(', ');
@@ -95,7 +97,7 @@ export function accounts(db: D1Database) {
     /** The account for this email, created (without a key) if it does not exist yet. */
     async ensure(email: string): Promise<Account> {
       const normalized = email.trim().toLowerCase();
-      await db.prepare(`INSERT OR IGNORE INTO accounts (id, email, created_at) VALUES (?, ?, ?)`).bind(newId(), normalized, now()).run();
+      await db.prepare(`INSERT OR IGNORE INTO accounts (id, email, created_at, incoming_call_emails_since) VALUES (?1, ?2, ?3, ?3)`).bind(newId(), normalized, now()).run();
       return (await this.byEmail(normalized))!;
     },
 
@@ -111,7 +113,7 @@ export function accounts(db: D1Database) {
 
     /** Email each call call4me answers from now on, or stop. Turning it on again keeps when it first was. */
     async setIncomingCallEmails(accountId: string, on: boolean, at = now()): Promise<void> {
-      await db.prepare(`UPDATE accounts SET incoming_call_emails_since = CASE WHEN ? THEN COALESCE(incoming_call_emails_since, ?) ELSE NULL END WHERE id = ?`).bind(on ? 1 : 0, at, accountId).run();
+      await db.prepare(`UPDATE accounts SET incoming_call_emails_chosen = 1, incoming_call_emails_since = CASE WHEN ? THEN COALESCE(incoming_call_emails_since, ?) ELSE NULL END WHERE id = ?`).bind(on ? 1 : 0, at, accountId).run();
     },
 
     async saveFoundVia(accountId: string, text: string): Promise<void> {

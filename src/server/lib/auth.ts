@@ -117,8 +117,8 @@ export async function accountForUser(db: D1Database, user: { id: string; email: 
   if (email) await db.prepare(`UPDATE accounts SET user_id = ? WHERE email = ? AND user_id IS NULL`).bind(user.id, email).run();
   // X users may share no email; their account is keyed by the placeholder better-auth assigns.
   await db
-    .prepare(`INSERT OR IGNORE INTO accounts (id, email, display_name, user_id, created_at) VALUES (?, ?, ?, ?, ?)`)
-    .bind(newId(), email ?? (user.email ?? `${user.id}@users.invalid`).toLowerCase(), user.name || null, user.id, now())
+    .prepare(`INSERT OR IGNORE INTO accounts (id, email, display_name, user_id, created_at, incoming_call_emails_since) VALUES (?, ?, ?, ?, ?, ?)`)
+    .bind(newId(), email ?? (user.email ?? `${user.id}@users.invalid`).toLowerCase(), user.name || null, user.id, now(), email ? now() : null)
     .run();
   return (await db.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE user_id = ?`).bind(user.id).first<Account>())!;
 }

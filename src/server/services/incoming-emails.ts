@@ -8,8 +8,8 @@ import { accounts } from './accounts';
 import type { CallRow, Outcome } from './call-store';
 
 /**
- * The email for each call call4me answers on an account's numbers, for an account that turned it
- * on (/account#answering): a business calling back about a task, or anyone else leaving a message.
+ * The email for each call call4me answers on an account's numbers, unless the account turned it off
+ * (/account#answering): a business calling back about a task, or anyone else leaving a message.
  * Until then the result only showed in the call list, where nobody looks unprompted. A customer with
  * zero data retention asked for it (Nov 28, 2026): that deletes each call an hour after it ends, so
  * this email is their copy of what the callback said.
@@ -41,14 +41,17 @@ export const SILENT_ENDINGS = ['nobody on the incoming call said a word', 'nobod
 /**
  * Still due at `?1`: an incoming call we answered, ended within FRESH_MS and written up (or long
  * enough ago that the write-up failed), with words in it, its content not yet deleted, not emailed,
- * refused or claimed, on an account that had the email on when it ended.
+ * refused or claimed, on an account that had the email on when it ended. A call with zero data
+ * retention only when the account turned the email on itself: nobody who asked us to keep nothing
+ * gets a lasting copy they didn't ask for.
  */
 const DUE = `direction = 'inbound' AND answered_at IS NOT NULL AND ended_at IS NOT NULL AND purged_at IS NULL
   AND ended_at > ?1 - ${FRESH_MS} AND (outcome IS NOT NULL OR ended_at <= ?1 - ${RECAP_WAIT_MS})
   AND (end_reason IS NULL OR end_reason NOT IN (${SILENT_ENDINGS.map((r) => `'${r}'`).join(', ')}))
   AND incoming_email_sent_at IS NULL AND incoming_email_rejected_at IS NULL
   AND (incoming_email_claim_until IS NULL OR incoming_email_claim_until <= ?1)
-  AND EXISTS (SELECT 1 FROM accounts a WHERE a.id = calls.account_id AND a.incoming_call_emails_since <= calls.ended_at)`;
+  AND EXISTS (SELECT 1 FROM accounts a WHERE a.id = calls.account_id AND a.incoming_call_emails_since <= calls.ended_at
+    AND (calls.zdr = 0 OR a.incoming_call_emails_chosen = 1))`;
 
 /** The business name an incoming call's row has when it isn't about anyone we called (services/dialer.ts answerInbound). */
 const UNKNOWN_CALLER = 'incoming call';
