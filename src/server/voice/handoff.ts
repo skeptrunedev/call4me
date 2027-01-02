@@ -372,6 +372,14 @@ export function menuStartedOver(text: string): boolean {
   return offers.some((offer, i) => offers.slice(i + 1).some((later) => sameMenu(offer, later)));
 }
 
+/** A prompt from its first key offer on, without the welcome or apology before it. */
+function choices(text: string): string {
+  const first = Math.min(...KEYPAD_MENU.map((re) => text.search(re)).filter((at) => at >= 0), text.length);
+  const before = text.slice(0, first);
+  return text.slice(Math.max(...['.', '?', '!', '\n'].map((c) => before.lastIndexOf(c))) + 1);
+}
+const KEY_REJECTED = /\b(?:did(?:n't| not)|do(?:n't| not)|could(?:n't| not)) (?:recogni[sz]e|get|catch|understand) (?:that|your (?:entry|selection|input|response))\b/i;
+
 /** Fresh IVR input is tracked separately: a transcript line can span several menus. */
 export class MenuRecovery {
   private input = '';
@@ -468,13 +476,16 @@ export class MenuRecovery {
    * The menu the last key answered has played again, so that key most likely never registered. Either
    * it gets the same key again, or it is a spam check, which asks for another key each time in the
    * same words: XL Smart's "please press seven to continue your call to designated number", then 9,
-   * then 3, each pressed until it hung up (call_pcnuk51ewr2hxtsq, 2027-01-01).
+   * then 3, each pressed until it hung up (call_pcnuk51ewr2hxtsq, 2027-01-01). A menu that says it
+   * didn't recognize the key and offers the same choices has not heard it whichever key is next.
+   * Only the choices are compared: Emirates' came after a welcome the first time and after "Sorry, we
+   * didn't recognize that" the second, and four keys went in unheard (call_73tqy9jgzyf52jjy, 2027-01-02).
    */
   keyNotHeard(digits: string): boolean {
     const last = this.attempts.at(-1);
     if (!last || this.keyUnanswered()) return false;
     const { text } = this.snapshot();
-    if (last.digits === digits) return sameMenu(last.prompt, text);
+    if (last.digits === digits || KEY_REJECTED.test(text)) return sameMenu(last.prompt, text) || sameMenu(choices(last.prompt), choices(text));
     return onlyKeyOffered(last.prompt) === last.digits && onlyKeyOffered(text) === digits && sameMenu(withoutKeys(last.prompt), withoutKeys(text));
   }
 

@@ -235,6 +235,9 @@ for (const [name, heard, waiting] of [
 for (const [name, prompts, keys, unheard] of [
   ['a spam check asking for a new key each time', ['Customer Service XL Smart, please press seven to continue your call to designated number', ' This is Anti-Spam Service XL Smart. Please press 9 to continue your call to designated number', ' This is Anti-Spam Service XL Smart. Please press 3 to continue your call to designated number'], ['7', '9', '3'], [true, true]],
   ['a menu playing again', ['For sales, press 1. For support, press 2.', ' For sales, press 1. For support, press 2.'], ['2', '2'], [true]],
+  ['Emirates saying it did not recognize one', ['Thank you for calling Emirates. For English, press 1. للغة العربية، الرجاء الضغط على الرقم 2', " Sorry, we didn't recognize that. Please try again. For English, press 1 للغة العربية، الرجاء الضغط على الرقم 2"], ['1', '1'], [true]],
+  ['a rejected key followed by another choice', ["If you're an Emirates Skywards member, press 1. If you're a travel agent, press 2. For anything else, press the star key", " Sorry, we didn't recognize that. Please try again. If you're an Emirates Skywards member, press 1. If you're a travel agent, press 2. For anything else, press the star key"], ['*', '2'], [true]],
+  ['a submenu after a welcome', ['Thank you for calling. To continue in English, press 1.', ' Great. For reservations, press 1. For baggage, press 2. For anything else, press 3.'], ['1', '1'], [false]],
   ['a submenu', ['To continue in English, press 1.', ' For questions about an existing order, press 2.'], ['1', '2'], [false]],
   ['another choice from the same menu', ['For sales, press 1. For support, press 2.', ' For sales, press 1. For support, press 2.'], ['1', '2'], [false]],
 ] as [string, string[], string[], boolean[]][]) {
