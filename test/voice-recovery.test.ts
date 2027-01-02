@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test, { type TestContext } from 'node:test';
 import { d1 } from './sqlite-d1';
+import { MenuRecovery } from '../src/server/voice/handoff';
 import { machineEventOf } from '../src/server/voice/voicemail';
 
 registerHooks({
@@ -199,5 +200,24 @@ for (const [name, them, noVoicemail, hangsUp] of [
     ringOn(h, t, 3_000);
     await settle();
     assert.equal(shutdown.mock.callCount(), hangsUp ? 1 : 0);
+  });
+}
+
+// Keys a menu doesn't hear go out the other way next (keysSwapped). The spam check is XL Smart's, as transcribed.
+for (const [name, prompts, keys, unheard] of [
+  ['a spam check asking for a new key each time', ['Customer Service XL Smart, please press seven to continue your call to designated number', ' This is Anti-Spam Service XL Smart. Please press 9 to continue your call to designated number', ' This is Anti-Spam Service XL Smart. Please press 3 to continue your call to designated number'], ['7', '9', '3'], [true, true]],
+  ['a menu playing again', ['For sales, press 1. For support, press 2.', ' For sales, press 1. For support, press 2.'], ['2', '2'], [true]],
+  ['a submenu', ['To continue in English, press 1.', ' For questions about an existing order, press 2.'], ['1', '2'], [false]],
+  ['another choice from the same menu', ['For sales, press 1. For support, press 2.', ' For sales, press 1. For support, press 2.'], ['1', '2'], [false]],
+] as [string, string[], string[], boolean[]][]) {
+  test(`a key counts as ${unheard[0] ? 'not heard' : 'heard'} after ${name}`, () => {
+    const menu = new MenuRecovery();
+    const got = prompts.map((prompt, i) => {
+      menu.observe(prompt, i * 15_000);
+      const notHeard = menu.keyNotHeard(keys[i]);
+      menu.submitted(keys[i], menu.snapshot(), i * 15_000 + 5_000);
+      return notHeard;
+    });
+    assert.deepEqual(got, [false, ...unheard]);
   });
 }

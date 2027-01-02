@@ -291,15 +291,25 @@ function recordingControl(text: string, at: number): boolean {
 }
 const RECORDING_CONTROL = /\b(?:(?:end|finish|stop|complete)\b[^.?!]{0,20}\brecording|finished recording|when (?:you(?:'re| are| have|'ve) )?(?:finished|done)|(?:aufnahme|aufzeichnung|nachricht)\b[^.?!]{0,20}\b(?:beenden|abschlie(?:ß|ss)en)|wenn sie fertig sind|(?:terminare|interrompere|concludere)\b[^.?!]{0,20}\bregistrazione|al termine (?:del messaggio|della registrazione))\b/i;
 
+const KEY_DIGITS: Record<string, string> = { zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', star: '*', asterisk: '*', pound: '#', hash: '#' };
+const KEY_WORD = new RegExp(String.raw`(?<!\w)${KEY}(?!\w)`, 'gi');
+
+/** The one key a prompt names, or null when it names none or several. */
+function onlyKeyOffered(text: string): string | null {
+  const keys = new Set([...text.toLowerCase().matchAll(KEY_WORD)].map(([key]) => KEY_DIGITS[key] ?? key));
+  return keys.size === 1 ? [...keys][0] : null;
+}
+
+const withoutKeys = (text: string) => text.replace(KEY_WORD, ' ');
+
 /** Recognize keypad intent, not acknowledgments such as "you pressed two" or ordinary filler. */
 function spokenKeypadDigits(text: string): string | null {
   const action = new RegExp(String.raw`\b(?:press(?:ing)?|dial(?:ing)?|enter(?:ing)?|send(?:ing)?|select(?:ing)?|choos(?:e|ing)|try(?:ing)?|hit(?:ting)?|tap(?:ping)?|now|next)[\s,:]+(?:the\s+)?(${KEY}(?:[\s,]+${KEY})*)(?!\w)`, 'gi');
-  const words: Record<string, string> = { zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', star: '*', asterisk: '*', pound: '#', hash: '#' };
   let keys = new RegExp(String.raw`^\s*(${KEY})[.!?\s]*$`, 'i').exec(text)?.[1];
   for (const match of text.matchAll(action)) {
     if (!/\b(?:don't|do not|not|never)\s*$/i.test(text.slice(0, match.index))) keys = match[1];
   }
-  return keys ? [...keys.toLowerCase().matchAll(new RegExp(KEY, 'g'))].map(([key]) => words[key] ?? key).join('') : null;
+  return keys ? [...keys.toLowerCase().matchAll(new RegExp(KEY, 'g'))].map(([key]) => KEY_DIGITS[key] ?? key).join('') : null;
 }
 
 export type MissedHandoff = { reason: 'menu' | 'menu_recovery' | 'keypad' | 'promise' | 'voicemail_left' | 'greeting_waiting' | 'signed_off'; line: TranscriptLine; menuContext?: string };
@@ -444,12 +454,17 @@ export class MenuRecovery {
   }
 
   /**
-   * The menu the last key answered has played again and gets that same key: the key most likely
-   * never registered, rather than a new menu that happens to take it too.
+   * The menu the last key answered has played again, so that key most likely never registered. Either
+   * it gets the same key again, or it is a spam check, which asks for another key each time in the
+   * same words: XL Smart's "please press seven to continue your call to designated number", then 9,
+   * then 3, each pressed until it hung up (call_pcnuk51ewr2hxtsq, 2027-01-01).
    */
-  sameKeyAgain(digits: string): boolean {
+  keyNotHeard(digits: string): boolean {
     const last = this.attempts.at(-1);
-    return last?.digits === digits && !this.keyUnanswered() && sameMenu(last.prompt, this.snapshot().text);
+    if (!last || this.keyUnanswered()) return false;
+    const { text } = this.snapshot();
+    if (last.digits === digits) return sameMenu(last.prompt, text);
+    return onlyKeyOffered(last.prompt) === last.digits && onlyKeyOffered(text) === digits && sameMenu(withoutKeys(last.prompt), withoutKeys(text));
   }
 
   /** A key went in and the other side has said nothing since, past the rest of the prompt it answered. */

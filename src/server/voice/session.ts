@@ -2433,10 +2433,10 @@ export class VoiceSession extends DurableObject<Env> {
         // A second press before the other side says anything lands in whatever menu comes next.
         else if (digits && this.menuRecovery.repeats(digits)) output = `${digits} was already submitted and nothing new has been heard since; do not press it again, wait for the next prompt`;
         else if (digits && s.controlId) {
-          if (this.menuRecovery.sameKeyAgain(digits)) {
+          if (this.menuRecovery.keyNotHeard(digits)) {
             this.keysSwapped = !this.keysSwapped;
             void this.ctx.storage.put('keysSwapped', this.keysSwapped);
-            this.mark(`the menu played again for ${digits}: keys go as ${this.keysAsTones(s) ? 'tones in our audio' : 'Telnyx key events'} now`);
+            this.mark(`the menu played again and gets ${digits}: keys go as ${this.keysAsTones(s) ? 'tones in our audio' : 'Telnyx key events'} now`);
           }
           const snapshot = this.menuRecovery.snapshot();
           await this.pressKeys(s, s.controlId, digits);
