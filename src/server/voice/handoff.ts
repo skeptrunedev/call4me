@@ -349,10 +349,10 @@ function wordPairs(text: string): Set<string> {
  * submenu that takes the same key ("for reservations press 1" after "for English press 1") shares
  * the "press 1" phrasing and little of the rest.
  */
-export function sameMenu(a: string, b: string): boolean {
+export function sameMenu(a: string, b: string, fewest = 4): boolean {
   const [x, y] = [wordPairs(a), wordPairs(b)];
   const [shorter, longer] = x.size <= y.size ? [x, y] : [y, x];
-  if (shorter.size < 4) return false;
+  if (shorter.size < fewest) return false;
   let shared = 0;
   for (const pair of shorter) if (longer.has(pair)) shared++;
   return shared / shorter.size >= 0.8;
@@ -489,7 +489,10 @@ export class MenuRecovery {
     if (!last || this.keyUnanswered()) return false;
     // A forced hand-off (checked) has already taken the menu out of the fresh input when its key comes.
     const text = this.snapshot().text || this.menuContext;
-    if (last.digits === digits || KEY_REJECTED.test(text)) return sameMenu(last.prompt, text) || sameMenu(choices(last.prompt), choices(text));
+    // Told outright that the key wasn't recognized, one short offer is enough to go by: "For English,
+    // press one", before its Arabic half was transcribed (call_t3f8ifsofhmeh0jx, 2027-01-02).
+    const rejected = KEY_REJECTED.test(text);
+    if (last.digits === digits || rejected) return sameMenu(last.prompt, text) || sameMenu(choices(last.prompt), choices(text), rejected ? 2 : 4);
     return onlyKeyOffered(last.prompt) === last.digits && onlyKeyOffered(text) === digits && sameMenu(withoutKeys(last.prompt), withoutKeys(text));
   }
 
