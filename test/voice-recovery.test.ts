@@ -231,6 +231,16 @@ for (const [name, heard, waiting] of [
   });
 }
 
+test('a word our caller says over the menu never splits the word being spoken', () => {
+  const menu = new MenuRecovery();
+  menu.observe("Aradığınız kişinin dahili numarasını biliyorsanız tuşlayınız.", 1_000);
+  menu.checked(menu.snapshot());
+  menu.observe(" Bilmiyorsanız, giriş tescil için 4'ü, çıkış tescil için 5'i, operatöre bağlanmak için lütfen 0'ı tuş", 2_000);
+  menu.observeCaller('Evet', 2_100);
+  menu.observe('layınız', 2_200);
+  assert.equal(menu.pending()?.reason, 'menu');
+});
+
 // Keys a menu doesn't hear go out the other way next (keysSwapped). The spam check is XL Smart's, as transcribed.
 for (const [name, prompts, keys, unheard] of [
   ['a spam check asking for a new key each time', ['Customer Service XL Smart, please press seven to continue your call to designated number', ' This is Anti-Spam Service XL Smart. Please press 9 to continue your call to designated number', ' This is Anti-Spam Service XL Smart. Please press 3 to continue your call to designated number'], ['7', '9', '3'], [true, true]],

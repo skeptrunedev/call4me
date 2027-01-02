@@ -395,8 +395,11 @@ export class MenuRecovery {
   private observedCallerEnd = 0;
 
   observe(delta: string, at: number): void {
-    // Providers may omit sentence punctuation between turns. Preserve that turn boundary.
-    if (this.callerInput.length > this.observedCallerEnd) this.input += '\n';
+    // Providers may omit sentence punctuation between turns. Preserve that turn boundary, but never
+    // inside a word our caller talked over: "0'ı tuş" and "layınız" on two lines offered no key, and
+    // the customs office's 5 was never pressed (call_pqhuzd1b8lpqpkch, 2027-01-02).
+    const midWord = /\p{L}$/u.test(this.input) && /^\p{Ll}/u.test(delta);
+    if (this.callerInput.length > this.observedCallerEnd && !midWord) this.input += '\n';
     this.observedCallerEnd = this.callerInput.length;
     this.input += delta;
     this.at = at;
