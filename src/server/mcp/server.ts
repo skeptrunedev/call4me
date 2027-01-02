@@ -140,14 +140,30 @@ This account is approved for business-to-business sales and outreach calls: the 
 
 /**
  * Directory metadata belongs on every tool, including read-only tools: the HTTP endpoint
- * requires authentication for all of them. The SDK serializes the documented _meta mirror
- * of securitySchemes (but drops unknown top-level fields). Claude reads titles in annotations.
+ * requires authentication for all of them. _meta.securitySchemes is the compatibility copy; ChatGPT
+ * documents the field on the tool itself (listSecuritySchemes). Claude reads titles in annotations.
  */
+const SECURITY_SCHEMES = [{ type: 'oauth2', scopes: ['calls'] }];
+
 const titled = <C extends { title: string; annotations?: ToolAnnotations; _meta?: Record<string, unknown> }>(config: C): C => ({
   ...config,
   annotations: { ...config.annotations, title: config.title },
-  _meta: { ...config._meta, securitySchemes: [{ type: 'oauth2', scopes: ['calls'] }] },
+  _meta: { ...config._meta, securitySchemes: SECURITY_SCHEMES },
 });
+
+/**
+ * Lists each tool with securitySchemes at its top level, where OpenAI's docs put it
+ * (developers.openai.com/plugins/build/auth). The SDK builds its tools/list from the fields it
+ * knows, so this adds it to that handler's result. Call before the first tool is registered.
+ */
+function listSecuritySchemes({ server }: McpServer): void {
+  const set = server.setRequestHandler.bind(server) as (method: string, handler: (...args: unknown[]) => unknown) => void;
+  server.setRequestHandler = ((method: string, handler: (...args: unknown[]) => unknown) =>
+    set(method, method !== 'tools/list' ? handler : async (...args) => {
+      const list = (await handler(...args)) as { tools: object[] };
+      return { ...list, tools: list.tools.map((tool) => ({ ...tool, securitySchemes: SECURITY_SCHEMES })) };
+    })) as typeof server.setRequestHandler;
+}
 
 const RO: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const OPEN: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
@@ -195,6 +211,7 @@ export function createCall4meServer(deps: McpDeps): McpServer {
   const announceAi = surface === 'claude' && canAnnounceAi(account);
   const intake = catalog(surface);
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION, title: 'call4me', websiteUrl: deps.origin }, { instructions: instructions(surface, account.sales_calls === 1, account.answer_calls !== 0, announceAi), jsonSchemaValidator: new CfWorkerJsonSchemaValidator() });
+  if (surface === 'chatgpt') listSecuritySchemes(server);
   const sched = scheduledCalls(env.DB);
 
   // Each tool call logs one line: the tool, the account, how long it took and how it came out. Never
