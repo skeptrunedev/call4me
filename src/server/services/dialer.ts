@@ -32,8 +32,10 @@ const ownNumberRefused = (err: unknown) => err instanceof TelnyxError && (err.st
  * phone is roaming abroad and fixed numbers since November 2024 (PTS, PTSFS 2024:2). Hugo's calls
  * from his verified Swedish mobile to a Swedish mobile ended at once, SIP 403 (2026-12-03). A call
  * there goes out from a call4me number instead; elsewhere the user's own number still shows.
+ * Jordan from our calls, no published rule found: four from a verified Jordanian mobile to three
+ * mobiles were refused within 2s, SIP 480, minutes after a US number got through (2027-01-02).
  */
-const DROPS_OWN_NUMBERS_FROM_ABROAD = new Set(['SE']);
+const DROPS_OWN_NUMBERS_FROM_ABROAD = new Set(['SE', 'JO']);
 const droppedFromAbroad = (own: string, to: Extract<PhoneCheck, { ok: true }>) => {
   const p = checkDialable(own);
   return DROPS_OWN_NUMBERS_FROM_ABROAD.has(to.country) && p.ok && p.country === to.country;
