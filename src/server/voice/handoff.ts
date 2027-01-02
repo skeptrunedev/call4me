@@ -487,7 +487,8 @@ export class MenuRecovery {
   keyNotHeard(digits: string): boolean {
     const last = this.attempts.at(-1);
     if (!last || this.keyUnanswered()) return false;
-    const { text } = this.snapshot();
+    // A forced hand-off (checked) has already taken the menu out of the fresh input when its key comes.
+    const text = this.snapshot().text || this.menuContext;
     if (last.digits === digits || KEY_REJECTED.test(text)) return sameMenu(last.prompt, text) || sameMenu(choices(last.prompt), choices(text));
     return onlyKeyOffered(last.prompt) === last.digits && onlyKeyOffered(text) === digits && sameMenu(withoutKeys(last.prompt), withoutKeys(text));
   }

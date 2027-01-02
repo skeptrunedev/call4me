@@ -255,6 +255,8 @@ for (const [name, prompts, keys, unheard] of [
     const menu = new MenuRecovery();
     const got = prompts.map((prompt, i) => {
       menu.observe(prompt, i * 15_000);
+      // The back office is started on the menu before its key comes, as on a call.
+      menu.checked(menu.snapshot());
       const notHeard = menu.keyNotHeard(keys[i]);
       menu.submitted(keys[i], menu.snapshot(), i * 15_000 + 5_000);
       return notHeard;
