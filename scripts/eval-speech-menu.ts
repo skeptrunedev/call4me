@@ -25,7 +25,7 @@ import { BACK_OFFICE_TOOLS, backOfficeInstructions, callInstructions, type CallB
 import { pcmuAudible, pcmuMs } from '../src/server/voice/dtmf';
 import { FillerGate, hearing, type GateOut, type Line } from '../src/server/voice/filler-gate';
 import { MenuRecovery } from '../src/server/voice/handoff';
-import { MACHINE_GUIDANCE } from '../src/server/voice/voicemail';
+import { machineGuidance } from '../src/server/voice/voicemail';
 
 if (!process.env.OPENAI_API_KEY && existsSync('.dev.vars')) loadEnvFile('.dev.vars');
 const key = process.env.OPENAI_API_KEY;
@@ -251,7 +251,7 @@ function call(brief: CallBrief, audio: Buffer[][]): Promise<Reply[]> {
         }, 100);
         // As on erario's calls, the carrier's answering-machine verdict lands during the greeting.
         setTimeout(() => {
-          ws.send(JSON.stringify({ type: 'session.commentary.append', delegation_id: null, content: MACHINE_GUIDANCE.machine }));
+          ws.send(JSON.stringify({ type: 'session.commentary.append', delegation_id: null, content: machineGuidance('machine', { mayLeave: true, noNumber: false }) }));
           machine = true;
         }, 4_000);
       } else if (msg.type === 'session.output_transcript.delta' && turn >= 0 && turn < audio.length) {

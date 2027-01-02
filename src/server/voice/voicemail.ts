@@ -1,5 +1,5 @@
 import { asksForMessage } from './handoff';
-import { VOICEMAIL_MESSAGE } from './prompt';
+import { voicemailMessage } from './prompt';
 
 /**
  * Premium AMD distinguishes a recording beep from an expired detector and an iOS screening
@@ -139,17 +139,30 @@ export function answeredAfterScreener(lines: readonly { role: string; text: stri
   return theirs >= 0 && lines.some((line, i) => i > theirs && line.role === 'caller');
 }
 
-export const MACHINE_GUIDANCE: Record<MachineGuidance, string> = {
-  machine:
-    'The carrier detected an automated greeting, which may be voicemail or a call screener. Stay silent while the greeting plays. If a live person speaks to you, respond normally. Do not leave a message or hang up unless the audio confirms voicemail is recording.',
-  greeting_ended:
-    `The carrier detected a beep. If the audio confirms a voicemail greeting has finished and is recording: when the task or facts say not to leave a voicemail or a message, say nothing and hand off to hang up (end_call) now; otherwise leave your message, then hand off to hang up (end_call). The message is ${VOICEMAIL_MESSAGE}. If a live person is speaking, continue the conversation instead; a detector signal alone is not a reason to leave a message or hang up.`,
-  late_beep:
-    `The voicemail's beep came only now, so nothing you said before it was recorded. Unless the task or facts say not to leave a voicemail or a message, say the whole message again from its beginning, then hand off to hang up (end_call). The message is ${VOICEMAIL_MESSAGE}. If a live person is speaking, continue the conversation instead.`,
-  greeting_timeout:
-    'The carrier timed out without detecting a voicemail beep. Follow the actual audio: respond normally to a live person, or wait quietly if a recorded greeting is still playing. This timeout does not mean voicemail is recording and is not a reason to leave a message or hang up.',
-  screening:
-    "An automatic call screener is ready for your introduction. If it asked who's calling, say who you are and why you're calling in one short sentence, then stay quiet and wait for the person to pick up. Do not leave a voicemail or hang up. If a live person is already speaking, continue the conversation normally.",
-  human:
-    'The carrier detected a live person. Continue the conversation normally. Disregard earlier automated greeting or voicemail instructions; do not leave a message or hang up based on those earlier detector signals.',
-};
+/** What a task allows on a voicemail (voicemail-rule.ts). `mayLeave`: a message is fine, known rather than left for the caller to judge. */
+export interface VoicemailRule { mayLeave: boolean; noNumber: boolean }
+
+const RECORDED = 'The recording keeps every word: start with the message itself, and say nothing about what you are doing or deciding.';
+
+/**
+ * What the caller is told at each verdict. Asked at the beep to judge whether the task allows a
+ * message, it sometimes judged aloud, into the recording: "Right, not leaving one here then. Hi, I'm
+ * ..." (call_nzuzttmxw7x80rw3, Jan 1, 2027). So it is asked only when the task's rule isn't known.
+ */
+export function machineGuidance(guidance: MachineGuidance, rule: VoicemailRule): string {
+  const leave = (say: string) => rule.mayLeave ? `${say}, then hand off to hang up (end_call).` : `when the task or facts say not to leave a voicemail or a message, say nothing and hand off to hang up (end_call) now; otherwise ${say}, then hand off to hang up (end_call).`;
+  return ({
+    machine:
+      'The carrier detected an automated greeting, which may be voicemail or a call screener. Stay silent while the greeting plays. If a live person speaks to you, respond normally. Do not leave a message or hang up unless the audio confirms voicemail is recording.',
+    greeting_ended:
+      `The carrier detected a beep. If a live person is speaking, continue the conversation: a detector signal alone is not a reason to leave a message or hang up. If the audio confirms a voicemail greeting has finished and is recording: ${leave('leave your message now')} The message is ${voicemailMessage(rule.noNumber)}. ${RECORDED}`,
+    late_beep:
+      `The voicemail's beep came only now, so nothing you said before it was recorded. If a live person is speaking, continue the conversation. Otherwise: ${leave('say the whole message again from its beginning')} The message is ${voicemailMessage(rule.noNumber)}. ${RECORDED}`,
+    greeting_timeout:
+      'The carrier timed out without detecting a voicemail beep. Follow the actual audio: respond normally to a live person, or wait quietly if a recorded greeting is still playing. This timeout does not mean voicemail is recording and is not a reason to leave a message or hang up.',
+    screening:
+      "An automatic call screener is ready for your introduction. If it asked who's calling, say who you are and why you're calling in one short sentence, then stay quiet and wait for the person to pick up. Do not leave a voicemail or hang up. If a live person is already speaking, continue the conversation normally.",
+    human:
+      'The carrier detected a live person. Continue the conversation normally. Disregard earlier automated greeting or voicemail instructions; do not leave a message or hang up based on those earlier detector signals.',
+  } satisfies Record<MachineGuidance, string>)[guidance];
+}

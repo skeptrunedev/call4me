@@ -14,10 +14,10 @@ import { correction, NumberGuard, numbersToRead, readBackCorrection, type Misrea
 import { joinNotPossible, notThem, PersonGuard, type PersonSaid } from './person-guard';
 import { heardTwice, RepeatGuard } from './repeat-guard';
 import { midConversation } from './time-limit';
-import { forbidsVoicemail, voicemailRuleText } from './voicemail-rule';
-import { BACK_OFFICE_TOOLS, backOfficeTaskLine, OPEN_TASK_TOOL, steerBackOfficeLine, steerLine, taskBlock, taskBroughtUp, VOICEMAIL_MESSAGE } from './prompt';
+import { readVoicemailRules, voicemailRuleText } from './voicemail-rule';
+import { BACK_OFFICE_TOOLS, backOfficeTaskLine, OPEN_TASK_TOOL, steerBackOfficeLine, steerLine, taskBlock, taskBroughtUp, voicemailMessage } from './prompt';
 import { EDGE_COLO_HEADER } from './stub';
-import { answeredAfterScreener, INITIAL_MACHINE_STATE, MACHINE_GUIDANCE, machineTransition, screenerAskedRecently, SCREENING_NOTE, voicemailGreeting, type MachineEvent, type MachineGuidance, type MachineState } from './voicemail';
+import { answeredAfterScreener, INITIAL_MACHINE_STATE, machineGuidance, machineTransition, screenerAskedRecently, SCREENING_NOTE, voicemailGreeting, type VoicemailRule, type MachineEvent, type MachineGuidance, type MachineState } from './voicemail';
 
 /**
  * One live phone call: Telnyx's media stream on one side, a GPT-Live session on the other.
@@ -168,8 +168,8 @@ const VOICEMAIL_QUIET_MS = 6_000;
 /** How long after telling the caller to say a stalled voicemail message (restartStalledMessage) the line is checked again. */
 const STALLED_RECHECK_MS = 15_000;
 /** What the caller is told when its voicemail message stopped short (restartStalledMessage). */
-const STALLED_MESSAGE =
-  `The voicemail is recording, and it has heard only the start of your message, or none of it. Say your whole message now: ${VOICEMAIL_MESSAGE}. Then hand off to hang up (end_call). If your task says not to leave a message, hand off to hang up (end_call) now without one.`;
+const stalledMessage = (rule: VoicemailRule) =>
+  `The voicemail is recording, and it has heard only the start of your message, or none of it. ${rule.mayLeave ? '' : 'If your task says not to leave a message, hand off to hang up (end_call) now without one. Otherwise: '}Say your whole message now: ${voicemailMessage(rule.noNumber)}. Then hand off to hang up (end_call).`;
 /**
  * How long past a user's wait for a person (checkPersonWait) the hang-up may wait on words just in
  * that could be a person picking up, or on our caller mid-sentence (a voicemail message).
@@ -391,10 +391,12 @@ export interface SessionSetup {
    * (checkPersonWait). The caller keeps no time, so a limit written only into its task went unkept.
    */
   waitForPersonSeconds?: number | null;
-  /** The task's text when it may forbid leaving a voicemail, for the session to read while the phone rings (readVoicemailRule). */
+  /** The task's text when it may forbid leaving a voicemail or a number on one, for the session to read while the phone rings (readVoicemailRule). */
   voicemailRule?: string | null;
   /** What it read: this call leaves no voicemail (keepToVoicemailRule). */
   noVoicemail?: boolean;
+  /** And this: a voicemail it leaves gives no callback number (voicemailMessage). */
+  noVoicemailNumber?: boolean;
 }
 
 type Stored = SessionSetup;
@@ -1827,7 +1829,7 @@ export class VoiceSession extends DurableObject<Env> {
     }
     this.stallNudged = true;
     this.mark('voicemail recording and the message stopped short: telling the caller to say it now');
-    this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: STALLED_MESSAGE });
+    this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: stalledMessage(this.voicemailRule()) });
     this.scheduleUnansweredCheck(STALLED_RECHECK_MS);
   }
 
@@ -1984,7 +1986,7 @@ export class VoiceSession extends DurableObject<Env> {
     this.backOfficeBusy = true;
     this.lastHandoffAt = Date.now();
     this.mark(`no hand-off after ${miss.reason === 'promise' ? 'a spoken promise' : miss.reason === 'voicemail_left' ? 'a voicemail message' : miss.reason === 'greeting_waiting' ? 'a voicemail greeting with no beep' : miss.reason === 'signed_off' ? 'their goodbye' : 'a phone menu'}; starting the back office`);
-    this.sendLive({ type: 'response.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: forcedHandoffMessage(miss, this.transcript, this.menuRecovery.history(), Boolean(this.setup?.taskLookup)) }] } });
+    this.sendLive({ type: 'response.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: forcedHandoffMessage(miss, this.transcript, this.menuRecovery.history(), Boolean(this.setup?.taskLookup), this.setup?.noVoicemailNumber) }] } });
     this.sendLive({ type: 'response.create' });
   }
 
@@ -2046,15 +2048,21 @@ export class VoiceSession extends DurableObject<Env> {
     return this.atForbiddenVoicemail || this.menuHoldsCaller();
   }
 
-  /** Whether the task forbids leaving a voicemail, known well before a greeting ends. Unread, the voice model's own instructions are left to keep it. */
+  /** The task's rule as far as it's known: one that mentions voicemail and isn't read yet leaves the caller to judge. */
+  private voicemailRule(): VoicemailRule {
+    return { mayLeave: !this.setup?.voicemailRule || this.setup.noVoicemail === false, noNumber: Boolean(this.setup?.noVoicemailNumber) };
+  }
+
+  /** Whether the task forbids leaving a voicemail, or a number on one, known well before a greeting ends. Unread, the voice model's own instructions are left to keep it. */
   private async readVoicemailRule(task: string): Promise<void> {
     try {
-      const forbids = await forbidsVoicemail(this.env, task);
+      const rules = await readVoicemailRules(this.env, task);
       const s = await this.load();
       if (!s || this.ended) return;
-      s.noVoicemail = forbids;
+      s.noVoicemail = rules.noMessage;
+      s.noVoicemailNumber = rules.noNumber;
       await this.ctx.storage.put('setup', s);
-      this.mark(`the task ${forbids ? 'forbids' : 'allows'} leaving a voicemail`);
+      this.mark(`the task ${rules.noMessage ? 'forbids leaving a voicemail' : rules.noNumber ? 'allows a voicemail with no number' : 'allows leaving a voicemail'}`);
       this.keepToVoicemailRule();
     } catch (err) {
       console.warn('voicemail rule not read', this.setup?.callId, String(err));
@@ -2377,7 +2385,7 @@ export class VoiceSession extends DurableObject<Env> {
       this.mark('screener went quiet without a recognized question; introducing anyway');
     }
     if (!this.liveReady || this.live?.readyState !== WebSocket.OPEN || this.ended || this.endingCall || this.personHolds() || !this.pendingMachineGuidance) return;
-    this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: MACHINE_GUIDANCE[this.pendingMachineGuidance] });
+    this.sendLive({ type: 'session.commentary.append', delegation_id: null, content: machineGuidance(this.pendingMachineGuidance, this.voicemailRule()) });
     this.pendingMachineGuidance = null;
     await this.saveMachineState();
   }

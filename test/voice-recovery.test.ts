@@ -203,6 +203,19 @@ for (const [name, them, noVoicemail, hangsUp] of [
   });
 }
 
+// Told at the beep to leave "the callback number, unless the task says not to", the caller gave it on 19 of 20 test messages whose task said not to.
+for (const noNumber of [true, false]) {
+  test(`the note at a voicemail's beep ${noNumber ? 'asks for no number when the task rules it out' : 'asks for the callback number'}`, async (t) => {
+    const { h, nudges, live } = await liveCall(t);
+    Object.assign(h.session.setup, { voicemailRule: 'the task', noVoicemail: false, noVoicemailNumber: noNumber });
+    await h.session.machineDetected('greeting_ended');
+    await settle();
+    const note = nudges(live).at(-1).content;
+    assert.match(note, /leave your message now/);
+    assert.equal(/5\) the callback number/.test(note), !noNumber);
+  });
+}
+
 // Keys a menu doesn't hear go out the other way next (keysSwapped). The spam check is XL Smart's, as transcribed.
 for (const [name, prompts, keys, unheard] of [
   ['a spam check asking for a new key each time', ['Customer Service XL Smart, please press seven to continue your call to designated number', ' This is Anti-Spam Service XL Smart. Please press 9 to continue your call to designated number', ' This is Anti-Spam Service XL Smart. Please press 3 to continue your call to designated number'], ['7', '9', '3'], [true, true]],

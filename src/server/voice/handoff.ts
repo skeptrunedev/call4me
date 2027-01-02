@@ -1,5 +1,5 @@
 import type { TranscriptLine } from '../services/call-store';
-import { VOICEMAIL_MESSAGE } from './prompt';
+import { voicemailMessage } from './prompt';
 
 /**
  * GPT-Live decides on its own when to hand work to the back office, and sometimes it says the
@@ -851,7 +851,7 @@ const CALLBACK_REQUEST = /\b(?:call (?:me|him|her|us|them) back|call back|callba
  * end_call and press_digits, it handed off nothing, and a business calling back about the 21st of 25
  * open tasks had a message taken instead of the task finished (call_0zzcx7skrwoocqx2, Dec 14, 2026).
  */
-export function forcedHandoffMessage(miss: MissedHandoff, lines: TranscriptLine[], keypadHistory = '(no keypad input has been submitted)', lookup = false): string {
+export function forcedHandoffMessage(miss: MissedHandoff, lines: TranscriptLine[], keypadHistory = '(no keypad input has been submitted)', lookup = false, noNumber = false): string {
   const recent = lines
     .slice(-8)
     .map((l) => `${l.role}: ${l.text.trim()}`)
@@ -862,7 +862,7 @@ export function forcedHandoffMessage(miss: MissedHandoff, lines: TranscriptLine[
       : miss.reason === 'voicemail_left'
       ? 'The caller has left its voicemail message after the beep. The call is done: hand off end_call now, and write nothing.'
       : miss.reason === 'greeting_waiting'
-      ? `The voicemail greeting asked for a message and the line has been quiet since, so it is recording now, even though no beep was reported. Leave your message now, in the greeting's language: ${VOICEMAIL_MESSAGE}. When the task says not to leave a voicemail or a message, say nothing and hand off end_call now. Otherwise hand off end_call after the message.`
+      ? `The voicemail greeting asked for a message and the line has been quiet since, so it is recording now, even though no beep was reported. Leave your message now, in the greeting's language: ${voicemailMessage(noNumber)}. When the task says not to leave a voicemail or a message, say nothing and hand off end_call now. Otherwise hand off end_call after the message.`
       : miss.reason === 'signed_off'
       ? 'The other side said goodbye, or a recording said nobody can take the call, and the line has been silent since. The call is done: hand off end_call now, and write nothing.'
       : miss.reason !== 'promise'
